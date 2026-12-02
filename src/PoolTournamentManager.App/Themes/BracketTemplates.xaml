@@ -92,6 +92,14 @@
                     <ContentControl Content="{Binding Player1Line}" ContentTemplate="{StaticResource PlayerLineTemplate}" />
                     <Border Height="1" Margin="8,0" Background="{DynamicResource AppBorderBrush}" />
                     <ContentControl Content="{Binding Player2Line}" ContentTemplate="{StaticResource PlayerLineTemplate}" />
+                    <!-- Where this box's loser plays next, when losing it doesn't end the entrant's
+                         tournament (same line as the operator's card). Collapsed when the box
+                         eliminates, so the read-only card keeps its usual content. -->
+                    <TextBlock Text="{Binding LoserToLabel}"
+                               Visibility="{Binding HasLoserToLabel, Converter={StaticResource BoolToVisibilityConverter}}"
+                               ToolTip="Where the loser of this match plays next"
+                               FontSize="10" Margin="10,5,8,0" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
             </Grid>
         </Border>

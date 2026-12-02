@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.51.2 complete: **the Display window's bracket cards show the "Loser to ..." line too.** v0.51.1
+put the line on the operator's boxes only, so the projector showed a bare bracket while the
+director's screen explained the drop. The read-only `MatchCardTemplate` now prints the same line, and
+`DisplayWindowViewModel` builds its layout with a 232x84 box instead of the layout builder's
+two-line 232x64 default, so the third line has room and can't clip. The change is template and
+layout constants only - 337 tests still pass (188 Core, 14 Data, 135 App), build clean with 0
+warnings, including the existing layout and zoom suites. Verified in the running app: the Display
+window on a double-elimination event shows "Loser to LB Round 1" under both WB Round 1 cards and
+"Loser to LB Final" under the WB Final card, with nothing on the losers-bracket boxes. Docs:
+FUNCTIONS.md's Display window section and the in-app help now say the projector shows the same match
+numbers and loser lines as the Tournament tab.
+
 v0.51.1 complete: **each bracket box whose loser plays on now says where that loser goes.**
 The bracket showed its shape but not the drop: match 7's loser quietly reappeared in box 10, and a
 double-elimination director had to know the wiring to read a box. `TournamentStateService.BuildLoserToLabel`

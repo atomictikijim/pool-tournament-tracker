@@ -609,7 +609,7 @@ slot** - 1-4 for Round 1, 5-6 for the Round-1 losers, 7-8 for Winners Round 2, 9
 the crossed drops, 11-12 for the Final Four and 13 for the bracket final - and the
 numbers restart in each bracket, so a director can call matches straight off the
 printed chart. The badge sits in the box's top-left corner and only appears for this
-format; the Display window shows the same numbers. Each box whose loser plays on also
+format; the Display window shows the same numbers and the same loser line. Each box whose loser plays on also
 carries a helper line at its foot naming where that loser goes ("Loser to 10"), so
 the drop is visible before the match is played; a box with no such line eliminates
 whoever loses it.
@@ -672,7 +672,10 @@ needed:
 - A "Now Playing" board showing which match is on which table.
 - The live bracket (for elimination formats), Standings (Round Robin), rotation and
   money board (Ring Game), or table board, Next Up queue, and standings board (Chip
-  Tournament) — completed matches' winners are highlighted.
+  Tournament) — completed matches' winners are highlighted. The bracket is the same
+  one the Tournament tab draws, numbers and helper lines included: every box carries
+  the APA match number where that format has one, and a box whose loser plays on says
+  where that loser goes ("Loser to 10").
 - The **Prize Payouts** panel, if the tournament has payouts configured (see
   [Section 6](#6-entry-fees-and-prize-payouts)) — not shown for Ring Game.
 - The **Final Results** column on the right, once the tournament completes — every
