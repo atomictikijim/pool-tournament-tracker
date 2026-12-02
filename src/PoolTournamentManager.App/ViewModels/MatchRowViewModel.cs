@@ -9,6 +9,15 @@ public class MatchRowViewModel : ObservableObject
 {
     public Match? Match { get; }
 
+    /// <summary>
+    /// The number the APA prints in this slot on its modified single elimination board (1-13 per
+    /// grouping of 8), so a director can score straight off the printed chart. Null for every other
+    /// format - see BracketGenerationService.ApaMatchNumber.
+    /// </summary>
+    public int? ApaMatchNumber { get; init; }
+
+    public bool HasApaMatchNumber => ApaMatchNumber is not null;
+
     private readonly TournamentEntrant? _placeholderPlayer1;
     private readonly TournamentEntrant? _placeholderPlayer2;
     private readonly RatingSystem? _ratingSystem;

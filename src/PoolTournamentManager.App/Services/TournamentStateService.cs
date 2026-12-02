@@ -249,10 +249,12 @@ public partial class TournamentStateService : ObservableObject
                 .OrderBy(n => n.PositionInRound)
                 .Select(n => n.Match is not null
                     ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
+                      { ApaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n) }
                     : new MatchRowViewModel(
                         n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
                         n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
-                        tournament.SeedingRatingSystem))
+                        tournament.SeedingRatingSystem)
+                      { ApaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n) })
                 .ToList();
 
             var title = BuildRoundTitle(bracket, group.Key.Side, group.Key.RoundNumber, group.Any(n => n.IsGrandFinalReset));

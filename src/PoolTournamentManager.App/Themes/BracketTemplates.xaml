@@ -76,11 +76,24 @@
     <DataTemplate x:Key="MatchCardTemplate">
         <Border Background="{DynamicResource CardBackgroundBrush}"
                 BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="5">
-            <StackPanel VerticalAlignment="Center">
-                <ContentControl Content="{Binding Player1Line}" ContentTemplate="{StaticResource PlayerLineTemplate}" />
-                <Border Height="1" Margin="8,0" Background="{DynamicResource AppBorderBrush}" />
-                <ContentControl Content="{Binding Player2Line}" ContentTemplate="{StaticResource PlayerLineTemplate}" />
-            </StackPanel>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <!-- Modified Single Elimination only: the APA printed-board match number, so the
+                     Display window reads the same as the operator's chart. Zero-width otherwise. -->
+                <TextBlock Grid.Column="0" Text="{Binding ApaMatchNumber}"
+                           Visibility="{Binding HasApaMatchNumber, Converter={StaticResource BoolToVisibilityConverter}}"
+                           ToolTip="APA match number on the printed bracket"
+                           FontSize="10" FontWeight="SemiBold" Margin="5,3,4,0" VerticalAlignment="Top"
+                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <ContentControl Content="{Binding Player1Line}" ContentTemplate="{StaticResource PlayerLineTemplate}" />
+                    <Border Height="1" Margin="8,0" Background="{DynamicResource AppBorderBrush}" />
+                    <ContentControl Content="{Binding Player2Line}" ContentTemplate="{StaticResource PlayerLineTemplate}" />
+                </StackPanel>
+            </Grid>
         </Border>
     </DataTemplate>
 

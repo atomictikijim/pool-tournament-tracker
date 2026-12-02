@@ -368,6 +368,33 @@ public class BracketGenerationService
     }
 
     /// <summary>
+    /// The number the APA prints in this node's slot on its thirteen-match modified board, or null
+    /// when the bracket isn't a Modified Single Elimination one (no other format has that board).
+    /// Per grouping of 8: Winners Round 1 lanes are 1-4, Losers Round 1 is 5-6, Winners Round 2 is
+    /// 7-8, Losers Round 2 is 9-10, the Final Four is 11-12 and the Bracket Final is 13 - so the
+    /// board's own cross-references read straight off the app ("W of 5 v L of 8" is match 9).
+    /// Numbers restart at 1 in every pod, exactly as each grouping is a separate printed board.
+    /// </summary>
+    public static int? ApaMatchNumber(BracketDetail? bracket, BracketNode? node)
+    {
+        if (bracket?.Kind != BracketKind.ModifiedSingleElimination || node is null)
+        {
+            return null;
+        }
+
+        return (node.Side, node.RoundNumber) switch
+        {
+            (BracketSide.Winners, 1) => 1 + (node.PositionInRound % (PodSize / 2)),
+            (BracketSide.Losers, 1) => 5 + (node.PositionInRound % (PodSize / 4)),
+            (BracketSide.Winners, 2) => 7 + (node.PositionInRound % (PodSize / 4)),
+            (BracketSide.Losers, 2) => 9 + (node.PositionInRound % (PodSize / 4)),
+            (BracketSide.Final, 1) => 11 + (node.PositionInRound % (PodSize / 4)),
+            (BracketSide.Final, 2) => 13,
+            _ => null,
+        };
+    }
+
+    /// <summary>
     /// Builds one pod as an independent bracket, wired the way the APA prints its modified single
     /// elimination board: Round 1 -> Losers Round 1 (eliminates) -> Winners Round 2 -> Losers
     /// Round 2 (receiving, crossed) -> Final Four -> Bracket Final (the pod's single winner). The pod always has an 8-slot ladder; a pod with fewer than 8 entrants fills the

@@ -18,7 +18,20 @@
         <DataTemplate x:Key="EditableMatchCardTemplate">
             <Border Background="{DynamicResource CardBackgroundBrush}"
                     BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="5" Padding="6,5">
-                <StackPanel VerticalAlignment="Center">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <!-- Modified Single Elimination only: the number the APA prints in this slot on
+                         its thirteen-match board, so the bracket can be scored off the printed chart.
+                         Collapsed (and so zero-width) for every other format. -->
+                    <TextBlock Grid.Column="0" Text="{Binding ApaMatchNumber}"
+                               Visibility="{Binding HasApaMatchNumber, Converter={StaticResource BoolToVisibilityConverter}}"
+                               ToolTip="APA match number on the printed bracket"
+                               FontSize="10" FontWeight="SemiBold" Margin="0,2,5,0" VerticalAlignment="Top"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <Grid Height="26">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="20" />
@@ -136,6 +149,7 @@
                                 CommandParameter="{Binding}" />
                     </Grid>
                 </StackPanel>
+                </Grid>
             </Border>
         </DataTemplate>
 

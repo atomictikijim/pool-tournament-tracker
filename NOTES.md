@@ -3,6 +3,18 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-02 — A ListBox row's CheckBox swallows the click
+
+**Issue:** while driving Tournament Settings through synthetic input, clicking an entrant's
+checkbox (and pressing Space on the focused row) only *selected* the row - no tick appeared, so
+"Create Tournament" silently did nothing: no status message, no database write. The markup is a
+plain `<CheckBox IsChecked="{Binding IsSelected}" />` inside a `ListBox.ItemTemplate`, so the
+ListBoxItem handles the mouse-down to select itself and Space goes to the item rather than the box.
+
+**Fix:** click the row, press `TAB` (focus moves into the template's CheckBox) and then `SPACE` to
+toggle it. When a scripted sequence has to tick a list of boxes, follow that click → TAB → SPACE
+rhythm and screenshot afterwards: a highlighted row is not a ticked box.
+
 ## 2026-12-02 — Palette colours need measuring, not eyeballing
 
 **Issue:** BCA Classic shipped with `AccentPrimaryBrush` `#FFFFFF` and `TextPrimaryBrush` `#F5F5F5` -

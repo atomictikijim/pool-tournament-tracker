@@ -602,6 +602,13 @@ Note: within a bracket with fewer than 8 entrants, the first-round byes are plac
 randomly (they fall on random entrants and reshuffle whenever the bracket is
 reshuffled) and spread across the bracket's four round-1 matches rather than clustered.
 
+Every box on the bracket is tagged with **the match number the APA prints in that
+slot** - 1-4 for Round 1, 5-6 for the Round-1 losers, 7-8 for Winners Round 2, 9-10 for
+the crossed drops, 11-12 for the Final Four and 13 for the bracket final - and the
+numbers restart in each bracket, so a director can call matches straight off the
+printed chart. The badge sits in the box's top-left corner and only appears for this
+format; the Display window shows the same numbers.
+
 ### Round Robin
 
 No elimination at all — every entrant plays every other entrant exactly once. The

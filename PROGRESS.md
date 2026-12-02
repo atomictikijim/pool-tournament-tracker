@@ -5,6 +5,25 @@ the top of each section.
 
 ## Current status
 
+v0.51 complete: **every Modified Single Elimination box now carries the APA's printed
+match number.** v0.50 made the app *play* the printed board; a director scoring off the APA sheet
+still had to work out which of the thirteen boxes was "match 9". `BracketGenerationService.ApaMatchNumber`
+derives the number from the node's own place in the bracket (Winners R1 → 1-4, Losers R1 → 5-6,
+Winners R2 → 7-8, Losers R2 → 9-10, Final R1 → 11-12, Final R2 → 13), returns null for every other
+format and restarts at 1 in each grouping of 8; `TournamentStateService` copies it onto each
+`MatchRowViewModel` when it rebuilds the rounds, so the Tournament tab and the Display window label
+their boxes from the same place. The badge is a small secondary-colour number in the card's top-left
+corner and collapses to zero width for the other formats. Tests:
+`ApaMatchNumbers_FollowThePrintedThirteenMatchBoard` (each printed number used exactly once in a
+grouping of 8) and `ApaMatchNumbers_RestartInEachGroupingAndAreNullForOtherFormats` (a 16-entrant
+field numbers its second bracket 1-13 again; single elimination and a missing bracket answer null) -
+334 total (188 Core, 14 Data, 132 App), build clean with 0 warnings. Verified in the running app
+against a throwaway database: an 8-entrant pod with round 1, both losers rounds and both winners
+rounds played shows badges 1-10 in their printed slots, and the second-round losers land in the
+*opposite* half's consolation boxes (match 7's loser in match 10, match 8's loser in match 9), which
+is the crossing v0.50 fixed. Docs: FUNCTIONS.md's format section and the in-app Formats help now
+name the numbering.
+
 v0.50 complete: **Modified Single Elimination now drops its second-round losers the way the APA's board
 prints it.** Checked against the APA's own "Modified Single Elimination Format" sheet (the 13-match
 8-player board): matches 1-4 are round 1, 5-6 are the round-1 losers playing each other, 7-8 are the

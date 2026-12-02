@@ -92,6 +92,61 @@ public class ModifiedSingleEliminationBracketTests
         }
     }
 
+    /// <summary>The APA prints match numbers in its slots, and a director scoring off that chart needs
+    /// the same numbers in the app: 1-4 are round 1, 5-6 the first-round losers' consolation, 7-8
+    /// round 2, 9-10 the crossed drops, 11-12 the semifinals and 13 the bracket final.</summary>
+    [Fact]
+    public void ApaMatchNumbers_FollowThePrintedThirteenMatchBoard()
+    {
+        var tournament = BuildTournament(8);
+        var bracket = _service.GenerateModifiedSingleElimination(tournament);
+
+        int? Number(BracketSide side, int round, int position) =>
+            BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, side, round, position));
+
+        Assert.Equal(1, Number(BracketSide.Winners, 1, 0));
+        Assert.Equal(4, Number(BracketSide.Winners, 1, 3));
+        Assert.Equal(5, Number(BracketSide.Losers, 1, 0));
+        Assert.Equal(6, Number(BracketSide.Losers, 1, 1));
+        Assert.Equal(7, Number(BracketSide.Winners, 2, 0));
+        Assert.Equal(8, Number(BracketSide.Winners, 2, 1));
+        Assert.Equal(9, Number(BracketSide.Losers, 2, 0));
+        Assert.Equal(10, Number(BracketSide.Losers, 2, 1));
+        Assert.Equal(11, Number(BracketSide.Final, 1, 0));
+        Assert.Equal(12, Number(BracketSide.Final, 1, 1));
+        Assert.Equal(13, Number(BracketSide.Final, 2, 0));
+
+        // Every printed number is used exactly once within a grouping of 8.
+        var numbers = tournament.Bracket!.Nodes
+            .Select(n => BracketGenerationService.ApaMatchNumber(bracket, n))
+            .ToList();
+        Assert.All(numbers, n => Assert.NotNull(n));
+        Assert.Equal(Enumerable.Range(1, 13), numbers.Select(n => n!.Value).OrderBy(n => n));
+    }
+
+    [Fact]
+    public void ApaMatchNumbers_RestartInEachGroupingAndAreNullForOtherFormats()
+    {
+        var tournament = BuildTournament(16);
+        var bracket = _service.GenerateModifiedSingleElimination(tournament);
+
+        // The second grouping is its own printed board, so its numbers restart at 1.
+        Assert.Equal(1, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Winners, 1, 4)));
+        Assert.Equal(5, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Losers, 1, 2)));
+        Assert.Equal(13, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Final, 2, 1)));
+
+        // Only the modified board is numbered, and a missing bracket/node answers null rather
+        // than throwing.
+        var single = new Tournament { Name = "Single", Format = TournamentFormat.SingleElimination };
+        for (var i = 0; i < 8; i++)
+        {
+            single.Entrants.Add(new TournamentEntrant { TournamentId = single.Id, PlayerId = Guid.NewGuid() });
+        }
+        _service.GenerateSingleElimination(single);
+        Assert.All(single.Bracket!.Nodes, n => Assert.Null(BracketGenerationService.ApaMatchNumber(single.Bracket, n)));
+        Assert.Null(BracketGenerationService.ApaMatchNumber(null, null));
+    }
+
     /// <summary>A partial board seeds its byes rather than shuffling entrants: a 6- or 7-entrant
     /// pod fills the same 8 slots and leaves the spare ones empty, placed by the standard seed
     /// chart so the byes land in different first-round matches. That is what stops one entrant
