@@ -5,7 +5,7 @@ the top of each section.
 
 ## Current status
 
-Unreleased fixes (after v0.37): four bug fixes, each with regression tests. **Add Entrant no longer
+v0.38 complete: four bug fixes, each with regression tests. **Add Entrant no longer
 disappears when the only completed matches are first-round byes** - a bye is materialized as a
 Completed match at generation time, so `ComputeCanAddEntrant`'s "has anything been played?" check now
 ignores byes (`Status == Scheduled || IsBye`). Before that, adding an entrant was impossible for any
@@ -28,7 +28,12 @@ never-overpay floor. **A ring-game payout can no longer overdraw the pot** - `Re
 the 5-ball / 9-10-ball payout at what's left, the status line says the payout was capped, and the
 emptied pot ends the session, so the ledger can never go negative. Two Core tests cover the capped and
 the unchanged full-payout cases. FUNCTIONS.md and the in-app help were updated for the whole-dollar
-prizes and the payout cap.
+prizes and the payout cap. The Tournament Settings form now offers **Seed by rating** only for Single, Double
+and Round Robin (it appeared for Ring Game and Chip Tournament, where it did nothing) and hides the
+entry-fee/prize section for **Modified Single Elimination** (a no-prize qualifier) as well as Ring
+Game; 14 new App tests pin both predicates for all six formats, the Use Teams case and the change
+notifications. Version synced to 0.38 (App `.csproj` + installer `.iss`); 255 tests green (81 App,
+167 Core, 7 Data).
 
 v0.37 complete: **Ring games now end on their own once the prize pool is fully paid out.** A ring
 game could previously only finish by cashing players out until one remained, so a session whose
