@@ -5,6 +5,39 @@ the top of each section.
 
 ## Current status
 
+v0.40 complete: **A tournament director can correct a finished match.** Every completed match
+box on the Tournament tab now has a **Reopen** button (byes don't - they're generated from the
+field size and have no score). `BracketGenerationService.ReopenMatch` puts the match back to
+InProgress with its scores kept (the director changes the wrong number and clicks Finish, which
+re-runs the normal `RecordMatchResult` path), sets the elapsed timer back to empty, and moves a
+Completed tournament to InProgress so no champion is claimed in the meantime.
+
+The hard part is everything downstream: a later match was played on the strength of a result that
+just changed, so its entrants (and its own result) can no longer be trusted. `ReopenMatch` unwinds
+that dependency graph transitively - winner feeds and, for Double Elimination, the losers-bracket
+drop - clearing the specific slot each unwound node fed and discarding the dependent `Match` (via
+the existing `ITournamentRepository.TrackRemoved`, which is why the `BracketNode.MatchId` Restrict
+FK matters). The dependent node's other slot is left alone because that input came from a
+different feeder whose result is still valid, so the node resolves again as the corrected result
+re-propagates; the matches are re-created Scheduled with the corrected entrants. Reopening a
+Double Elimination Grand Final also discards the decider node/match it had spawned, and reopening
+the final re-opens the tournament. Round Robin needs no unwind (standings are computed from Match
+rows on demand), so only the match and status change. Validation: only Completed, non-bye matches
+can be reopened.
+
+UI: `MatchRowViewModel.CanReopen` + a Reopen button beside the finished duration in the editable
+match card, wired to a new `TournamentViewModel.ReopenMatchCommand` that tracks the removed
+entities, saves, rebuilds rounds and reports how many dependent matches were cleared. Tests: 7
+Core (`MatchReopenTests` - reopen keeps scores/status, a reopened semifinal discards the played
+final and re-creates it with the corrected winner, byes and unfinished matches rejected, a
+Double Elimination winners-bracket reopen clears the losers-bracket match it fed, a reopened
+Grand Final discards its decider, Round Robin standings re-rank, and the corrected final moves
+the prize to the new champion) and 3 App (`MatchReopenTests` - reopen-then-correct through the
+real view-model and SQLite including the persisted delete of a played final, a reopened semifinal
+leaving the final back at one known player plus TBD, and `CanReopen` for bye/in-progress cases).
+Version synced to 0.40; FUNCTIONS.md gained "Correcting a finished match" (plus a Round Robin
+note), and the README feature list and in-app Tournament help were updated.
+
 v0.39 complete: **Automatic database backups with a one-click restore.** The app copies
 `tournaments.db` into `%LOCALAPPDATA%\PoolTournamentManagerackups` before migrations run at
 startup, keeps the five newest copies, and exposes the same service through a **Backups** button

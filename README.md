@@ -51,6 +51,11 @@ live results on a second screen.
   as entrants are decided.
 - **Live match operation.** Assign tables, start/finish matches with a live elapsed
   timer, and report scores — the bracket, standings, or ledger update immediately.
+- **Correct a finished match.** Every completed match box has a **Reopen** button: fix
+  the score and click Finish again, and the bracket re-advances from the corrected
+  winner. Any later match that depended on the old result is cleared and re-created as
+  **Scheduled** so it can't stand on a result that changed, and Round Robin standings,
+  Final Results and prize payouts all recompute.
 - **Not Started tournaments can be reshuffled or edited.** A bracket/Round Robin
   tournament sits at Not Started until its first match starts - until then, its
   bracket can be reshuffled (a fresh 100% random draw) or its settings edited and

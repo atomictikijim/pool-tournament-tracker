@@ -310,6 +310,26 @@ To play a match:
 4. Repeat for every match until a champion is decided. The tournament's status
    updates automatically once the final is complete.
 
+### Correcting a finished match
+
+Every completed match box has a **Reopen** button (byes have none — they're filled in
+automatically from the field size and never have a score to fix). Clicking it puts the
+match back in play with its scores still in the boxes, so you only have to change the
+number that was entered wrong and click **Finish** again. The tournament goes back to
+In Progress while you do it, so it stops claiming a champion.
+
+Because later matches were played on the strength of the old result, reopening a match
+also clears every match that depended on it — transitively up the bracket, and in Double
+Elimination through the losers bracket as well. Those boxes fall back to the players who
+are still known (TBD for the rest), and the matches are re-created as **Scheduled** as the
+corrected result works its way forward again. The status line tells you how many matches
+were cleared.
+
+Everything downstream recomputes from the corrected result: the bracket advances the
+right entrant, Round Robin standings are re-ranked, and Final Results and prize payouts
+follow the new places. Reopening a Double Elimination Grand Final also discards the
+decider it had created (it's re-created if the corrected score calls for one again).
+
 Double Elimination: a loss doesn't eliminate you the first time — you drop to the
 Losers side and keep playing until you lose there too. If the Losers-side champion
 beats the Winners-side champion in the Grand Final, there's one more rematch (a
@@ -334,6 +354,11 @@ score entry work exactly the same as elimination matches. A live **Standings** p
 above the bracket area shows rank, wins, losses, point differential, and games-won
 %, updating after every reported result. The champion (the #1 standings row) is
 announced automatically once every scheduled match is complete.
+
+A finished match can be corrected the same way as a bracket match: click **Reopen** in
+its box, fix the score and click **Finish**. The standings (and any prize payouts) are
+re-ranked immediately from the corrected result, and the tournament re-completes once
+every match is finished again.
 
 ### Running a Ring Game
 

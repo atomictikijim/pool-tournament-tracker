@@ -1621,6 +1621,53 @@ public partial class TournamentViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Reopens a completed match so its score can be corrected. The service discards every later
+    /// match that depended on this result (they're re-created - Scheduled, with the corrected
+    /// entrants - as the corrected score propagates), so the bracket, standings and prize payouts all
+    /// recompute from the corrected result the moment the director clicks Finish again.
+    /// </summary>
+    [RelayCommand]
+    private async Task ReopenMatchAsync(MatchRowViewModel? row)
+    {
+        if (row?.Match is null || State.ActiveTournament is null)
+        {
+            return;
+        }
+
+        var tournament = State.ActiveTournament;
+
+        try
+        {
+            var result = _bracketService.ReopenMatch(tournament, row.Match);
+            foreach (var removedMatch in result.RemovedMatches)
+            {
+                _tournamentRepository.TrackRemoved(removedMatch);
+            }
+
+            foreach (var removedNode in result.RemovedNodes)
+            {
+                _tournamentRepository.TrackRemoved(removedNode);
+            }
+
+            await _tournamentRepository.SaveChangesAsync();
+
+            State.RebuildRounds();
+            RefreshTournamentLifecycleFlags();
+            await RefreshTournamentSummaryAsync();
+
+            StatusMessage = result.RemovedMatches.Count == 0
+                ? "Match reopened - correct the scores, then click Finish."
+                : $"Match reopened - correct the scores, then click Finish. {result.RemovedMatches.Count} later match" +
+                  (result.RemovedMatches.Count == 1 ? " that depended on it was cleared" : "es that depended on it were cleared") +
+                  " and will be re-created as the bracket advances.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            StatusMessage = ex.Message;
+        }
+    }
+
     [RelayCommand]
     private async Task AddTableAsync()
     {

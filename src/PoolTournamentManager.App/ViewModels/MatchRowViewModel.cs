@@ -31,6 +31,12 @@ public class MatchRowViewModel : ObservableObject
     public bool IsInProgress => Match?.Status == MatchStatus.InProgress;
     public bool IsComplete => Match?.Status == MatchStatus.Completed;
 
+    /// <summary>
+    /// True for a completed match whose score a director may still correct. Byes are excluded: they
+    /// are filled in automatically from the field size and never have a score to fix.
+    /// </summary>
+    public bool CanReopen => IsComplete && Match?.Player2EntrantId is not null;
+
     /// <summary>True only for a completed match that was actually timed (not an auto-completed
     /// bye, which never gets a StartedAtUtc) - gates the "Finished in ..." duration display.</summary>
     public bool HasFinishedDuration => IsComplete && Match?.StartedAtUtc is not null;
