@@ -4,24 +4,31 @@ using PoolTournamentManager.Core.Enums;
 namespace PoolTournamentManager.App.Services;
 
 /// <summary>
-/// Turns the flat list of round groups into a positioned bracket tree, styled as a centre-out
-/// "bowtie": the first round is generated in the middle column, the winners bracket progresses
-/// rightward to the final match, and the losers bracket progresses leftward until its champion is
-/// added back into the winners side (the grand final). Single elimination has no losers side, so
-/// its centre column is simply the leftmost one and the whole bracket runs left-to-right unchanged.
+/// Turns the flat list of round groups into a positioned bracket tree, laid out the way a bracket is
+/// printed: the winners bracket runs across the top from round 1 (leftmost) to its final, the final
+/// stage (Modified Single Elimination's Final Four) carries on to the right of it, and the losers
+/// bracket hangs below, running the same left-to-right way.
 ///
-/// Layout is derived purely from each round's (Side, RoundNumber, ordered matches) — no bracket
-/// node graph is needed, because the standard pairing rules (a round with twice the matches of the
-/// adjacent round feeds pairwise; an equal-count "receiving" round feeds straight across)
-/// reconstruct the tree shape. Box size is caller-supplied so the compact read-only display and the
-/// taller editable operator view can share one algorithm.
+/// Every match that drops its loser into the losers bracket is joined to it by a drop line, and the
+/// losers side's own progression - plus its hand-off back into the final stage or grand final - is
+/// drawn too, so the board reads as one bracket instead of two detached ones. Single elimination has
+/// no losers side, so it is simply the top band and is unchanged.
+///
+/// Layout is derived from each round's (Side, RoundNumber, ordered matches) plus the bracket node
+/// links its rows carry (see MatchRowViewModel.NodeId / WinnerFeedsNodeId / LoserFeedsNodeId). The
+/// standard pairing rules (a round with twice the matches of the adjacent round feeds pairwise; an
+/// equal-count "receiving" round feeds straight across) reconstruct the tree shape, and the node
+/// links add the cross-side drops that shape alone cannot express - which is what makes this work
+/// for both formats that have a losers bracket. Box size is caller-supplied so the compact read-only
+/// display and the taller editable operator view can share one algorithm.
 /// </summary>
 public static class BracketLayoutBuilder
 {
-    private const double ColumnGap = 68;   // horizontal room between columns, where connectors run
-    private const double HeaderHeight = 32; // round-title band above the bracket
+    private const double ColumnGap = 68;    // horizontal room between columns, where connectors run
+    private const double HeaderHeight = 32; // round-title band above each band of boxes
     private const double SectionLabelHeight = 30;
-    private const double LaneGap = 26;      // vertical room for the losers-champion feedback lane
+    private const double LabelGap = 18;     // room between the winners band and the losers heading
+    private const double DropChannelRatio = 0.3; // where a drop runs inside the column gap it shares
     private const double LeftPad = 10;
     private const double TopPad = 10;
 
@@ -54,150 +61,160 @@ public static class BracketLayoutBuilder
 
         var isDouble = losers.Count > 0 || grandFinals.Count > 0;
 
-        // The first winners round sits in the middle. The losers bracket occupies the columns to
-        // its left (one per losers round), so the centre column index equals the losers-round count.
-        var centerColumn = losers.Count;
         var headerY = TopPad + (isDouble ? SectionLabelHeight : 0);
         var bandTop = headerY + HeaderHeight;
 
-        // ---- Winners side: round 1 in the middle column, progressing rightward ----------------
-        var winnersBoxes = LayoutSide(layout, m, winners,
-            columnBase: centerColumn, columnStep: 1, bandTop, headerY, leftward: false, firstColumnCenterY: null);
+        // Node id -> positioned box, and node id -> which side of the bracket it belongs to, so the
+        // drop lines can be drawn off the bracket graph once every box has its position. "drawn"
+        // remembers the pairs the per-side chains already joined, so nothing is drawn twice.
+        var byNode = new Dictionary<Guid, PositionedMatchViewModel>();
+        var nodeSide = new Dictionary<Guid, BracketSide?>();
+        var drawn = new HashSet<(Guid From, Guid To)>();
 
-        // Vertical centre of the whole bowtie = centre of the (tallest) first winners column. The
-        // losers side is centred on this so the two halves stay visually balanced around round 1.
-        double bandCenterY;
-        if (winners.Count > 0 && winners[0].Matches.Count > 0)
-        {
-            var c = winners[0].Matches.Count;
-            var columnHeight = c * m.BoxHeight + (c - 1) * m.RowGap;
-            bandCenterY = bandTop + columnHeight / 2;
-        }
-        else
-        {
-            bandCenterY = bandTop + m.BoxHeight / 2;
-        }
+        // ---- Winners band: round 1 on the left, progressing rightward ---------------------------
+        var winnersBoxes = LayoutSide(layout, m, winners, Columns(0, winners.Count), bandTop, headerY,
+            firstColumnCenterY: null, byNode, nodeSide, drawn);
 
-        // Final stage (each Modified Single Elimination pod's Final Four -> Bracket Final) is a
-        // continuation of the winners progression, so it renders as trailing columns to the right
-        // whose first column is fed by the winners side's last one: the semifinals sit level with
-        // the round-2 boxes their winners come from, the bracket final is centred between its two
-        // semifinals, and the elbows join them up. (Laying the finals out as their own chain lined
-        // them up at the top of the canvas, with no lines at all - two detached sections.)
-        var rightCursor = centerColumn + winners.Count;
+        // Final stage (each modified-elimination pod's Final Four -> Bracket Final) is a continuation
+        // of the winners progression, so it renders as trailing columns whose first one is fed by the
+        // winners side's last: the semifinals sit level with the round-2 boxes their winners come
+        // from, the bracket final is centred between its two semifinals, and the elbows join them up.
+        var rightCursor = winners.Count;
         if (finals.Count > 0)
         {
-            var lastWinnersColumn = winners.Count > 0
-                ? Enumerable.Range(0, winners[^1].Matches.Count)
-                    .Select(i => winnersBoxes[Key(winners[^1], i)])
-                    .ToList()
-                : null;
-            var finalsBoxes = LayoutSide(layout, m, finals,
-                columnBase: rightCursor, columnStep: 1, bandTop, headerY, leftward: false,
-                firstColumnCenterY: null, previousColumn: lastWinnersColumn);
-            foreach (var (key, box) in finalsBoxes)
-            {
-                winnersBoxes[key] = box;
-            }
+            var lastWinnersColumn = winners.Count > 0 ? ColumnBoxes(winnersBoxes, winners[^1]) : null;
+            LayoutSide(layout, m, finals, Columns(rightCursor, finals.Count), bandTop, headerY,
+                firstColumnCenterY: null, byNode, nodeSide, drawn,
+                previousColumn: lastWinnersColumn);
             rightCursor += finals.Count;
         }
 
-        if (isDouble)
-        {
-            var winnersHalfCols = winners.Count + finals.Count;
-            layout.SectionLabels.Add(new BracketLabelViewModel("Winners Bracket",
-                LeftPad + centerColumn * m.ColumnStride, TopPad, Math.Max(1, winnersHalfCols) * m.ColumnStride));
-            if (losers.Count > 0)
-            {
-                layout.SectionLabels.Add(new BracketLabelViewModel("Losers Bracket",
-                    LeftPad, TopPad, losers.Count * m.ColumnStride));
-            }
-        }
-
-        // ---- Losers side: round 1 just left of centre, progressing leftward -------------------
-        PositionedMatchViewModel? losersFinal = null;
-        if (losers.Count > 0)
-        {
-            var losersBoxes = LayoutSide(layout, m, losers,
-                columnBase: centerColumn - 1, columnStep: -1, bandTop, headerY, leftward: true, firstColumnCenterY: bandCenterY);
-            losersFinal = losersBoxes.GetValueOrDefault(Key(losers[^1], 0));
-        }
-
-        // ---- Grand final(s) -------------------------------------------------------------------
-        // Trailing columns on the far right, aligned to the winners-final row. The winners finalist
-        // feeds straight in; the losers champion is "added back" via a lane routed under the bracket.
+        // ---- Grand final(s): trailing column on the far right, level with the winners final ------
         var winnersFinal = winners.Count > 0 ? winnersBoxes.GetValueOrDefault(Key(winners[^1], 0)) : null;
         PositionedMatchViewModel? previousGf = null;
-        PositionedMatchViewModel? firstGf = null;
         for (var i = 0; i < grandFinals.Count; i++)
         {
             var round = grandFinals[i];
             if (round.Matches.Count == 0) continue;
-            var col = rightCursor + i;
-            var x = LeftPad + col * m.ColumnStride;
-            var centerY = winnersFinal?.CenterY ?? bandCenterY;
+
+            var x = LeftPad + (rightCursor + i) * m.ColumnStride;
+            var centerY = winnersFinal?.CenterY ?? bandTop + m.BoxHeight / 2;
             var y = centerY - m.BoxHeight / 2;
 
             layout.Headers.Add(new BracketLabelViewModel(round.Title, x, headerY, m.BoxWidth));
             var box = new PositionedMatchViewModel(round.Matches[0], x, y, m.BoxWidth, m.BoxHeight);
             layout.Boxes.Add(box);
+            Remember(byNode, nodeSide, box, round.Side);
 
             if (i == 0)
             {
-                firstGf = box;
-                if (winnersFinal is not null) AddConnector(layout, winnersFinal, box, leftward: false);
+                if (winnersFinal is not null)
+                {
+                    AddConnector(layout, winnersFinal, box);
+                    Remember(drawn, winnersFinal, box);
+                }
             }
             else if (previousGf is not null)
             {
-                AddConnector(layout, previousGf, box, leftward: false);
+                AddConnector(layout, previousGf, box);
+                Remember(drawn, previousGf, box);
             }
 
             previousGf = box;
         }
 
-        // Route the losers champion under the whole bracket up into the grand final, so the
-        // "added back to the winners side" hand-off reads clearly without crossing any boxes.
-        var boxesBottom = layout.Boxes.Count > 0 ? layout.Boxes.Max(b => b.Bottom) : bandTop + m.BoxHeight;
-        var laneY = boxesBottom + LaneGap;
-        if (firstGf is not null && losersFinal is not null)
+        var winnersBandBottom = layout.Boxes.Count > 0
+            ? layout.Boxes.Max(b => b.Bottom)
+            : bandTop + m.BoxHeight;
+
+        // ---- Losers band: below the winners band, running the same left-to-right way -------------
+        var losersLabelY = winnersBandBottom;
+        var losersColumns = new List<double>();
+        var crossLinkCorridorY = winnersBandBottom;
+        if (losers.Count > 0)
         {
-            AddFeedbackLane(layout, losersFinal, firstGf, laneY);
+            losersLabelY = winnersBandBottom + LabelGap;
+            var losersHeaderY = losersLabelY + SectionLabelHeight;
+            var losersBandTop = losersHeaderY + HeaderHeight;
+
+            var dropSources = DropSources(layout);
+            losersColumns = LosersColumns(losers, dropSources, m);
+            var anchors = FirstLosersAnchors(losers[0], dropSources);
+
+            // Lay the band out as though its first column sat level with the boxes dropping into it,
+            // then drop the whole band below the winners one by as much. The shape is what matters: a
+            // round taking one drop per box then lands directly under the boxes it receives from, so
+            // those drop lines are short vertical runs instead of long diagonals across the board.
+            var probe = new BracketLayout();
+            var probeBoxes = LayoutSide(probe, m, losers, losersColumns, losersBandTop, losersHeaderY,
+                firstColumnCenterY: null,
+                new Dictionary<Guid, PositionedMatchViewModel>(), new Dictionary<Guid, BracketSide?>(),
+                new HashSet<(Guid, Guid)>(),
+                previousColumn: anchors, connectToPrevious: false);
+            var shift = losersBandTop - probeBoxes.Values.Min(b => b.Y);
+
+            // The channel the drop lines share: a clear strip between the two bands, below every
+            // winners box and above every losers one, so a drop can always cross the board there.
+            crossLinkCorridorY = winnersBandBottom + LabelGap / 2;
+
+            LayoutSide(layout, m, losers, losersColumns, losersBandTop, losersHeaderY,
+                firstColumnCenterY: null, byNode, nodeSide, drawn,
+                previousColumn: anchors?.Select(b => Shift(b, shift)).ToList(),
+                connectToPrevious: false);
         }
 
+        if (isDouble)
+        {
+            var winnersColumnsSpanned = Math.Max(1, rightCursor + grandFinals.Count);
+            layout.SectionLabels.Add(new BracketLabelViewModel("Winners Bracket",
+                LeftPad, TopPad, winnersColumnsSpanned * m.ColumnStride));
+            if (losers.Count > 0)
+            {
+                layout.SectionLabels.Add(new BracketLabelViewModel("Losers Bracket",
+                    LeftPad, losersLabelY, (losersColumns[^1] + 1) * m.ColumnStride));
+            }
+        }
+
+        // Everything the per-side chains could not draw: the drop lines, and the losers side's
+        // hand-off into the final stage / grand final. Both cross sides, so no chain owns them.
+        DrawMissingLinks(layout, m, byNode, nodeSide, drawn, crossLinkCorridorY);
+
         var maxRight = layout.Boxes.Count > 0 ? layout.Boxes.Max(b => b.RightX) : LeftPad + m.BoxWidth;
-        var laneBottom = firstGf is not null && losersFinal is not null ? laneY : boxesBottom;
+        var maxBottom = layout.Boxes.Count > 0 ? layout.Boxes.Max(b => b.Bottom) : bandTop + m.BoxHeight;
         layout.Width = maxRight + LeftPad;
-        layout.Height = laneBottom + TopPad;
+        layout.Height = maxBottom + TopPad;
         return layout;
     }
 
     /// <summary>
-    /// Positions one bracket half into columns and returns each match box keyed by (round, index).
-    /// Columns march outward from <paramref name="columnBase"/> by <paramref name="columnStep"/>
-    /// (+1 rightward for the winners side, -1 leftward for the losers side). <paramref name="leftward"/>
-    /// flips the connector elbows so they exit the feeder's inner edge toward the target's outer edge.
-    /// When <paramref name="firstColumnCenterY"/> is set the first column is centred on it; otherwise
-    /// the first column is top-aligned at <paramref name="bandTop"/>.
+    /// Positions one band of the bracket into columns and returns each match box keyed by
+    /// (round, index). <paramref name="columns"/> gives each round's column position.
+    /// <paramref name="firstColumnCenterY"/>, when set, centres the first column on it; otherwise the
+    /// first column is top-aligned at <paramref name="bandTop"/>. When <paramref name="previousColumn"/> is
+    /// given it acts as the column before the first round - either as a feeder to draw elbows from,
+    /// or (with <paramref name="connectToPrevious"/> false) purely as a shape to line the first round
+    /// up with.
     /// </summary>
     private static Dictionary<string, PositionedMatchViewModel> LayoutSide(
         BracketLayout layout,
         Metrics m,
         List<RoundGroupViewModel> sideRounds,
-        int columnBase,
-        int columnStep,
+        IReadOnlyList<double> columns,
         double bandTop,
         double headerY,
-        bool leftward,
         double? firstColumnCenterY,
-        List<PositionedMatchViewModel>? previousColumn = null)
+        Dictionary<Guid, PositionedMatchViewModel> byNode,
+        Dictionary<Guid, BracketSide?> nodeSide,
+        HashSet<(Guid From, Guid To)> drawn,
+        List<PositionedMatchViewModel>? previousColumn = null,
+        bool connectToPrevious = true)
     {
         var boxes = new Dictionary<string, PositionedMatchViewModel>();
 
         for (var roundIndex = 0; roundIndex < sideRounds.Count; roundIndex++)
         {
             var round = sideRounds[roundIndex];
-            var col = columnBase + roundIndex * columnStep;
-            var x = LeftPad + col * m.ColumnStride;
+            var x = LeftPad + columns[roundIndex] * m.ColumnStride;
             layout.Headers.Add(new BracketLabelViewModel(round.Title, x, headerY, m.BoxWidth));
 
             var column = new List<PositionedMatchViewModel>();
@@ -207,12 +224,12 @@ public static class BracketLayoutBuilder
             for (var i = 0; i < count; i++)
             {
                 double centerY;
-                List<PositionedMatchViewModel> feeders = new();
+                var feeders = new List<PositionedMatchViewModel>();
 
                 if (previousColumn is null || prevCount == 0)
                 {
-                    // First column of this side: even vertical spacing, either centred on the band
-                    // centre (losers side) or top-aligned at the band top (winners side).
+                    // First column of this band: even vertical spacing, either centred on the given
+                    // centre or top-aligned at the band top.
                     var columnHeight = count * m.BoxHeight + (count - 1) * m.RowGap;
                     var top = firstColumnCenterY is { } cy ? cy - columnHeight / 2 : bandTop;
                     centerY = top + m.BoxHeight / 2 + i * (m.BoxHeight + m.RowGap);
@@ -241,10 +258,15 @@ public static class BracketLayoutBuilder
                 boxes[Key(round, i)] = box;
                 column.Add(box);
                 layout.Boxes.Add(box);
+                Remember(byNode, nodeSide, box, round.Side);
 
-                foreach (var feeder in feeders)
+                if (connectToPrevious)
                 {
-                    AddConnector(layout, feeder, box, leftward);
+                    foreach (var feeder in feeders)
+                    {
+                        AddConnector(layout, feeder, box);
+                        Remember(drawn, feeder, box);
+                    }
                 }
             }
 
@@ -255,15 +277,14 @@ public static class BracketLayoutBuilder
     }
 
     /// <summary>
-    /// Draws a three-segment elbow from <paramref name="from"/> into <paramref name="to"/>. When
-    /// <paramref name="leftward"/> is false the flow runs right (out of the feeder's right edge into
-    /// the target's left edge); when true it runs left (out of the feeder's left edge into the
-    /// target's right edge), mirroring the elbow for the leftward-progressing losers bracket.
+    /// Draws the three-segment elbow the round chains use: out of the feeder's right edge, along the
+    /// column gap, and into the target's left edge - the flow of every band, which now runs left to
+    /// right on both the winners and the losers side.
     /// </summary>
-    private static void AddConnector(BracketLayout layout, PositionedMatchViewModel from, PositionedMatchViewModel to, bool leftward)
+    private static void AddConnector(BracketLayout layout, PositionedMatchViewModel from, PositionedMatchViewModel to)
     {
-        var fromX = leftward ? from.X : from.RightX;
-        var toX = leftward ? to.RightX : to.X;
+        var fromX = from.RightX;
+        var toX = to.X;
         var midX = (fromX + toX) / 2;
         var fromY = from.CenterY;
         var toY = to.CenterY;
@@ -282,14 +303,196 @@ public static class BracketLayoutBuilder
     }
 
     /// <summary>
-    /// Routes the losers champion from the far-left losers final down under the whole bracket and
-    /// back up into the grand final, so the hand-off is visible without crossing any match boxes.
+    /// Every box whose loser plays on, keyed by the node that loser drops into. Read from the rows'
+    /// node links, so it needs no knowledge of the format's round shape.
     /// </summary>
-    private static void AddFeedbackLane(BracketLayout layout, PositionedMatchViewModel from, PositionedMatchViewModel to, double laneY)
+    private static Dictionary<Guid, List<PositionedMatchViewModel>> DropSources(BracketLayout layout)
     {
-        layout.Connectors.Add(new BracketConnectorViewModel(from.CenterX, from.Bottom, from.CenterX, laneY)); // down from losers final
-        layout.Connectors.Add(new BracketConnectorViewModel(from.CenterX, laneY, to.CenterX, laneY));          // across under the bracket
-        layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, laneY, to.CenterX, to.Bottom));        // up into the grand final
+        var sources = new Dictionary<Guid, List<PositionedMatchViewModel>>();
+        foreach (var box in layout.Boxes)
+        {
+            if (box.Match.LoserFeedsNodeId is not { } target) continue;
+            if (!sources.TryGetValue(target, out var list))
+            {
+                sources[target] = list = new List<PositionedMatchViewModel>();
+            }
+            list.Add(box);
+        }
+        return sources;
+    }
+
+    /// <summary>
+    /// One column position per losers round: a round that receives drops sits under the winners round
+    /// dropping into it, so its drop lines fall as straight as the band allows; a round with no drops
+    /// of its own (a consolidation round) takes the next column along. Every round still moves at
+    /// least one whole column right of the one before it, because the boxes are wider than half a
+    /// column and a fractional step would put two rounds on top of each other.
+    /// </summary>
+    private static List<double> LosersColumns(
+        List<RoundGroupViewModel> losers,
+        Dictionary<Guid, List<PositionedMatchViewModel>> dropSources,
+        Metrics m)
+    {
+        var columns = new List<double>();
+        foreach (var round in losers)
+        {
+            double? sourceColumn = null;
+            foreach (var row in round.Matches)
+            {
+                if (row.NodeId is { } id && dropSources.TryGetValue(id, out var feeders) && feeders.Count > 0)
+                {
+                    sourceColumn = ColumnOf(feeders.OrderBy(f => f.CenterY).First(), m);
+                    break;
+                }
+            }
+
+            var column = sourceColumn ?? columns.Count;
+            if (columns.Count > 0 && column < columns[^1] + 1)
+            {
+                column = columns[^1] + 1;
+            }
+            columns.Add(column);
+        }
+        return columns;
+    }
+
+    /// <summary>
+    /// The boxes a losers bracket's first round receives its drops from, in the order the pairing
+    /// rule expects (each target's own feeders, nearest first) - so the round can be laid out level
+    /// with them and only then dropped below the winners band.
+    /// </summary>
+    private static List<PositionedMatchViewModel>? FirstLosersAnchors(
+        RoundGroupViewModel firstLosersRound,
+        Dictionary<Guid, List<PositionedMatchViewModel>> dropSources)
+    {
+        var anchors = new List<PositionedMatchViewModel>();
+        foreach (var row in firstLosersRound.Matches)
+        {
+            if (row.NodeId is { } id && dropSources.TryGetValue(id, out var feeders) && feeders.Count > 0)
+            {
+                anchors.AddRange(feeders.OrderBy(f => f.CenterY));
+            }
+        }
+        return anchors.Count > 0 ? anchors : null;
+    }
+
+    /// <summary>
+    /// Draws every link the per-side chains could not: the drop lines (a winners-bracket loser
+    /// falling into the losers bracket) and the losers bracket's hand-off into the final stage or
+    /// grand final. Both cross sides of the bracket, so no chain can own them, and both are read off
+    /// the node links rather than guessed from round counts.
+    /// </summary>
+    private static void DrawMissingLinks(
+        BracketLayout layout,
+        Metrics m,
+        Dictionary<Guid, PositionedMatchViewModel> byNode,
+        Dictionary<Guid, BracketSide?> nodeSide,
+        HashSet<(Guid From, Guid To)> drawn,
+        double corridorY)
+    {
+        foreach (var box in layout.Boxes)
+        {
+            if (box.Match.NodeId is not { } from) continue;
+            AddMissingLink(layout, m, box, from, box.Match.WinnerFeedsNodeId, byNode, nodeSide, drawn, corridorY);
+            AddMissingLink(layout, m, box, from, box.Match.LoserFeedsNodeId, byNode, nodeSide, drawn, corridorY);
+        }
+    }
+
+    private static void AddMissingLink(
+        BracketLayout layout,
+        Metrics m,
+        PositionedMatchViewModel from,
+        Guid fromId,
+        Guid? toId,
+        Dictionary<Guid, PositionedMatchViewModel> byNode,
+        Dictionary<Guid, BracketSide?> nodeSide,
+        HashSet<(Guid From, Guid To)> drawn,
+        double corridorY)
+    {
+        if (toId is not { } to || !byNode.TryGetValue(to, out var target))
+        {
+            return;
+        }
+
+        // Within one side the round chains already drew what they could; only cross-side links are
+        // left, and those are exactly the drops and the losers hand-off.
+        if (nodeSide.TryGetValue(fromId, out var fromSide)
+            && nodeSide.TryGetValue(to, out var toSide)
+            && fromSide == toSide)
+        {
+            return;
+        }
+
+        if (!drawn.Add((fromId, to)))
+        {
+            return;
+        }
+
+        AddCrossLink(layout, m, from, target, corridorY);
+    }
+
+    /// <summary>
+    /// Joins two boxes that live on different lines of the board. The line leaves the feeder's right
+    /// edge, runs down the channel beside its column, crosses the clear corridor between the bands,
+    /// comes down the channel beside the target's column and turns into the row gap beside the
+    /// target - then falls into the target's top (or into its underside, when the target sits higher
+    /// up the canvas, as the losers hand-off into a semifinal does). A drop is therefore drawn
+    /// falling into the box it feeds, the way a printed board shows it, and no leg of it ever crosses
+    /// a match box, however far apart the two columns are.
+    /// </summary>
+    private static void AddCrossLink(
+        BracketLayout layout, Metrics m, PositionedMatchViewModel from, PositionedMatchViewModel to, double corridorY)
+    {
+        var offset = Math.Max(6, m.RowGap / 2);
+        var fromChannel = from.RightX + ColumnGap * DropChannelRatio;
+        var toChannel = to.RightX + ColumnGap * DropChannelRatio;
+        var below = to.CenterY >= from.CenterY;
+        var rowGapY = below ? to.Y - offset : to.Bottom + offset;
+        var entryY = below ? to.Y : to.Bottom;
+
+        layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, fromChannel, from.CenterY));
+        if (Math.Abs(fromChannel - toChannel) < 0.001)
+        {
+            // Both columns share one channel, so the crossing collapses to a single vertical run.
+            layout.Connectors.Add(new BracketConnectorViewModel(fromChannel, from.CenterY, fromChannel, rowGapY));
+        }
+        else
+        {
+            layout.Connectors.Add(new BracketConnectorViewModel(fromChannel, from.CenterY, fromChannel, corridorY));
+            layout.Connectors.Add(new BracketConnectorViewModel(fromChannel, corridorY, toChannel, corridorY));
+            layout.Connectors.Add(new BracketConnectorViewModel(toChannel, corridorY, toChannel, rowGapY));
+        }
+        layout.Connectors.Add(new BracketConnectorViewModel(toChannel, rowGapY, to.CenterX, rowGapY));
+        layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY));
+    }
+
+    private static double ColumnOf(PositionedMatchViewModel box, Metrics m) => (box.X - LeftPad) / m.ColumnStride;
+
+    private static PositionedMatchViewModel Shift(PositionedMatchViewModel box, double down) =>
+        new(box.Match, box.X, box.Y + down, box.Width, box.Height);
+
+    private static List<PositionedMatchViewModel> ColumnBoxes(
+        Dictionary<string, PositionedMatchViewModel> boxes, RoundGroupViewModel round) =>
+        Enumerable.Range(0, round.Matches.Count).Select(i => boxes[Key(round, i)]).ToList();
+
+    private static IReadOnlyList<double> Columns(int first, int count) =>
+        Enumerable.Range(0, count).Select(i => (double)(first + i)).ToList();
+
+    private static void Remember(
+        Dictionary<Guid, PositionedMatchViewModel> byNode,
+        Dictionary<Guid, BracketSide?> nodeSide,
+        PositionedMatchViewModel box,
+        BracketSide? side)
+    {
+        if (box.Match.NodeId is not { } id) return;
+        byNode[id] = box;
+        nodeSide[id] = side;
+    }
+
+    private static void Remember(HashSet<(Guid From, Guid To)> drawn, PositionedMatchViewModel from, PositionedMatchViewModel to)
+    {
+        if (from.Match.NodeId is not { } fromId || to.Match.NodeId is not { } toId) return;
+        drawn.Add((fromId, toId));
     }
 
     private static string Key(RoundGroupViewModel round, int index) => $"{round.Side}:{round.RoundNumber}:{index}";

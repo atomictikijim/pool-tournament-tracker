@@ -34,6 +34,22 @@ public class MatchRowViewModel : ObservableObject
     /// the match can be called by its number and table together. Null before a table is picked.</summary>
     public string? TableLabel { get; init; }
 
+    /// <summary>
+    /// The bracket node this row stands for - the key the bracket layout uses to find the box
+    /// another box's winner or loser advances into (see BracketLayoutBuilder). Null outside an
+    /// elimination bracket.
+    /// </summary>
+    public Guid? NodeId { get; init; }
+
+    /// <summary>The node this box's winner advances into: the next round's match on the same side of
+    /// the bracket, or the final stage / grand final it feeds.</summary>
+    public Guid? WinnerFeedsNodeId { get; init; }
+
+    /// <summary>The node this box's loser drops into - a losers-bracket match, or (in a two-entrant
+    /// double elimination) the grand final. Null when losing here eliminates the entrant, so the
+    /// layout draws a drop line only where the loser actually plays on.</summary>
+    public Guid? LoserFeedsNodeId { get; init; }
+
     public bool HasTableLabel => TableLabel is not null;
 
     private readonly TournamentEntrant? _placeholderPlayer1;

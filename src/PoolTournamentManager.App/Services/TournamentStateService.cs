@@ -256,12 +256,14 @@ public partial class TournamentStateService : ObservableObject
                         : null;
                     return n.Match is not null
                         ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
-                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel }
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel,
+                             NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId }
                         : new MatchRowViewModel(
                             n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
                             n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
                             tournament.SeedingRatingSystem)
-                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel };
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel,
+                             NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId };
                 })
                 .ToList();
 

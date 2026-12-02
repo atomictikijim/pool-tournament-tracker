@@ -5,6 +5,28 @@ the top of each section.
 
 ## Current status
 
+v0.54.2 complete: **the losers bracket is drawn as part of one board.** The losers side sat in a
+column stack of its own to the left of round 1, running outward, with nothing joining it to the
+winners bracket that feeds it - so it read as a second, detached bracket. `BracketLayoutBuilder` now
+lays the board out the way it is printed: the winners bracket (with the final stage trailing it) is
+the top band, round 1 at its left, and the losers bracket is the bottom band running the same way,
+each round under the winners round whose losers drop into it. The drop lines are drawn too - every
+match whose loser plays on now has a line falling into the top of the box it feeds - and so is the
+losers side's hand-off back into the final stage: a consolation winner climbs into its semifinal's
+underside (Modified Single Elimination), or the losers champion into the grand final (Double
+Elimination). Those links are read off the bracket graph itself (`MatchRowViewModel.NodeId` /
+`WinnerFeedsNodeId` / `LoserFeedsNodeId`), not guessed from round counts, so every field size and pod
+count is covered by the same code. Each one is routed out of the feeder's edge, down the channel
+beside its column, across the clear corridor between the two bands and into the target's own row gap,
+so no leg crosses a match box however far apart the two columns are. Single elimination has no losers
+side and is unchanged; the round-robin/ring/chip boards never used this layout. Tests:
+`BracketLayoutBuilderTests` rewritten around the two-band board, plus `BracketLayoutRealBracketTests`
+- 10 cases over real generated brackets (double elimination 4/8/16/32, modified 8/16/24/32, single
+8/16) asserting that every drop is drawn into the box it feeds, that the losers band sits below every
+winners box, that no connector runs through a box and that no two boxes overlap - 350 total (188
+Core, 14 Data, 148 App), build clean with 0 warnings. Verified by the suites; not yet viewed on
+screen.
+
 v0.54.1 complete: **the bracket reads as one tree.** The Final Four and Bracket Final columns were laid
 out as a chain of their own, so they started at the top of the canvas instead of lining up with the
 winners bracket and had no connector lines at all - a detached block beside the bracket. `BracketLayout`

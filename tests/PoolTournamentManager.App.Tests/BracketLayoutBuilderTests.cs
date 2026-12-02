@@ -7,11 +7,35 @@ namespace PoolTournamentManager.App.Tests;
 
 public class BracketLayoutBuilderTests
 {
-    private static MatchRowViewModel Row() =>
-        new(new Match { Player1EntrantId = Guid.NewGuid(), Player2EntrantId = Guid.NewGuid() });
+    private static MatchRowViewModel Row(Guid? node = null, Guid? winnerTo = null, Guid? loserTo = null) =>
+        new(new Match { Player1EntrantId = Guid.NewGuid(), Player2EntrantId = Guid.NewGuid() })
+        {
+            NodeId = node,
+            WinnerFeedsNodeId = winnerTo,
+            LoserFeedsNodeId = loserTo
+        };
 
     private static RoundGroupViewModel Round(int number, string title, int matchCount, BracketSide? side) =>
         new(number, title, Enumerable.Range(0, matchCount).Select(_ => Row()).ToList(), side);
+
+    private static RoundGroupViewModel Round(int number, string title, BracketSide? side, params MatchRowViewModel[] rows) =>
+        new(number, title, rows.ToList(), side);
+
+    private static PositionedMatchViewModel Box(BracketLayout layout, Guid node) =>
+        layout.Boxes.Single(b => b.Match.NodeId == node);
+
+    private static List<PositionedMatchViewModel> Boxes(BracketLayout layout, params Guid[] nodes) =>
+        nodes.Select(n => Box(layout, n)).ToList();
+
+    /// <summary>A drop line is drawn falling into the box it feeds: a stub down into its top edge.</summary>
+    private static void AssertEntersTop(BracketLayout layout, PositionedMatchViewModel box) =>
+        Assert.Contains(layout.Connectors, c =>
+            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == box.Y && c.Y1 < box.Y);
+
+    /// <summary>A link from below (the losers hand-off) arrives at the box's underside.</summary>
+    private static void AssertEntersBottom(BracketLayout layout, PositionedMatchViewModel box) =>
+        Assert.Contains(layout.Connectors, c =>
+            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == box.Bottom && c.Y1 > box.Bottom);
 
     [Fact]
     public void EmptyInput_ProducesEmptyLayout()
@@ -70,65 +94,122 @@ public class BracketLayoutBuilderTests
     }
 
     [Fact]
-    public void DoubleElimination_PutsFirstRoundInMiddle_LosersLeft_WinnersRight()
+    public void SingleElimination_HasNoLosersBand()
     {
         var rounds = new List<RoundGroupViewModel>
         {
-            Round(1, "WB Round 1", 4, BracketSide.Winners),
-            Round(2, "WB Final", 2, BracketSide.Winners),
-            Round(1, "LB Round 1", 2, BracketSide.Losers),
+            Round(1, "Round 1", 4, BracketSide.Winners),
+            Round(2, "Semifinals", 2, BracketSide.Winners),
+            Round(3, "Final", 1, BracketSide.Winners),
         };
 
         var layout = BracketLayoutBuilder.Build(rounds);
 
-        Assert.Contains(layout.SectionLabels, l => l.Text == "Winners Bracket");
-        Assert.Contains(layout.SectionLabels, l => l.Text == "Losers Bracket");
-
-        // Boxes are added winners-first: [0..3] WB R1 (centre), [4..5] WB Final (right), [6..7] LB R1 (left).
-        var winnersRound1X = layout.Boxes.Take(4).Min(b => b.X);
-        var winnersFinalX = layout.Boxes.Skip(4).Take(2).Min(b => b.X);
-        var losersBoxes = layout.Boxes.Skip(6).Take(2).ToList();
-
-        Assert.All(losersBoxes, b => Assert.True(b.X < winnersRound1X, "Losers bracket should sit left of the central first round."));
-        Assert.True(winnersFinalX > winnersRound1X, "Winners bracket should progress rightward from the middle.");
-        Assert.Equal(losersBoxes.Min(b => b.X), layout.Boxes.Min(b => b.X), precision: 3); // losers side is leftmost
+        // Nothing to drop a loser into, so no bands and nothing below the lowest box either.
+        Assert.Empty(layout.SectionLabels);
+        Assert.Equal(layout.Boxes.Max(b => b.Bottom) + 10, layout.Height, precision: 3);
     }
 
     [Fact]
-    public void DoubleElimination_GrandFinalIsRightmost_WithLosersChampionFeedbackLane()
+    public void DoubleElimination_PutsLosersBracketUnderTheWinnersBracket_JoinedByDropLines()
     {
+        // The 8-entrant double-elimination shape: WB round 1 -> semis -> final, LB round 1 taking
+        // round 1's losers, LB round 2 taking the semis' losers, a consolidation round, then the
+        // losers final taking the WB final's loser, and the Grand Final.
+        var wb1 = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var wb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var wb3 = Guid.NewGuid();
+        var lb1 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb3 = Guid.NewGuid();
+        var lb4 = Guid.NewGuid();
+        var gf = Guid.NewGuid();
+
         var rounds = new List<RoundGroupViewModel>
         {
-            Round(1, "WB Round 1", 4, BracketSide.Winners),
-            Round(2, "WB Semifinals", 2, BracketSide.Winners),
-            Round(3, "WB Final", 1, BracketSide.Winners),
-            Round(1, "LB Round 1", 2, BracketSide.Losers),
-            Round(2, "LB Round 2", 2, BracketSide.Losers),
-            Round(3, "LB Final", 1, BracketSide.Losers),
-            Round(1, "Grand Final", 1, BracketSide.GrandFinal),
+            Round(1, "WB Round 1", BracketSide.Winners,
+                Enumerable.Range(0, 4).Select(i => Row(wb1[i], wb2[i / 2], lb1[i / 2])).ToArray()),
+            Round(2, "WB Semifinals", BracketSide.Winners,
+                Enumerable.Range(0, 2).Select(i => Row(wb2[i], wb3, lb2[i])).ToArray()),
+            Round(3, "WB Final", BracketSide.Winners, Row(wb3, gf, lb4)),
+            Round(1, "LB Round 1", BracketSide.Losers, Row(lb1[0], lb2[0]), Row(lb1[1], lb2[1])),
+            Round(2, "LB Round 2", BracketSide.Losers, Row(lb2[0], lb3), Row(lb2[1], lb3)),
+            Round(3, "LB Semifinal", BracketSide.Losers, Row(lb3, lb4)),
+            Round(4, "LB Final", BracketSide.Losers, Row(lb4, gf)),
+            Round(1, "Grand Final", BracketSide.GrandFinal, Row(gf)),
         };
 
         var layout = BracketLayoutBuilder.Build(rounds);
 
-        var grandFinal = layout.Boxes.Last(); // GF is placed after all winners/losers boxes
-        Assert.Equal(layout.Boxes.Max(b => b.X), grandFinal.X, precision: 3); // rightmost column
+        var winnersBoxes = Boxes(layout, wb1.Concat(wb2).Append(wb3).ToArray());
+        var losersBoxes = Boxes(layout, lb1.Concat(lb2).Append(lb3).Append(lb4).ToArray());
 
-        // The losers champion is routed under the whole bracket back into the grand final:
-        // a horizontal connector segment below every match box.
-        var maxBottom = layout.Boxes.Max(b => b.Bottom);
-        Assert.Contains(layout.Connectors, c => c.Y1 == c.Y2 && c.Y1 > maxBottom);
+        // One bracket, read top to bottom: the losers band hangs entirely below the winners one.
+        Assert.All(losersBoxes, b => Assert.True(b.Y > winnersBoxes.Max(w => w.Bottom),
+            "Losers bracket should sit below the winners bracket."));
+
+        // Its heading sits between the two bands, below the winners heading.
+        var winnersLabel = layout.SectionLabels.Single(l => l.Text == "Winners Bracket");
+        var losersLabel = layout.SectionLabels.Single(l => l.Text == "Losers Bracket");
+        Assert.True(losersLabel.Y > winnersLabel.Y);
+
+        // Every round-1 match drops its loser into the losers bracket, and the line is drawn: out of
+        // the round-1 box's edge, down the channel to the right of that column, and into the
+        // consolation box that receives it.
+        foreach (var (source, target) in new[] { (wb1[0], lb1[0]), (wb1[1], lb1[0]), (wb1[2], lb1[1]), (wb1[3], lb1[1]) })
+        {
+            var from = Box(layout, source);
+            var to = Box(layout, target);
+            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
+            AssertEntersTop(layout, to);
+        }
+
+        // The band keeps its shape when it is dropped below the winners one, so a consolation box is
+        // still centred on the two round-1 boxes whose losers it takes - the drop reads as a pair
+        // converging, not as boxes parked somewhere else on the canvas.
+        var firstLoserMatch = Box(layout, lb1[0]);
+        Assert.Equal(Box(layout, wb2[0]).CenterY - Box(layout, wb2[1]).CenterY,
+            firstLoserMatch.CenterY - Box(layout, lb1[1]).CenterY, precision: 3);
+
+        // The later drop (semis -> LB round 2) lands in its own box the same way.
+        foreach (var target in new[] { lb2[0], lb2[1] })
+        {
+            AssertEntersTop(layout, Box(layout, target));
+        }
+
+        // The losers champion hands off into the Grand Final, which is the rightmost column and sits
+        // level with the winners final.
+        var losersFinal = Box(layout, lb4);
+        var grandFinal = Box(layout, gf);
+        Assert.Equal(layout.Boxes.Max(b => b.X), grandFinal.X, precision: 3);
+        Assert.Equal(Box(layout, wb3).CenterY, grandFinal.CenterY, precision: 3);
+        Assert.Contains(layout.Connectors, c => c.X1 == losersFinal.RightX && c.Y1 == losersFinal.CenterY);
+
+        Assert.DoesNotContain(layout.Connectors, c => c.X1 == c.X2 && c.Y1 == c.Y2);
     }
 
     [Fact]
-    public void ModifiedSingleElimination_FoldsFinalStageIntoWinnersProgression_LosersToTheLeft()
+    public void ModifiedSingleElimination_FoldsFinalStageIntoWinnersProgression_WithLosersBelow()
     {
+        var wr1 = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var wr2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb1 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var semis = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var bracketFinal = Guid.NewGuid();
+
         var rounds = new List<RoundGroupViewModel>
         {
-            Round(1, "Winners Round 1", 4, BracketSide.Winners),
-            Round(2, "Winners Round 2", 2, BracketSide.Winners),
-            Round(1, "Losers Round 1", 2, BracketSide.Losers),
-            Round(2, "Semifinals", 2, BracketSide.Final),
-            Round(3, "Final", 1, BracketSide.Final),
+            Round(1, "Winners Round 1", BracketSide.Winners,
+                Enumerable.Range(0, 4).Select(i => Row(wr1[i], wr2[i / 2], lb1[i / 2])).ToArray()),
+            Round(2, "Winners Round 2", BracketSide.Winners,
+                Enumerable.Range(0, 2).Select(i => Row(wr2[i], semis[i], lb2[i])).ToArray()),
+            Round(1, "Losers Round 1", BracketSide.Losers, Row(lb1[0], lb2[0]), Row(lb1[1], lb2[1])),
+            Round(2, "Losers Round 2", BracketSide.Losers,
+                Enumerable.Range(0, 2).Select(i => Row(lb2[i], semis[i])).ToArray()),
+            Round(1, "Semifinals", BracketSide.Final,
+                Enumerable.Range(0, 2).Select(i => Row(semis[i], bracketFinal)).ToArray()),
+            Round(2, "Bracket Final", BracketSide.Final, Row(bracketFinal)),
         };
 
         var layout = BracketLayoutBuilder.Build(rounds);
@@ -138,39 +219,57 @@ public class BracketLayoutBuilderTests
         Assert.Contains(layout.SectionLabels, l => l.Text == "Winners Bracket");
         Assert.Contains(layout.SectionLabels, l => l.Text == "Losers Bracket");
 
-        // Box order: [0..3] WR1 (centre), [4..5] WR2, [6..7] Semifinals, [8] Final, [9..10] Losers R1.
-        var winnersRound1X = layout.Boxes.Take(4).Min(b => b.X);
-        var winnersMaxX = layout.Boxes.Take(6).Max(b => b.X);
-        var finalBoxes = layout.Boxes.Skip(6).Take(3).ToList(); // 2 semifinal + 1 final
+        var winnersRound1 = Boxes(layout, wr1);
+        var winnersRound2 = Boxes(layout, wr2);
 
-        // Final stage continues the winners progression as trailing columns to the RIGHT.
-        Assert.Equal(3, finalBoxes.Count);
-        Assert.All(finalBoxes, b => Assert.True(b.X > winnersMaxX, "Final stage should trail to the right of the winners columns."));
-        Assert.Equal(2, finalBoxes.Select(b => b.X).Distinct().Count());
-
-        // The semifinals are fed by the winners round 2 column, so each one sits level with the box
-        // whose winner reaches it and an elbow joins the two - the final stage reads as the end of
-        // one bracket rather than a detached section pinned to the top of the canvas.
-        var winnersRound2 = layout.Boxes.Skip(4).Take(2).OrderBy(b => b.CenterY).ToList();
-        var semis = layout.Boxes.Skip(6).Take(2).OrderBy(b => b.CenterY).ToList();
-        Assert.Equal(winnersRound2[0].CenterY, semis[0].CenterY, precision: 3);
-        Assert.Equal(winnersRound2[1].CenterY, semis[1].CenterY, precision: 3);
-        Assert.All(winnersRound2.Zip(semis), pair =>
+        // The final stage continues the winners progression as trailing columns to the RIGHT, with
+        // each semifinal level with the round-2 box whose winner reaches it.
+        var semiBoxes = Boxes(layout, semis);
+        Assert.All(semiBoxes, b => Assert.True(b.X > winnersRound2.Max(w => w.X),
+            "The final stage should trail to the right of the winners columns."));
+        Assert.All(winnersRound2.Zip(semiBoxes), pair =>
+            Assert.Equal(pair.First.CenterY, pair.Second.CenterY, precision: 3));
+        Assert.All(winnersRound2.Zip(semiBoxes), pair =>
             Assert.Contains(layout.Connectors, c =>
                 c.Y1 == c.Y2 && c.X1 == pair.First.RightX && c.X2 > pair.First.RightX));
 
         // The bracket final is centred between the two semifinals it takes its players from.
-        var bracketFinal = layout.Boxes.Skip(8).First();
-        Assert.Equal((semis[0].CenterY + semis[1].CenterY) / 2, bracketFinal.CenterY, precision: 3);
+        var finalBox = Box(layout, bracketFinal);
+        Assert.Equal((semiBoxes[0].CenterY + semiBoxes[1].CenterY) / 2, finalBox.CenterY, precision: 3);
 
-        // Four elbows into round 2 (two feeders each), one straight line into each level semifinal,
-        // and two elbows into the final: 4*3 + 2 + 2*3 segments. No zero-length risers are drawn.
-        Assert.Equal(4 * 3 + 2 + 2 * 3, layout.Connectors.Count);
+        // The losers bracket hangs below the whole winners side, and its two rounds line up with the
+        // winners rounds that drop into them.
+        var losersBoxes = Boxes(layout, lb1.Concat(lb2).ToArray());
+        var winnersBottom = winnersRound1.Concat(winnersRound2).Append(finalBox).Max(b => b.Bottom);
+        Assert.All(losersBoxes, b => Assert.True(b.Y > winnersBottom,
+            "Losers bracket should sit below the winners bracket."));
+
+        // Round 1's losers drop in (two per consolation box), and round 2's losers drop into the
+        // crossed receiving round - both drawn as lines, which is what the board was missing.
+        foreach (var (source, target) in new[] { (wr1[0], lb1[0]), (wr1[1], lb1[0]), (wr1[2], lb1[1]), (wr1[3], lb1[1]) })
+        {
+            var from = Box(layout, source);
+            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
+            AssertEntersTop(layout, Box(layout, target));
+        }
+        foreach (var (source, target) in new[] { (wr2[0], lb2[0]), (wr2[1], lb2[1]) })
+        {
+            var from = Box(layout, source);
+            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
+            AssertEntersTop(layout, Box(layout, target));
+        }
+
+        // ...and the consolation winner's hand-off into the semifinal is drawn too, instead of being
+        // left to the "Loser to ..." helper line: it climbs out of the losers band into the
+        // semifinal's underside.
+        foreach (var (source, target) in new[] { (lb2[0], semis[0]), (lb2[1], semis[1]) })
+        {
+            var from = Box(layout, source);
+            var to = Box(layout, target);
+            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
+            AssertEntersBottom(layout, to);
+        }
+
         Assert.DoesNotContain(layout.Connectors, c => c.X1 == c.X2 && c.Y1 == c.Y2);
-
-        // Losers bracket sits to the LEFT of the central first winners round.
-        var losersBoxes = layout.Boxes.Skip(9).Take(2).ToList();
-        Assert.Equal(2, losersBoxes.Count);
-        Assert.All(losersBoxes, b => Assert.True(b.X < winnersRound1X, "Losers bracket should sit left of the central first round."));
     }
 }

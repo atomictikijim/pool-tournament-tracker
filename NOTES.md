@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-02 — A bowtie bracket can't draw drop lines, so the board became two bands
+
+**Issue:** the bracket canvas laid the losers bracket out as columns to the *left* of the central
+first winners round, running outward, with the winners bracket running rightward from the same
+centre. Every winner-to-loser hand-off therefore had to cross the winners columns to reach its losers
+box: a first attempt either merged the drop into the winners-side elbows (both used the same channel
+through the column gap) or cut straight through the round-1 column. The losers side read as a
+separate bracket because, visually, it was one - there was nothing connecting to it.
+
+**Fix:** lay the board the way it is printed - winners band on top, losers band below, both running
+left to right - and route cross-side links out of the feeder's right edge, down the channel beside
+its column, across the clear corridor between the bands, down the channel beside the target's column,
+into the target's own row gap and so into its top (or its underside, when the target is higher up).
+Two general rules came out of it: keep every horizontal leg of a connector inside a row gap and every
+vertical leg inside a column gap, and a link can span any number of columns without crossing a box;
+and a test asserting "no connector enters any box's interior" (plus "no two boxes overlap") is a
+cheap, complete check of a purely geometric layout - far better than eyeballing screenshots at 58%.
+One trap worth recording: slotting the losers consolidation round *between* two source-aligned
+columns with a half-column step does not work here, because half the column stride (150px) is under
+the box width (232px), so the round overlaps the boxes on both sides.
+
 ## 2026-12-02 — A ListBox row's CheckBox swallows the click
 
 **Issue:** while driving Tournament Settings through synthetic input, clicking an entrant's
