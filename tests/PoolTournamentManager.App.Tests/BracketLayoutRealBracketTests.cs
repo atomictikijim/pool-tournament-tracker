@@ -183,6 +183,59 @@ public class BracketLayoutRealBracketTests : IDisposable
         Assert.Equal(lanes.Count, lanes.Distinct().Count());
     }
 
+    [Fact]
+    public async Task ModifiedSixteen_GivesEachConsolationBoxItsOwnDropLane()
+    {
+        using var ctx = NewContext();
+        var state = await StartTournamentAsync(ctx, TournamentFormat.ModifiedSingleElimination, 16);
+        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, BoxHeightWithLoserLine, RowGap);
+
+        var sidesByNode = state.Rounds
+            .SelectMany(r => r.Matches.Select(m => (Node: m.NodeId, r.Side)))
+            .Where(x => x.Node is not null)
+            .ToDictionary(x => x.Node!.Value, x => x.Side);
+        var boxesByNode = layout.Boxes.ToDictionary(b => b.Match.NodeId!.Value);
+
+        // Round 1's losers all drop into the first losers round.
+        var roundOne = state.Rounds
+            .Where(r => r.Side is null or BracketSide.Winners)
+            .OrderBy(r => r.RoundNumber)
+            .First();
+        var drops = roundOne.Matches
+            .Where(m => m.NodeId is not null
+                && m.LoserFeedsNodeId is { } target
+                && sidesByNode.GetValueOrDefault(target) == BracketSide.Losers)
+            .ToList();
+        Assert.Equal(8, drops.Count);
+
+        // Follow each line back from where it enters its consolation box: the stub into the box's top,
+        // then the run it came down - which is the lane that box owns.
+        var laneByTarget = new Dictionary<Guid, double>();
+        foreach (var targetId in drops.Select(d => d.LoserFeedsNodeId!.Value).Distinct())
+        {
+            var to = boxesByNode[targetId];
+            var entry = layout.Connectors.First(c => c.X1 == to.CenterX && c.X2 == to.CenterX && c.Y2 == to.Y);
+            var across = layout.Connectors.First(c => c.Y1 == entry.Y1 && c.Y2 == entry.Y1 && c.X2 == to.CenterX);
+            laneByTarget[targetId] = across.X1;
+        }
+
+        Assert.Equal(4, laneByTarget.Count);
+        Assert.Equal(laneByTarget.Count, laneByTarget.Values.Distinct().Count());
+
+        foreach (var row in drops)
+        {
+            var from = boxesByNode[row.NodeId!.Value];
+            var lane = laneByTarget[row.LoserFeedsNodeId!.Value];
+
+            // Each drop runs in the lane of the box it fills, in the near half of the gap so it stays
+            // in front of the round's elbow riser rather than crossing it.
+            Assert.True(lane > from.RightX, "A drop should run in the column gap, not through its box.");
+            Assert.True(lane < from.RightX + 48, "A drop lane should hold its own side of the elbow riser.");
+            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY && c.X2 == lane);
+            Assert.Contains(layout.Connectors, c => c.X1 == lane && c.X2 == lane && c.Y1 == from.CenterY);
+        }
+    }
+
     [Theory]
     [InlineData(TournamentFormat.SingleElimination, 8)]
     [InlineData(TournamentFormat.SingleElimination, 16)]

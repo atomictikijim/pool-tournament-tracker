@@ -28,8 +28,9 @@ public static class BracketLayoutBuilder
     private const double HeaderHeight = 32; // round-title band above each band of boxes
     private const double SectionLabelHeight = 30;
     private const double LabelGap = 18;     // room between the winners band and the losers heading
-    private const double DropChannelRatio = 0.3; // where a drop runs inside the column gap it shares
-    private const double LaneBase = 54;     // first lane of a fan of cross-side links, inside the gap
+    private const double DropLaneBase = 10;  // first lane of a fan of drops, in the near half of the gap
+    private const double MaxDropLaneStep = 10; // widest spacing between them, clear of the elbow riser
+    private const double LaneBase = 54;     // first lane of a fan of hand-offs, in the far half of the gap
     private const double MaxLaneStep = 12;  // widest spacing between those lanes (a fan spreads to fit)
     private const double LeftPad = 10;
     private const double TopPad = 10;
@@ -400,18 +401,28 @@ public static class BracketLayoutBuilder
             CollectLink(box, from, box.Match.LoserFeedsNodeId, byNode, nodeSide, drawn, links);
         }
 
-        // A fan of links leaving one column - every consolation winner climbing into its own
-        // semifinal - gets one lane each, numbered in vertical order so the topmost feeder takes the
-        // innermost lane. Drawn that way the links nest instead of crossing, and each one can be
-        // followed by eye all the way to the box it feeds; sharing a single channel merged them into
-        // one rail with taps, which was true but unreadable.
-        var lanes = new Dictionary<PositionedMatchViewModel, (int Index, int Count)>();
-        foreach (var fan in links.Where(l => !SameColumn(l.From, l.To, m)).GroupBy(l => l.From.X))
+        // A fan of links leaving one column - the drops into the consolation boxes, or the
+        // consolation winners climbing into their semifinals - gets one lane per box it feeds, the
+        // topmost target taking the lane nearest the column and the ones below it stepping outward.
+        // The sources run top to bottom in the order of the boxes they feed, so that nests the fan:
+        // the lanes stay parallel, nothing crosses, and each line can be followed by eye from the
+        // match to the box it fills. Sharing one channel turned a fan into a rail with taps, which
+        // was true but unreadable.
+        var lanes = new Dictionary<(Guid From, Guid To), (int Index, int Count)>();
+        foreach (var fan in links.GroupBy(l => (From: l.From.X, SameColumn: SameColumn(l.From, l.To, m))))
         {
-            var ordered = fan.OrderBy(l => l.From.CenterY).ToList();
-            for (var i = 0; i < ordered.Count; i++)
+            var targets = fan
+                .GroupBy(l => l.To.Match.NodeId ?? Guid.Empty)
+                .OrderBy(g => g.First().To.CenterY)
+                .ToList();
+
+            for (var i = 0; i < targets.Count; i++)
             {
-                lanes[ordered[i].From] = (i, ordered.Count);
+                foreach (var link in targets[i])
+                {
+                    lanes[(link.From.Match.NodeId ?? Guid.Empty, link.To.Match.NodeId ?? Guid.Empty)] =
+                        (i, targets.Count);
+                }
             }
         }
 
@@ -419,7 +430,7 @@ public static class BracketLayoutBuilder
         {
             var laneIndex = 0;
             var laneCount = 1;
-            if (lanes.TryGetValue(from, out var lane))
+            if (lanes.TryGetValue((from.Match.NodeId ?? Guid.Empty, to.Match.NodeId ?? Guid.Empty), out var lane))
             {
                 laneIndex = lane.Item1;
                 laneCount = Math.Max(1, lane.Item2);
@@ -470,9 +481,9 @@ public static class BracketLayoutBuilder
     /// a semifinal does). A drop is therefore drawn falling into the box it feeds, the way a printed
     /// board shows it, and both legs run where there is no box.
     ///
-    /// <paramref name="lane"/> is what keeps a fan of links readable: every link out of one column
-    /// takes a different lane, so four consolation winners going into four semifinals are four
-    /// parallel runs rather than one shared rail with taps that all look alike.
+    /// <paramref name="lane"/> is what keeps a fan of links readable: every box a fan feeds gets a
+    /// lane of its own, so four round-1 losers falling into four consolation boxes are four parallel
+    /// runs rather than one shared rail with taps that all look alike.
     /// </summary>
     private static void AddCrossLink(
         BracketLayout layout,
@@ -489,14 +500,15 @@ public static class BracketLayoutBuilder
         var entryY = below ? to.Y : to.Bottom;
         var sameColumn = SameColumn(from, to, m);
 
-        // Drops into the same column keep one channel, so the two losers converging on a consolation
-        // box still read as the usual "V"; links running *between* columns get a lane of their own.
-        // The whole fan is spread across the gap, so four links get wide lanes and eight still each
-        // get their own line rather than a thicker shared one.
-        var laneStep = Math.Min(MaxLaneStep, (ColumnGap - 6 - LaneBase) / Math.Max(1, laneCount - 1));
-        var laneOffset = sameColumn
-            ? ColumnGap * DropChannelRatio
-            : LaneBase + lane * laneStep;
+        // A drop into a box below its own column runs up the near half of the gap, in front of the
+        // elbow riser; a losers hand-off into the next column runs up the far half, so the two kinds
+        // never share a strip. Within its half a fan spreads to fit, so four lanes sit 10px apart and
+        // a bigger fan tightens only as much as it must - always one line per box fed.
+        var (familyBase, familyLimit, familyMaxStep) = sameColumn
+            ? (DropLaneBase, ColumnGap / 2 - 8, MaxDropLaneStep)
+            : (LaneBase, ColumnGap - 6, MaxLaneStep);
+        var laneStep = Math.Min(familyMaxStep, (familyLimit - familyBase) / Math.Max(1, laneCount - 1));
+        var laneOffset = familyBase + lane * laneStep;
 
         if (sameColumn || Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 1.001)
         {

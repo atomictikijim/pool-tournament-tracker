@@ -5,6 +5,21 @@ the top of each section.
 
 ## Current status
 
+v0.54.4 complete: **each consolation box gets its own drop lane.** Round 1's eight losers were all
+drawn down one channel beside the first column, so the board showed eight drops and four consolation
+boxes but no way to tell which match filled which box. Drops now get the same treatment as the
+hand-offs: within a fan, every box a fan feeds owns a lane of its own, the topmost target taking the
+lane nearest the column, so the lanes nest instead of crossing and each drop's stub lands on its
+target's lane. The two families of lanes keep to separate strips of the column gap - drops in the
+near half (10-40px, in front of the elbow riser), losers hand-offs in the far half (54-90px) - so a
+drop never crosses the riser or a hand-off. A fan still spreads to fit its own count: four boxes get
+lanes 10px apart, a bigger fan tightens only as much as it must. Tests:
+`ModifiedSixteen_GivesEachConsolationBoxItsOwnDropLane` walks each line back from the box it enters
+and asserts the four consolation boxes own four distinct lanes, each inside the near half, with every
+one of the eight round-1 drops joining its own target's lane - 352 total (188 Core, 14 Data, 150 App),
+build clean with 0 warnings. Confirmed by re-rendering the board at 100%: four parallel runs with four
+separate taps, and the hand-off lanes beside them unchanged.
+
 v0.54.3 complete: **each consolation winner has its own line into its semifinal.** On the 16-entrant
 modified board all four losers-bracket winners were drawn onto one shared channel and one corridor bar
 under the winners band, so the four hand-offs merged into a single rail with taps - correct, but you

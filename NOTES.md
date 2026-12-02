@@ -985,6 +985,21 @@ after `LoadPlayersAsync()`, re-select the same player by `Id` from the
 freshly loaded collection, which re-triggers `OnSelectedPlayerChanged` and
 syncs the editor.
 
+## 2026-12-02 — A fan of connector lines drawn on one shared channel can't be traced
+
+**Issue:** Every link leaving the same column was drawn down a single channel in the
+column gap. Correct, but unreadable: the 16-entrant modified board showed eight
+round-1 losers converging on four consolation boxes with no way to tell which match
+filled which box, and the consolation winners' hand-off into the semifinals merged
+into one rail with taps that all looked alike.
+
+**Fix:** `BracketLayoutBuilder` now gives a fan one lane per box it feeds, the topmost
+target taking the lane nearest its column - with the sources running in the same order
+as their targets, that nests the fan, so the lanes stay parallel and nothing crosses.
+The two families keep to separate strips of the gap (drops in the near half, in front
+of the elbow riser; cross-column hand-offs in the far half) and a fan spreads to fit
+its own count, so however many boxes it feeds, each still gets a line of its own.
+
 <!--
 Entry format:
 
