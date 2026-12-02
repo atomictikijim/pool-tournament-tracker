@@ -46,7 +46,7 @@ public partial class ThemeService : ObservableObject
     /// <summary>The operator's current choice; two-way bound to the header picker, so setting it from
     /// the UI is the only thing that changes the app's scheme.</summary>
     [ObservableProperty]
-    private ThemeOption _selectedOption = ThemeOption.System;
+    private ThemeOption _selectedOption = ThemeOption.MatchWindows;
 
     public ThemeMode Mode => SelectedOption.Mode;
 

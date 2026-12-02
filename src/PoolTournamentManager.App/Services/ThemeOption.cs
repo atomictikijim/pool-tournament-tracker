@@ -26,13 +26,15 @@ public enum ThemeMode
 /// </summary>
 public sealed class ThemeOption
 {
-    public static readonly ThemeOption System = new(ThemeMode.System, "Match Windows");
+    /// <summary>Named MatchWindows rather than System so the field can't shadow the System
+    /// namespace inside this class.</summary>
+    public static readonly ThemeOption MatchWindows = new(ThemeMode.System, "Match Windows");
     public static readonly ThemeOption Light = new(ThemeMode.Light, "Light");
     public static readonly ThemeOption Dark = new(ThemeMode.Dark, "Dark");
     public static readonly ThemeOption Slate = new(ThemeMode.Slate, "Slate");
 
     /// <summary>Every option, in the order the picker lists them.</summary>
-    public static IReadOnlyList<ThemeOption> All { get; } = new[] { System, Light, Dark, Slate };
+    public static IReadOnlyList<ThemeOption> All { get; } = new[] { MatchWindows, Light, Dark, Slate };
 
     private ThemeOption(ThemeMode mode, string label)
     {
