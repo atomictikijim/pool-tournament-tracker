@@ -5,6 +5,21 @@ the top of each section.
 
 ## Current status
 
+v0.54.5 complete: **the lane rules became a regression check over every bracket size.**
+`Lanes_NeverCoincide_AndEveryFeederJoinsItsTargetsLane` runs all eight double- and
+modified-elimination sizes (4-32 entrants) and, on each real board, walks every cross-side link back
+from the box it fills: one lane per box fed and never one lane shared by two boxes, drop lanes in the
+near half of the gap and hand-offs beyond the elbow riser, lanes nesting top to bottom (the topmost
+target owns the lane nearest its column), and an unbroken line from the match to the lane - including
+the corridor hop a wide bracket makes. Writing it turned up a real defect: at 16 and 32 entrants
+(double elimination) the losers final and the grand final's second feeder both ran up lane x=1936,
+because lanes were numbered per source column while a corridor hop puts its lane beside its
+*target's* column, where another column's lane already ran. Lanes are now numbered per gap and
+family, over every link that ends in that gap, so two boxes can never be fed from the same lane. Also
+worth recording: the corridor route is not dead code after all - double elimination at 16 and 32
+entrants reaches it, so those boards do carry one horizontal run wider than a single column gap.
+360 tests total (188 Core, 14 Data, 158 App), build clean with 0 warnings.
+
 v0.54.4 complete: **each consolation box gets its own drop lane.** Round 1's eight losers were all
 drawn down one channel beside the first column, so the board showed eight drops and four consolation
 boxes but no way to tell which match filled which box. Drops now get the same treatment as the

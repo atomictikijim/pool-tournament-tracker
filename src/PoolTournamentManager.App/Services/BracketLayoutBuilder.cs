@@ -408,8 +408,11 @@ public static class BracketLayoutBuilder
         // the lanes stay parallel, nothing crosses, and each line can be followed by eye from the
         // match to the box it fills. Sharing one channel turned a fan into a rail with taps, which
         // was true but unreadable.
+        // Lanes are numbered per gap and per family rather than per column, because a column is not the
+        // only source of links into a gap: a wide bracket hops a drop across the corridor into the gap
+        // beside its target, and those hops must not land on a lane another column already took.
         var lanes = new Dictionary<(Guid From, Guid To), (int Index, int Count)>();
-        foreach (var fan in links.GroupBy(l => (From: l.From.X, SameColumn: SameColumn(l.From, l.To, m))))
+        foreach (var fan in links.GroupBy(l => (Gap: LaneGap(l.From, l.To, m), SameColumn: SameColumn(l.From, l.To, m))))
         {
             var targets = fan
                 .GroupBy(l => l.To.Match.NodeId ?? Guid.Empty)
@@ -534,6 +537,13 @@ public static class BracketLayoutBuilder
 
     private static bool SameColumn(PositionedMatchViewModel from, PositionedMatchViewModel to, Metrics m) =>
         Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 0.001;
+
+    /// <summary>
+    /// The column edge whose gap holds a link's lane: the feeder's own, unless the target is more than
+    /// one column away - then the link hops the corridor and runs up the gap beside the target.
+    /// </summary>
+    private static double LaneGap(PositionedMatchViewModel from, PositionedMatchViewModel to, Metrics m) =>
+        Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) > 1.001 ? to.RightX : from.RightX;
 
     private static double ColumnOf(PositionedMatchViewModel box, Metrics m) => (box.X - LeftPad) / m.ColumnStride;
 

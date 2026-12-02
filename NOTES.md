@@ -1000,6 +1000,20 @@ The two families keep to separate strips of the gap (drops in the near half, in 
 of the elbow riser; cross-column hand-offs in the far half) and a fan spreads to fit
 its own count, so however many boxes it feeds, each still gets a line of its own.
 
+## 2026-12-02 — A lane belongs to a gap, not to the column it leaves
+
+**Issue:** Lanes were numbered per source column, which held while every fan stayed
+in its own column's gap. A wide bracket hops a drop across the corridor into the gap
+beside its *target*, and there another column's fan already had lane 0 - so on double
+elimination at 16 and 32 entrants the losers final and the grand final's second feeder
+both ran up lane x=1936 and could not be told apart.
+
+**Fix:** `BracketLayoutBuilder` numbers lanes per (gap, family) over every link that
+ends in that gap, still ordering by the target box so the fan nests.
+`Lanes_NeverCoincide_AndEveryFeederJoinsItsTargetsLane` checks that rule (plus strip
+membership, nesting and unbroken lines) on every double- and modified-elimination size,
+so a routing change that lets two boxes share a lane fails the build.
+
 <!--
 Entry format:
 

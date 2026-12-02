@@ -236,6 +236,160 @@ public class BracketLayoutRealBracketTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The lane rules, over every size that has a losers bracket: every box a fan feeds owns its own
+    /// lane, no two of them ever coincide, each lane stays in its own strip of the column gap (drops
+    /// in front of the elbow riser, hand-offs beyond it), the lanes nest top to bottom, and every
+    /// feeder's line is unbroken from the match it left to the lane of the box it fills.
+    /// </summary>
+    [Theory]
+    [InlineData(TournamentFormat.DoubleElimination, 4, BoxHeight)]
+    [InlineData(TournamentFormat.DoubleElimination, 8, BoxHeight)]
+    [InlineData(TournamentFormat.DoubleElimination, 16, BoxHeight)]
+    [InlineData(TournamentFormat.DoubleElimination, 32, BoxHeight)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 8, BoxHeightWithLoserLine)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 16, BoxHeightWithLoserLine)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 24, BoxHeightWithLoserLine)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 32, BoxHeightWithLoserLine)]
+    public async Task Lanes_NeverCoincide_AndEveryFeederJoinsItsTargetsLane(
+        TournamentFormat format, int playerCount, double boxHeight)
+    {
+        using var ctx = NewContext();
+        var state = await StartTournamentAsync(ctx, format, playerCount);
+        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, boxHeight, RowGap);
+
+        var sidesByNode = state.Rounds
+            .SelectMany(r => r.Matches.Select(m => (Node: m.NodeId, r.Side)))
+            .Where(x => x.Node is not null)
+            .ToDictionary(x => x.Node!.Value, x => x.Side);
+        var boxesByNode = layout.Boxes.ToDictionary(b => b.Match.NodeId!.Value);
+        var rowsByNode = state.Rounds
+            .SelectMany(r => r.Matches)
+            .Where(m => m.NodeId is not null)
+            .ToDictionary(m => m.NodeId!.Value);
+
+        // The column positions, measured off the boxes themselves; the gap between two columns is where
+        // their lanes live, and each kind of lane owns one half of it.
+        var columns = layout.Boxes.Select(b => b.X).Distinct().OrderBy(x => x).ToList();
+        Assert.True(columns.Count > 1, "A losers bracket always trails more than one column.");
+        var gap = columns[1] - columns[0] - BoxWidth;
+        Assert.True(gap > 0, "Two columns should always leave a gap to draw in.");
+
+        // The links the lane rules govern: everything that crosses sides, i.e. every drop into the
+        // consolation bracket and every consolation hand-off - with the lane it runs in, read back
+        // from the box it fills, and the column that lane sits beside.
+        var links = new List<(PositionedMatchViewModel From, PositionedMatchViewModel To, bool SameColumn, double Gap, double Lane)>();
+        foreach (var row in rowsByNode.Values)
+        {
+            foreach (var targetId in new[] { row.WinnerFeedsNodeId, row.LoserFeedsNodeId })
+            {
+                if (targetId is not { } to || !boxesByNode.TryGetValue(to, out var target)) continue;
+                if (sidesByNode.GetValueOrDefault(row.NodeId!.Value) == sidesByNode.GetValueOrDefault(to)) continue;
+
+                var from = boxesByNode[row.NodeId!.Value];
+
+                // A level hand-off between columns - the winners final passing straight into a grand
+                // final - is one straight line, so it has no lane to own. Everything else that
+                // crosses sides falls into its target's lane.
+                var straight = layout.Connectors.Any(c => c.X1 == from.RightX && c.Y1 == from.CenterY
+                    && c.X2 == target.X && c.Y2 == target.CenterY);
+                if (straight) continue;
+
+                // Columns more than one apart hop across the corridor, so their lane sits beside the
+                // target's column; anything nearer runs in the gap it shares with its target.
+                var sameColumn = Math.Abs(from.X - target.X) < 0.001;
+                var columnsApart = Math.Abs(columns.IndexOf(target.X) - columns.IndexOf(from.X));
+                var laneGap = columnsApart > 1 ? target.RightX : from.RightX;
+
+                var below = target.CenterY >= from.CenterY;
+                links.Add((from, target, sameColumn, laneGap, LaneOf(layout, target, below)));
+            }
+        }
+        Assert.NotEmpty(links);
+
+        foreach (var (from, to, sameColumn, laneGap, lane) in links)
+        {
+            // A drop runs in front of the elbow riser in the middle of the gap; a hand-off beyond it.
+            var offset = lane - laneGap;
+            if (sameColumn)
+            {
+                Assert.InRange(offset, 1, gap / 2 - 1);
+            }
+            else
+            {
+                Assert.InRange(offset, gap / 2, gap - 1);
+            }
+
+            // Unbroken from the box it left: out into a lane of its own, down or up it, then in above
+            // (or below) the box it fills. Columns more than one apart hop across the clear corridor
+            // between the bands, still in a lane of their own on each side.
+            var sourceLane = from.RightX + offset;
+            Assert.Contains(layout.Connectors, c =>
+                c.X1 == from.RightX && c.Y1 == from.CenterY && c.Y1 == c.Y2 && c.X2 == sourceLane);
+            Assert.Contains(layout.Connectors, c => c.X1 == sourceLane && c.X2 == sourceLane && c.Y1 == from.CenterY);
+
+            if (Math.Abs(sourceLane - lane) > 0.001)
+            {
+                Assert.Contains(layout.Connectors, c =>
+                    c.X1 == sourceLane && c.X2 == lane && c.Y1 == c.Y2);
+            }
+
+            Assert.Contains(layout.Connectors, c => c.X1 == lane && c.X2 == lane);
+            Assert.Contains(layout.Connectors, c =>
+                c.Y1 == c.Y2 && c.X2 == to.CenterX && c.X1 != to.CenterX && Math.Min(c.X1, c.X2) <= lane && Math.Max(c.X1, c.X2) >= lane);
+        }
+
+        foreach (var fan in links.GroupBy(l => (l.Gap, l.SameColumn)))
+        {
+            var laneByTarget = fan.GroupBy(l => l.To).ToDictionary(g => g.Key, g => g.First().Lane);
+
+            // One lane per box fed, and never one lane shared by two boxes.
+            Assert.Equal(laneByTarget.Count, laneByTarget.Values.Distinct().Count());
+
+            // They nest: the topmost target owns the lane nearest the column, each one below it a lane
+            // further out, so no line has to cross another.
+            var topDown = laneByTarget.OrderBy(kv => kv.Key.CenterY).Select(kv => kv.Value).ToList();
+            Assert.Equal(topDown.OrderBy(x => x).ToList(), topDown);
+        }
+
+        // The two families keep to their own strips of the same gap rather than interleaving.
+        foreach (var gapFan in links.GroupBy(l => l.Gap))
+        {
+            var drops = gapFan.Where(l => l.SameColumn).Select(l => l.Lane).ToList();
+            var handOffs = gapFan.Where(l => !l.SameColumn).Select(l => l.Lane).ToList();
+            if (drops.Count > 0 && handOffs.Count > 0)
+            {
+                Assert.True(drops.Max() < handOffs.Min(),
+                    "A drop lane should sit in front of the hand-off lanes, not between them.");
+            }
+        }
+
+        // And no two boxes are ever fed from the same lane in one gap: two that shared a lane would be
+        // indistinguishable wherever their runs meet.
+        foreach (var gapFan in links.GroupBy(l => l.Gap))
+        {
+            var shared = gapFan
+                .GroupBy(l => l.Lane)
+                .Where(g => g.Select(l => l.To.Match.NodeId).Distinct().Count() > 1)
+                .Select(g => $"lane x={g.Key} feeds boxes {string.Join(", ", g.Select(l => l.To.Match.NodeId!.Value.ToString()[..8]))}")
+                .ToList();
+            Assert.Empty(shared);
+        }
+    }
+
+    /// <summary>The x of the lane a box's feed runs down, read back from where it enters the box.</summary>
+    private static double LaneOf(BracketLayout layout, PositionedMatchViewModel box, bool entersTop)
+    {
+        var edge = entersTop ? box.Y : box.Bottom;
+        var entry = layout.Connectors.FirstOrDefault(c =>
+            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == edge && c.Y1 != edge);
+        Assert.NotNull(entry);
+
+        var across = layout.Connectors.First(c =>
+            c.Y1 == entry!.Y1 && c.Y2 == entry.Y1 && c.X2 == box.CenterX && c.X1 != box.CenterX);
+        return across.X1;
+    }
+
     [Theory]
     [InlineData(TournamentFormat.SingleElimination, 8)]
     [InlineData(TournamentFormat.SingleElimination, 16)]
