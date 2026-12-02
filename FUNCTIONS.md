@@ -310,23 +310,25 @@ To play a match:
 4. Repeat for every match until a champion is decided. The tournament's status
    updates automatically once the final is complete.
 
-### Moving and zooming around the bracket
+### Moving and zooming around the bracket or schedule
 
-A bracket too big for the screen can be moved and resized without losing your place:
+A bracket — or, for a Round Robin, the row of round columns — too big for the screen can be moved
+and resized without losing your place:
 
 - **Zoom** with the **−** / **+** / **Reset** buttons on the toolbar, the **mouse wheel**
-  over the bracket (each notch is 10%, and it zooms about the point under the pointer, so
-  the match you're looking at stays put), or **Fit** to fit the whole bracket on screen.
+  over the content (each notch is 10%, and it zooms about the point under the pointer, so
+  the match you're looking at stays put), or **Fit** to fit the whole thing on screen —
+  whichever of the bracket or the round columns is showing.
 - **Pan** by pressing the left button on the empty space between boxes and dragging — the
-  bracket follows the pointer. The **middle mouse button** drags from anywhere, including
+  content follows the pointer. The **middle mouse button** drags from anywhere, including
   over a match box.
 - A drag that starts on a score box, the table dropdown or **Start**/**Finish** belongs to
   that control (so you can still select the text in a score box), and the wheel only zooms
   when the pointer is over the bracket itself. Both gestures are display-only: nothing about
   the tournament changes.
 
-The [Display window](#8-the-display-window) has the same wheel-zoom and drag-to-pan on its
-bracket and Round Robin schedule.
+The [Display window](#8-the-display-window) has exactly the same controls, wheel-zoom and
+drag-to-pan on its bracket and Round Robin schedule, so the two windows behave identically.
 
 ### Correcting a finished match
 

@@ -5,6 +5,26 @@ the top of each section.
 
 ## Current status
 
+v0.48 complete: **The Tournament tab's Round Robin list now has the same Zoom controls, wheel-zoom
+and drag-to-pan as its bracket - and as the Display window.** The Display window has zoomed its
+round-robin columns since v0.31 while the Tournament tab's list did not - which was the last place
+the two windows diverged. `TournamentViewModel` gained the Display window's shape: `ShowZoomControls`
+(`IsEliminationBracket || ShowFlatRounds`, so the toolbar cluster appears for either scaled view and
+still hides for ring/chip) and `FitToViewport(contentWidth, contentHeight, ...)`, with
+`FitBracketToViewport` now delegating to it. The list's `ScrollViewer` is wired to the same shared
+`Services/BracketPanZoom` (wheel zooms about the pointer, left-drag on the gap between cards pans,
+middle-drag anywhere pans, and a drag starting on a score box or table picker still belongs to that
+control) and its `ItemsControl` carries the same `LayoutTransform` bound to `BracketZoom`, so the
+three zoom entry points - buttons, wheel and Fit - all drive one scale. Fit needed one view-side
+branch: the round columns have no precomputed layout size, so the button measures the rendered
+`ItemsControl`'s `ActualWidth`/`ActualHeight` instead of `Bracket.Width`/`Height`, exactly as
+`DisplayWindow` does. Tests: +9 App (`TournamentZoomTests`: `ShowZoomControls` true for Round Robin
+and all three elimination formats and false for ring/chip, plus `FitToViewport` scaling to the
+limiting dimension, clamping at both ends of the 15%-200% range, and ignoring a zero-size
+viewport/collapsed ScrollViewer) for 324 total (180 Core, 14 Data, 130 App), build clean with 0
+warnings. Docs: FUNCTIONS.md's zoom section now covers the round columns on both windows, and the
+in-app help bullet says "bracket or Round Robin schedule". New capability, so 0.48.
+
 v0.47.3 complete: **BCA Classic is no longer one flat black - its surfaces sit on a visible ladder.**
 The scheme's darks were all crowded into the bottom of the range (`#121212` background, `#1A1A1A`
 chrome/surface, `#222222` cards), so the window read as straight black with panels that barely

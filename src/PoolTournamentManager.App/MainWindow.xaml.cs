@@ -48,11 +48,23 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>"Fit" zooms so the whole bracket - however large - fits inside the ScrollViewer's
-    /// currently visible area, useful for eyeballing a big bracket's overall shape/progress.</summary>
+    /// <summary>"Fit" zooms so the whole bracket/schedule - however large - fits inside the visible
+    /// area, useful for eyeballing a big bracket's overall shape/progress. The round-robin columns
+    /// have no precomputed layout size, so their (unscaled) extent is read off the rendered element,
+    /// exactly as the Display window does.</summary>
     private void FitBracketButton_OnClick(object sender, RoutedEventArgs e)
     {
-        _viewModel.Tournament.FitBracketToViewport(BracketScrollViewer.ViewportWidth, BracketScrollViewer.ViewportHeight);
+        var tournament = _viewModel.Tournament;
+        if (tournament.ShowFlatRounds)
+        {
+            tournament.FitToViewport(
+                RoundRobinContent.ActualWidth, RoundRobinContent.ActualHeight,
+                RoundRobinScrollViewer.ViewportWidth, RoundRobinScrollViewer.ViewportHeight);
+        }
+        else
+        {
+            tournament.FitBracketToViewport(BracketScrollViewer.ViewportWidth, BracketScrollViewer.ViewportHeight);
+        }
     }
 
     // ----- Players tab: create/edit in a modal window, multi-select delete with confirmation -----

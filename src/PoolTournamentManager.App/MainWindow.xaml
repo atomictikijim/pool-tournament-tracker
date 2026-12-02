@@ -353,12 +353,13 @@
                                 Visibility="{Binding CanReshuffleBracket, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <Button x:Name="OpenDisplayWindowButton" Content="Open Display Window" Click="OpenDisplayWindowButton_OnClick" Padding="6,2" Margin="16,0,0,0" />
 
-                        <!-- Bracket zoom: scales the bracket tree via a LayoutTransform (see the
-                             ScrollViewer below). Only meaningful once an elimination bracket is
-                             showing. The mouse wheel over the bracket does the same thing, and a
-                             drag on its empty space pans it (see Services/BracketPanZoom). -->
+                        <!-- Bracket/schedule zoom: scales whichever view is showing (the elimination
+                             bracket tree or the round-robin round columns) via a LayoutTransform.
+                             The mouse wheel over that view zooms about the pointer and a drag on its
+                             empty space pans it (see Services/BracketPanZoom); hidden for the
+                             ring/chip boards, which have no scaled canvas. -->
                         <StackPanel Orientation="Horizontal" Margin="16,0,0,0"
-                                    Visibility="{Binding IsEliminationBracket, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    Visibility="{Binding ShowZoomControls, Converter={StaticResource BoolToVisibilityConverter}}">
                             <TextBlock Text="Zoom:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="Bold" />
                             <Button Content="-" Command="{Binding ZoomBracketOutCommand}" Padding="0" Width="26" />
                             <TextBlock Text="{Binding BracketZoomDisplay}" VerticalAlignment="Center" Width="48"
@@ -483,10 +484,23 @@
                         </Grid>
                     </ScrollViewer>
 
-                    <!-- Round-robin fallback: simple round-column list, same editable card. -->
-                    <ScrollViewer Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
-                                  Visibility="{Binding ShowFlatRounds, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <ItemsControl ItemsSource="{Binding State.Rounds}">
+                    <!-- Round-robin fallback: simple round-column list, same editable card. Zoomable
+                         exactly like the bracket above - a LayoutTransform bound to BracketZoom, the
+                         wheel zooms about the pointer, a drag on the empty space between cards pans
+                         (Services/BracketPanZoom) - so the two views are driven the same way, and the
+                         same way the Display window drives them. -->
+                    <ScrollViewer x:Name="RoundRobinScrollViewer" Grid.Row="3"
+                                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                                  Visibility="{Binding ShowFlatRounds, Converter={StaticResource BoolToVisibilityConverter}}"
+                                  services:BracketPanZoom.IsEnabled="True"
+                                  services:BracketPanZoom.Zoom="{Binding BracketZoom}"
+                                  services:BracketPanZoom.ZoomInCommand="{Binding ZoomBracketInCommand}"
+                                  services:BracketPanZoom.ZoomOutCommand="{Binding ZoomBracketOutCommand}">
+                        <ItemsControl x:Name="RoundRobinContent" ItemsSource="{Binding State.Rounds}"
+                                      HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <ItemsControl.LayoutTransform>
+                                <ScaleTransform ScaleX="{Binding BracketZoom}" ScaleY="{Binding BracketZoom}" />
+                            </ItemsControl.LayoutTransform>
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <StackPanel Orientation="Horizontal" />
