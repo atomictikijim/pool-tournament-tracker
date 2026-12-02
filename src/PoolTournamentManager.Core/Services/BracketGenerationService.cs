@@ -16,6 +16,15 @@ public sealed class MatchReopenResult
     /// corrected entrants) as the corrected result propagates.</summary>
     public IReadOnlyList<Match> RemovedMatches { get; init; } = Array.Empty<Match>();
 
+    /// <summary>
+    /// The subset of <see cref="RemovedMatches"/> that was mid-match (on a table) when it was
+    /// discarded. Those matches are stopped, not just unplayed: their table is freed and the director
+    /// has to start them again once the corrected result has propagated. Callers must surface this -
+    /// a silently stopped match is a director standing at an empty table with no explanation.
+    /// </summary>
+    public IReadOnlyList<Match> InterruptedMatches =>
+        RemovedMatches.Where(m => m.Status == MatchStatus.InProgress).ToList();
+
     /// <summary>Bracket nodes removed along with those matches - the Grand Final decider that a
     /// reopened Grand Final had spawned.</summary>
     public IReadOnlyList<BracketNode> RemovedNodes { get; init; } = Array.Empty<BracketNode>();

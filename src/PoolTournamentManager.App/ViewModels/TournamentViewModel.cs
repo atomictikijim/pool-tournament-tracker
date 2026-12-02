@@ -1656,16 +1656,53 @@ public partial class TournamentViewModel : ObservableObject
             RefreshTournamentLifecycleFlags();
             await RefreshTournamentSummaryAsync();
 
-            StatusMessage = result.RemovedMatches.Count == 0
-                ? "Match reopened - correct the scores, then click Finish."
-                : $"Match reopened - correct the scores, then click Finish. {result.RemovedMatches.Count} later match" +
-                  (result.RemovedMatches.Count == 1 ? " that depended on it was cleared" : "es that depended on it were cleared") +
-                  " and will be re-created as the bracket advances.";
+            StatusMessage = DescribeReopen(tournament, result);
         }
         catch (InvalidOperationException ex)
         {
             StatusMessage = ex.Message;
         }
+    }
+
+    /// <summary>
+    /// The status line after a reopen. A later match that was actually being played when it got
+    /// cleared is called out by table and players: that match is stopped mid-rack, so the director
+    /// has to know to start it again rather than find an empty table with no explanation.
+    /// </summary>
+    private static string DescribeReopen(Tournament tournament, MatchReopenResult result)
+    {
+        var message = "Match reopened - correct the scores, then click Finish.";
+        if (result.RemovedMatches.Count == 0)
+        {
+            return message;
+        }
+
+        message += result.RemovedMatches.Count == 1
+            ? " 1 later match that depended on it was cleared"
+            : $" {result.RemovedMatches.Count} later matches that depended on it were cleared";
+
+        var interrupted = result.InterruptedMatches;
+        if (interrupted.Count > 0)
+        {
+            var descriptions = interrupted.Select(m => DescribeInterruptedMatch(tournament, m)).ToList();
+            message += descriptions.Count == 1
+                ? $" - including the match in progress ({descriptions[0]}), which has been stopped"
+                : $" - including {descriptions.Count} matches that were in progress ({string.Join("; ", descriptions)}), which have been stopped";
+        }
+
+        return message + ". They are re-created as the bracket advances.";
+    }
+
+    /// <summary>"Table 2: Ann Lee vs Ben Baker", or just the players when the match had no table.</summary>
+    private static string DescribeInterruptedMatch(Tournament tournament, Match match)
+    {
+        var table = tournament.Tables.FirstOrDefault(t => t.Id == match.TableId)?.Label;
+        var player1 = tournament.Entrants.FirstOrDefault(e => e.Id == match.Player1EntrantId)?.DisplayName ?? "TBD";
+        var player2 = match.Player2EntrantId is { } player2Id
+            ? tournament.Entrants.FirstOrDefault(e => e.Id == player2Id)?.DisplayName ?? "TBD"
+            : "BYE";
+        var players = $"{player1} vs {player2}";
+        return table is null ? players : $"{table}: {players}";
     }
 
     [RelayCommand]

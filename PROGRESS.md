@@ -5,6 +5,25 @@ the top of each section.
 
 ## Current status
 
+v0.41 complete: **Reopening a match now says when it stopped a match that was in progress.** The
+v0.40 unwind discards every later match that depended on the result, which was correct but silent
+about one case that matters: a dependent match could be mid-match on a table, so the director's
+live match vanished with no explanation and an apparently free table. `MatchReopenResult` gained
+`InterruptedMatches` - the subset of the discarded matches whose status was InProgress - and
+`TournamentViewModel.DescribeReopen` reports it by table and players ("... - including the match in
+progress (Table 2: Ann Lee vs Ben Baker), which has been stopped"), alongside the existing cleared
+count. The behaviour itself is unchanged and deliberate (a match can't keep running on a result
+that changed, and refusing the reopen instead would leave a director stuck with no way to unstart
+it): the match is re-created Scheduled when the corrected result reaches it and must be started
+again. Tests: +1 Core (`ReopenMatch_ThatFeedsAnInProgressMatch_ReportsItAsInterrupted` - the
+in-progress final is reported, removed, and rebuilt as a fresh unstarted match) and +1 App
+(`ReopenSemifinal_WhileTheFinalIsInProgress_StopsItAndSaysSo` - real view-model/SQLite: the final is
+started on Table 2, the semifinal is reopened, and the status line names Table 2 and the stop while
+nothing is left InProgress). Verified live in the app: started a final on Table 2, reopened its
+semifinal from the bracket box, and read the stopped-match message and the reopened/rebuilt boxes
+on screen. Version synced to 0.41; FUNCTIONS.md's "Correcting a finished match" and the in-app
+Tournament help document the stopped-match behaviour.
+
 v0.40 complete: **A tournament director can correct a finished match.** Every completed match
 box on the Tournament tab now has a **Reopen** button (byes don't - they're generated from the
 field size and have no score). `BracketGenerationService.ReopenMatch` puts the match back to
