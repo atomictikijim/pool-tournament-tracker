@@ -18,8 +18,12 @@ namespace PoolTournamentManager.App.Tests;
 public class BracketLayoutRealBracketTests : IDisposable
 {
     private const double BoxWidth = 232;
-    private const double BoxHeight = 64;
     private const double RowGap = 22;
+
+    // The Display window's own card heights: 64 for the two-line card, and 84 for Modified Single
+    // Elimination's card, which also carries the "Loser to ..." helper line.
+    private const double BoxHeight = 64;
+    private const double BoxHeightWithLoserLine = 84;
 
     private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ptm-bracket-layout-{Guid.NewGuid():N}.db");
 
@@ -80,19 +84,19 @@ public class BracketLayoutRealBracketTests : IDisposable
     }
 
     [Theory]
-    [InlineData(TournamentFormat.DoubleElimination, 4)]
-    [InlineData(TournamentFormat.DoubleElimination, 8)]
-    [InlineData(TournamentFormat.DoubleElimination, 16)]
-    [InlineData(TournamentFormat.DoubleElimination, 32)]
-    [InlineData(TournamentFormat.ModifiedSingleElimination, 8)]
-    [InlineData(TournamentFormat.ModifiedSingleElimination, 16)]
-    [InlineData(TournamentFormat.ModifiedSingleElimination, 24)]
-    [InlineData(TournamentFormat.ModifiedSingleElimination, 32)]
-    public async Task LosersSide_IsDrawnAsPartOfTheSameBracket(TournamentFormat format, int playerCount)
+    [InlineData(TournamentFormat.DoubleElimination, 4, BoxHeight)]
+    [InlineData(TournamentFormat.DoubleElimination, 8, BoxHeight)]
+    [InlineData(TournamentFormat.DoubleElimination, 16, BoxHeight)]
+    [InlineData(TournamentFormat.DoubleElimination, 32, BoxHeight)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 8, BoxHeightWithLoserLine)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 16, BoxHeightWithLoserLine)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 24, BoxHeightWithLoserLine)]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, 32, BoxHeightWithLoserLine)]
+    public async Task LosersSide_IsDrawnAsPartOfTheSameBracket(TournamentFormat format, int playerCount, double boxHeight)
     {
         using var ctx = NewContext();
         var state = await StartTournamentAsync(ctx, format, playerCount);
-        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, BoxHeight, RowGap);
+        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, boxHeight, RowGap);
         Assert.True(layout.HasContent);
 
         var sidesByNode = state.Rounds
