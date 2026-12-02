@@ -138,6 +138,51 @@ public class BracketLayoutRealBracketTests : IDisposable
         AssertNoBoxesOverlap(layout);
     }
 
+    [Fact]
+    public async Task ModifiedSixteen_GivesEachConsolationHandOffItsOwnLane()
+    {
+        using var ctx = NewContext();
+        var state = await StartTournamentAsync(ctx, TournamentFormat.ModifiedSingleElimination, 16);
+        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, BoxHeightWithLoserLine, RowGap);
+
+        var sidesByNode = state.Rounds
+            .SelectMany(r => r.Matches.Select(m => (Node: m.NodeId, r.Side)))
+            .Where(x => x.Node is not null)
+            .ToDictionary(x => x.Node!.Value, x => x.Side);
+        var boxesByNode = layout.Boxes.ToDictionary(b => b.Match.NodeId!.Value);
+        var rowsByNode = state.Rounds
+            .SelectMany(r => r.Matches)
+            .Where(m => m.NodeId is not null)
+            .ToDictionary(m => m.NodeId!.Value);
+
+        // The last losers round's four boxes each climb into their own semifinal.
+        var handOffs = rowsByNode.Values
+            .Where(r => sidesByNode.GetValueOrDefault(r.NodeId!.Value) == BracketSide.Losers)
+            .Where(r => r.WinnerFeedsNodeId is { } target
+                && sidesByNode.GetValueOrDefault(target) == BracketSide.Final)
+            .ToList();
+        Assert.Equal(4, handOffs.Count);
+
+        var lanes = new List<double>();
+        foreach (var row in handOffs)
+        {
+            var from = boxesByNode[row.NodeId!.Value];
+            var to = boxesByNode[row.WinnerFeedsNodeId!.Value];
+
+            // The line leaves the box into a lane of its own - no two share one, so four runs are four
+            // separate lines rather than one rail with taps.
+            var exit = Assert.Single(layout.Connectors.Where(c => c.X1 == from.RightX && c.Y1 == from.CenterY));
+            Assert.True(exit.X2 > from.RightX, "The hand-off should run out into the column gap.");
+            lanes.Add(exit.X2);
+
+            // ...climbs that lane, and arrives at its own semifinal's underside.
+            Assert.Contains(layout.Connectors, c => c.X1 == exit.X2 && c.X2 == exit.X2 && c.Y1 == from.CenterY);
+            AssertEntersBottom(layout, to);
+        }
+
+        Assert.Equal(lanes.Count, lanes.Distinct().Count());
+    }
+
     [Theory]
     [InlineData(TournamentFormat.SingleElimination, 8)]
     [InlineData(TournamentFormat.SingleElimination, 16)]
@@ -153,6 +198,11 @@ public class BracketLayoutRealBracketTests : IDisposable
         AssertNoLineCrossesABox(layout);
         AssertNoBoxesOverlap(layout);
     }
+
+    /// <summary>A link from below (the losers hand-off) arrives at the box's underside.</summary>
+    private static void AssertEntersBottom(BracketLayout layout, PositionedMatchViewModel box) =>
+        Assert.Contains(layout.Connectors, c =>
+            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == box.Bottom && c.Y1 > box.Bottom);
 
     private static void AssertNoLineCrossesABox(BracketLayout layout)
     {

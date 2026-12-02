@@ -24,11 +24,13 @@ namespace PoolTournamentManager.App.Services;
 /// </summary>
 public static class BracketLayoutBuilder
 {
-    private const double ColumnGap = 68;    // horizontal room between columns, where connectors run
+    private const double ColumnGap = 96;    // horizontal room between columns, where connectors run
     private const double HeaderHeight = 32; // round-title band above each band of boxes
     private const double SectionLabelHeight = 30;
     private const double LabelGap = 18;     // room between the winners band and the losers heading
     private const double DropChannelRatio = 0.3; // where a drop runs inside the column gap it shares
+    private const double LaneBase = 54;     // first lane of a fan of cross-side links, inside the gap
+    private const double MaxLaneStep = 12;  // widest spacing between those lanes (a fan spreads to fit)
     private const double LeftPad = 10;
     private const double TopPad = 10;
 
@@ -390,24 +392,54 @@ public static class BracketLayoutBuilder
         HashSet<(Guid From, Guid To)> drawn,
         double corridorY)
     {
+        var links = new List<(PositionedMatchViewModel From, PositionedMatchViewModel To)>();
         foreach (var box in layout.Boxes)
         {
             if (box.Match.NodeId is not { } from) continue;
-            AddMissingLink(layout, m, box, from, box.Match.WinnerFeedsNodeId, byNode, nodeSide, drawn, corridorY);
-            AddMissingLink(layout, m, box, from, box.Match.LoserFeedsNodeId, byNode, nodeSide, drawn, corridorY);
+            CollectLink(box, from, box.Match.WinnerFeedsNodeId, byNode, nodeSide, drawn, links);
+            CollectLink(box, from, box.Match.LoserFeedsNodeId, byNode, nodeSide, drawn, links);
+        }
+
+        // A fan of links leaving one column - every consolation winner climbing into its own
+        // semifinal - gets one lane each, numbered in vertical order so the topmost feeder takes the
+        // innermost lane. Drawn that way the links nest instead of crossing, and each one can be
+        // followed by eye all the way to the box it feeds; sharing a single channel merged them into
+        // one rail with taps, which was true but unreadable.
+        var lanes = new Dictionary<PositionedMatchViewModel, (int Index, int Count)>();
+        foreach (var fan in links.Where(l => !SameColumn(l.From, l.To, m)).GroupBy(l => l.From.X))
+        {
+            var ordered = fan.OrderBy(l => l.From.CenterY).ToList();
+            for (var i = 0; i < ordered.Count; i++)
+            {
+                lanes[ordered[i].From] = (i, ordered.Count);
+            }
+        }
+
+        foreach (var (from, to) in links)
+        {
+            var laneIndex = 0;
+            var laneCount = 1;
+            if (lanes.TryGetValue(from, out var lane))
+            {
+                laneIndex = lane.Item1;
+                laneCount = Math.Max(1, lane.Item2);
+            }
+            AddCrossLink(layout, m, from, to, corridorY, laneIndex, laneCount);
         }
     }
 
-    private static void AddMissingLink(
-        BracketLayout layout,
-        Metrics m,
+    /// <summary>
+    /// Adds the cross-side link <paramref name="from"/> -> <paramref name="toId"/> to the drawing
+    /// list, unless it is inside one side (the round chains draw those) or already drawn.
+    /// </summary>
+    private static void CollectLink(
         PositionedMatchViewModel from,
         Guid fromId,
         Guid? toId,
         Dictionary<Guid, PositionedMatchViewModel> byNode,
         Dictionary<Guid, BracketSide?> nodeSide,
         HashSet<(Guid From, Guid To)> drawn,
-        double corridorY)
+        List<(PositionedMatchViewModel From, PositionedMatchViewModel To)> links)
     {
         if (toId is not { } to || !byNode.TryGetValue(to, out var target))
         {
@@ -428,43 +460,68 @@ public static class BracketLayoutBuilder
             return;
         }
 
-        AddCrossLink(layout, m, from, target, corridorY);
+        links.Add((from, target));
     }
 
     /// <summary>
-    /// Joins two boxes that live on different lines of the board. The line leaves the feeder's right
-    /// edge, runs down the channel beside its column, crosses the clear corridor between the bands,
-    /// comes down the channel beside the target's column and turns into the row gap beside the
-    /// target - then falls into the target's top (or into its underside, when the target sits higher
-    /// up the canvas, as the losers hand-off into a semifinal does). A drop is therefore drawn
-    /// falling into the box it feeds, the way a printed board shows it, and no leg of it ever crosses
-    /// a match box, however far apart the two columns are.
+    /// Joins two boxes that live on different lines of the board: out of the feeder's right edge,
+    /// along a lane in the column gap, across at the target's own row gap, then into the target's top
+    /// (or into its underside, when the target sits higher up the canvas, as the losers hand-off into
+    /// a semifinal does). A drop is therefore drawn falling into the box it feeds, the way a printed
+    /// board shows it, and both legs run where there is no box.
+    ///
+    /// <paramref name="lane"/> is what keeps a fan of links readable: every link out of one column
+    /// takes a different lane, so four consolation winners going into four semifinals are four
+    /// parallel runs rather than one shared rail with taps that all look alike.
     /// </summary>
     private static void AddCrossLink(
-        BracketLayout layout, Metrics m, PositionedMatchViewModel from, PositionedMatchViewModel to, double corridorY)
+        BracketLayout layout,
+        Metrics m,
+        PositionedMatchViewModel from,
+        PositionedMatchViewModel to,
+        double corridorY,
+        int lane,
+        int laneCount)
     {
         var offset = Math.Max(6, m.RowGap / 2);
-        var fromChannel = from.RightX + ColumnGap * DropChannelRatio;
-        var toChannel = to.RightX + ColumnGap * DropChannelRatio;
         var below = to.CenterY >= from.CenterY;
         var rowGapY = below ? to.Y - offset : to.Bottom + offset;
         var entryY = below ? to.Y : to.Bottom;
+        var sameColumn = SameColumn(from, to, m);
 
-        layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, fromChannel, from.CenterY));
-        if (Math.Abs(fromChannel - toChannel) < 0.001)
+        // Drops into the same column keep one channel, so the two losers converging on a consolation
+        // box still read as the usual "V"; links running *between* columns get a lane of their own.
+        // The whole fan is spread across the gap, so four links get wide lanes and eight still each
+        // get their own line rather than a thicker shared one.
+        var laneStep = Math.Min(MaxLaneStep, (ColumnGap - 6 - LaneBase) / Math.Max(1, laneCount - 1));
+        var laneOffset = sameColumn
+            ? ColumnGap * DropChannelRatio
+            : LaneBase + lane * laneStep;
+
+        if (sameColumn || Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 1.001)
         {
-            // Both columns share one channel, so the crossing collapses to a single vertical run.
-            layout.Connectors.Add(new BracketConnectorViewModel(fromChannel, from.CenterY, fromChannel, rowGapY));
+            var laneX = from.RightX + laneOffset;
+            layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, laneX, from.CenterY));
+            layout.Connectors.Add(new BracketConnectorViewModel(laneX, from.CenterY, laneX, rowGapY));
+            layout.Connectors.Add(new BracketConnectorViewModel(laneX, rowGapY, to.CenterX, rowGapY));
+            layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY));
+            return;
         }
-        else
-        {
-            layout.Connectors.Add(new BracketConnectorViewModel(fromChannel, from.CenterY, fromChannel, corridorY));
-            layout.Connectors.Add(new BracketConnectorViewModel(fromChannel, corridorY, toChannel, corridorY));
-            layout.Connectors.Add(new BracketConnectorViewModel(toChannel, corridorY, toChannel, rowGapY));
-        }
-        layout.Connectors.Add(new BracketConnectorViewModel(toChannel, rowGapY, to.CenterX, rowGapY));
+
+        // Columns further apart: hop across the clear corridor between the bands in the same lane, so
+        // the link still never crosses a match box.
+        var fromLane = from.RightX + laneOffset;
+        var toLane = to.RightX + laneOffset;
+        layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, fromLane, from.CenterY));
+        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, from.CenterY, fromLane, corridorY));
+        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, corridorY, toLane, corridorY));
+        layout.Connectors.Add(new BracketConnectorViewModel(toLane, corridorY, toLane, rowGapY));
+        layout.Connectors.Add(new BracketConnectorViewModel(toLane, rowGapY, to.CenterX, rowGapY));
         layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY));
     }
+
+    private static bool SameColumn(PositionedMatchViewModel from, PositionedMatchViewModel to, Metrics m) =>
+        Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 0.001;
 
     private static double ColumnOf(PositionedMatchViewModel box, Metrics m) => (box.X - LeftPad) / m.ColumnStride;
 

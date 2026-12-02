@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.54.3 complete: **each consolation winner has its own line into its semifinal.** On the 16-entrant
+modified board all four losers-bracket winners were drawn onto one shared channel and one corridor bar
+under the winners band, so the four hand-offs merged into a single rail with taps - correct, but you
+could not tell which consolation box fed which semifinal. `BracketLayoutBuilder` now gives every
+cross-side link leaving a column a lane of its own, numbered in vertical order with the topmost feeder
+innermost, so a fan of them nests instead of crossing; each link runs straight to the target's own
+row gap instead of detouring across the corridor, so that bar under the winners band is gone (a
+four-column board drops from 112 to 104 line segments and no horizontal is longer than one column
+gap). A fan's lanes are spread across the column gap to fit it - 12px apart for four - so the gap
+widened from 68 to 96px. Same-column drops keep the single channel on purpose: two losers converging
+on one consolation box should still read as the usual "V". Tests:
+`ModifiedSixteen_GivesEachConsolationHandOffItsOwnLane` builds a real 16-entrant board and asserts the
+four hand-offs leave their boxes into four different lanes and each arrives at its own semifinal's
+underside - 351 total (188 Core, 14 Data, 149 App), build clean with 0 warnings. Confirmed by
+re-rendering the Display window offscreen on a throwaway database at 100%: four separate verticals,
+each stepping into a different semifinal (21, 22, 23, 24).
+
 v0.54.2 complete: **the losers bracket is drawn as part of one board.** The losers side sat in a
 column stack of its own to the left of round 1, running outward, with nothing joining it to the
 winners bracket that feeds it - so it read as a second, detached bracket. `BracketLayoutBuilder` now
