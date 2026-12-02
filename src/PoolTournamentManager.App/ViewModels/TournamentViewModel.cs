@@ -1569,10 +1569,22 @@ public partial class TournamentViewModel : ObservableObject
 
         try
         {
-            var newMatches = _bracketService.RecordMatchResult(tournament, match, match.Player1Score.Value, match.Player2Score.Value);
-            foreach (var newMatch in newMatches)
+            var outcome = _bracketService.ApplyMatchResult(tournament, match, match.Player1Score.Value, match.Player2Score.Value);
+            foreach (var newMatch in outcome.NewMatches)
             {
                 _tournamentRepository.TrackNew(newMatch);
+            }
+
+            // Only a corrected score that changes the winner discards later matches; a typo fix that
+            // keeps the winner comes back with nothing here and every later result stands.
+            foreach (var removedMatch in outcome.RemovedMatches)
+            {
+                _tournamentRepository.TrackRemoved(removedMatch);
+            }
+
+            foreach (var removedNode in outcome.RemovedNodes)
+            {
+                _tournamentRepository.TrackRemoved(removedNode);
             }
 
             // Safe to require every match to be Completed here: round robin schedules exactly one
@@ -1594,7 +1606,7 @@ public partial class TournamentViewModel : ObservableObject
             // cheap in-memory lookup - no need for GetByIdAsync's six-way Include() reload, which
             // multiplies out into a huge duplicated-row result set and blocks the UI thread.
             var entrantsById = tournament.Entrants.ToDictionary(e => e.Id);
-            foreach (var newMatch in newMatches)
+            foreach (var newMatch in outcome.NewMatches)
             {
                 newMatch.Player1Entrant = entrantsById.GetValueOrDefault(newMatch.Player1EntrantId);
                 if (newMatch.Player2EntrantId is { } player2EntrantId)
@@ -1606,7 +1618,11 @@ public partial class TournamentViewModel : ObservableObject
             State.RebuildRounds();
             await RefreshTournamentSummaryAsync();
 
-            if (tournament.Status == TournamentStatus.Completed)
+            if (outcome.RemovedMatches.Count > 0)
+            {
+                StatusMessage = DescribeChangedResult(tournament, outcome);
+            }
+            else if (tournament.Status == TournamentStatus.Completed)
             {
                 var championName = tournament.Format == TournamentFormat.RoundRobin
                     ? RoundRobinStandingsService.ComputeStandings(tournament).FirstOrDefault()?.Entrant.DisplayName ?? "Unknown entrant"
@@ -1625,10 +1641,10 @@ public partial class TournamentViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Reopens a completed match so its score can be corrected. The service discards every later
-    /// match that depended on this result (they're re-created - Scheduled, with the corrected
-    /// entrants - as the corrected score propagates), so the bracket, standings and prize payouts all
-    /// recompute from the corrected result the moment the director clicks Finish again.
+    /// Reopens a completed match so its score can be corrected. Nothing is discarded here: the
+    /// correction is applied when the director clicks Finish, and if it keeps the winner every later
+    /// match stands. Only a changed winner clears the later matches that depended on the result (they're
+    /// re-created - Scheduled, with the corrected entrants - as it propagates).
     /// </summary>
     [RelayCommand]
     private async Task ReopenMatchAsync(MatchRowViewModel? row)
@@ -1640,36 +1656,27 @@ public partial class TournamentViewModel : ObservableObject
 
         var tournament = State.ActiveTournament;
 
-        // A later match that is on a table mid-rack is stopped by this reopen, so the director is
-        // asked first (naming it by table and players) rather than told afterwards. Declining leaves
-        // everything exactly as it was - no discard, no status message.
+        // Saving a different winner would stop a match that is on a table mid-rack, so the director is
+        // asked first (naming it by table and players). Declining leaves everything as it was.
         var warning = DescribeReopenInterruptions(row);
         if (warning is not null
-            && !_userConfirmation.Confirm(warning + "\n\nReopen this match anyway?", "Stop the match in progress?"))
+            && !_userConfirmation.Confirm(warning + "\n\nReopen this match anyway?", "Correct a finished match?"))
         {
             return;
         }
 
         try
         {
-            var result = _bracketService.ReopenMatch(tournament, row.Match);
-            foreach (var removedMatch in result.RemovedMatches)
-            {
-                _tournamentRepository.TrackRemoved(removedMatch);
-            }
-
-            foreach (var removedNode in result.RemovedNodes)
-            {
-                _tournamentRepository.TrackRemoved(removedNode);
-            }
-
+            _bracketService.ReopenMatch(tournament, row.Match);
             await _tournamentRepository.SaveChangesAsync();
 
             State.RebuildRounds();
             RefreshTournamentLifecycleFlags();
             await RefreshTournamentSummaryAsync();
 
-            StatusMessage = DescribeReopen(tournament, result);
+            StatusMessage = warning is null
+                ? "Match reopened - correct the scores, then click Finish."
+                : "Match reopened - correct the scores, then click Finish. Later matches are only affected if the corrected score changes the winner.";
         }
         catch (InvalidOperationException ex)
         {
@@ -1701,18 +1708,19 @@ public partial class TournamentViewModel : ObservableObject
 
         var descriptions = inProgress.Select(m => DescribeInterruptedMatch(tournament, m)).ToList();
         return descriptions.Count == 1
-            ? $"The match in progress ({descriptions[0]}) depends on this result. Reopening will stop it, and it will have to be started again once the corrected score is entered."
-            : $"{descriptions.Count} matches are in progress ({string.Join("; ", descriptions)}) and depend on this result. Reopening will stop them, and they will have to be started again once the corrected score is entered.";
+            ? $"The match in progress ({descriptions[0]}) depends on this result. If the corrected score changes the winner it will be stopped and have to be started again; correcting the score without changing the winner leaves it - and every later match - as it is."
+            : $"{descriptions.Count} matches are in progress ({string.Join("; ", descriptions)}) and depend on this result. If the corrected score changes the winner they will be stopped and have to be started again; correcting the score without changing the winner leaves them - and every later match - as they are.";
     }
 
     /// <summary>
-    /// The status line after a reopen. A later match that was actually being played when it got
-    /// cleared is called out by table and players: that match is stopped mid-rack, so the director
-    /// has to know to start it again rather than find an empty table with no explanation.
+    /// The status line after a corrected score changed the winner. A later match that was actually
+    /// being played when it got cleared is called out by table and players: that match is stopped
+    /// mid-rack, so the director has to know to start it again rather than find an empty table with no
+    /// explanation.
     /// </summary>
-    private static string DescribeReopen(Tournament tournament, MatchReopenResult result)
+    private static string DescribeChangedResult(Tournament tournament, MatchRecordResult result)
     {
-        var message = "Match reopened - correct the scores, then click Finish.";
+        var message = "Result recorded.";
         if (result.RemovedMatches.Count == 0)
         {
             return message;

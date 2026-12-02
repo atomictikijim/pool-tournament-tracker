@@ -4,29 +4,34 @@ using PoolTournamentManager.Core.Enums;
 namespace PoolTournamentManager.Core.Services;
 
 /// <summary>
-/// What <see cref="BracketGenerationService.ReopenMatch"/> had to discard to undo a result. Both
-/// lists hold entities the caller must explicitly remove from the persistence layer (they were
-/// reached only through the already-tracked tournament graph, so change tracking can't infer the
-/// delete) - see the repository's TrackRemoved method.
+/// The outcome of recording (or correcting) a match result: the matches it materialized, plus whatever
+/// a <em>changed</em> result had to discard. A correction that keeps the same winner discards nothing,
+/// so <see cref="RemovedMatches"/> is empty and every later match stands as it was played. Everything
+/// listed here was reached only through the already-tracked tournament graph, so callers must hand it
+/// to the repository explicitly (TrackNew for additions, TrackRemoved for deletions).
 /// </summary>
-public sealed class MatchReopenResult
+public sealed class MatchRecordResult
 {
-    /// <summary>Later matches whose participants/results depended on the reopened match. Their
-    /// results can no longer be trusted, so they are discarded and re-created (Scheduled, with the
-    /// corrected entrants) as the corrected result propagates.</summary>
+    /// <summary>Matches newly materialized by this result. Empty for a correction that changed no
+    /// downstream node (and for a champion whose result ends the tournament).</summary>
+    public IReadOnlyList<Match> NewMatches { get; init; } = Array.Empty<Match>();
+
+    /// <summary>Later matches whose participants or results depended on the previous result and could
+    /// not survive the change. They are re-created (Scheduled, with the corrected entrants) as the new
+    /// result propagates. Empty when the winner didn't change.</summary>
     public IReadOnlyList<Match> RemovedMatches { get; init; } = Array.Empty<Match>();
 
     /// <summary>
     /// The subset of <see cref="RemovedMatches"/> that was mid-match (on a table) when it was
     /// discarded. Those matches are stopped, not just unplayed: their table is freed and the director
-    /// has to start them again once the corrected result has propagated. Callers must surface this -
-    /// a silently stopped match is a director standing at an empty table with no explanation.
+    /// has to start them again. Callers must surface this - a silently stopped match is a director
+    /// standing at an empty table with no explanation.
     /// </summary>
     public IReadOnlyList<Match> InterruptedMatches =>
         RemovedMatches.Where(m => m.Status == MatchStatus.InProgress).ToList();
 
     /// <summary>Bracket nodes removed along with those matches - the Grand Final decider that a
-    /// reopened Grand Final had spawned.</summary>
+    /// changed Grand Final result had spawned.</summary>
     public IReadOnlyList<BracketNode> RemovedNodes { get; init; } = Array.Empty<BracketNode>();
 }
 
@@ -503,8 +508,21 @@ public class BracketGenerationService
     /// than one - the winner and loser can each complete a different downstream node at once) so
     /// the caller's persistence layer can explicitly track them as new entities (they were
     /// attached to an already-tracked Tournament graph, so change-tracking can't infer that).
+    /// Convenience wrapper over <see cref="ApplyMatchResult"/>, which also reports deletions.
     /// </summary>
-    public IReadOnlyList<Match> RecordMatchResult(Tournament tournament, Match match, int player1Score, int player2Score)
+    public IReadOnlyList<Match> RecordMatchResult(Tournament tournament, Match match, int player1Score, int player2Score) =>
+        ApplyMatchResult(tournament, match, player1Score, player2Score).NewMatches;
+
+    /// <summary>
+    /// Applies a match result to the bracket, including a corrected one. When the new winner differs
+    /// from the one already propagated, every later match that depended on the old result - the plan
+    /// behind <see cref="DependentMatches"/>, through winner feeds and the losers-bracket drop - is
+    /// discarded first and re-created as the new result advances. When a corrected score leaves the
+    /// same winner (and so the same loser), the downstream slots already hold those exact entrants, so
+    /// nothing is discarded: the played matches and their results stand, and the propagation below is
+    /// a no-op. Returns the additions and deletions so the caller can persist both.
+    /// </summary>
+    public MatchRecordResult ApplyMatchResult(Tournament tournament, Match match, int player1Score, int player2Score)
     {
         if (match.Player2EntrantId is null)
         {
@@ -521,50 +539,164 @@ public class BracketGenerationService
             throw new InvalidOperationException("A match cannot end in a tie; one player must win.");
         }
 
-        match.Player1Score = player1Score;
-        match.Player2Score = player2Score;
-        match.WinnerEntrantId = player1Score > player2Score ? match.Player1EntrantId : match.Player2EntrantId;
-        match.Status = MatchStatus.Completed;
-        match.FinishedAtUtc = DateTime.UtcNow;
+        var newWinner = player1Score > player2Score ? match.Player1EntrantId : match.Player2EntrantId.Value;
+        var newLoser = newWinner == match.Player1EntrantId ? match.Player2EntrantId : match.Player1EntrantId;
 
         var bracket = tournament.Bracket;
         var node = bracket?.Nodes.FirstOrDefault(n => n.Id == match.BracketNodeId);
+
+        var removedMatches = new List<Match>();
+        var removedNodes = new List<BracketNode>();
+
+        var outcomeUnchanged = bracket is not null && node is not null
+            && IsOutcomeUnchanged(bracket, node, match, newWinner, newLoser);
+
+        if (bracket is not null && node is not null && !outcomeUnchanged)
+        {
+            // Only a changed outcome invalidates what came next; a score typo that keeps the winner
+            // leaves every later match (and the results already recorded in it) untouched.
+            var plan = PlanReopen(bracket, node);
+
+            foreach (var (clearedNode, slot) in plan.ClearedSlots)
+            {
+                ClearSlot(clearedNode, slot);
+            }
+
+            foreach (var (discardedNode, discardedMatch) in plan.DiscardedMatches)
+            {
+                RemoveMatch(tournament, discardedNode, discardedMatch, removedMatches);
+            }
+
+            // A Grand Final that the losers-side champion won spawned one deciding rematch. A
+            // corrected winner throws that rematch away; it is re-created below if the corrected
+            // score produces the same "both have one loss" situation.
+            foreach (var discardedNode in plan.DiscardedNodes)
+            {
+                bracket.Nodes.Remove(discardedNode);
+                removedNodes.Add(discardedNode);
+            }
+        }
+
+        match.Player1Score = player1Score;
+        match.Player2Score = player2Score;
+        match.WinnerEntrantId = newWinner;
+        match.Status = MatchStatus.Completed;
+        // `??=` rather than an assignment: a correction keeps the match's original finish time, so its
+        // recorded duration doesn't silently become the length of the correction.
+        match.FinishedAtUtc ??= DateTime.UtcNow;
+
+        var newMatches = new List<Match>();
         if (bracket is null || node is null)
         {
-            return Array.Empty<Match>();
+            return new MatchRecordResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
+        }
+
+        if (outcomeUnchanged && AllChampionNodesComplete(bracket))
+        {
+            // Nothing downstream changed, so a tournament that was already finished before the reopen
+            // (which set it back to In Progress) is finished again.
+            tournament.Status = TournamentStatus.Completed;
         }
 
         if (node.Side == BracketSide.GrandFinal)
         {
-            if (node.IsGrandFinalReset || match.WinnerEntrantId == match.Player1EntrantId)
+            if (node.IsGrandFinalReset || newWinner == match.Player1EntrantId)
             {
                 // Either this was already the decider, or the winners-bracket champion (slot 1)
                 // won it straight through - either way, the tournament is over.
                 tournament.Status = TournamentStatus.Completed;
-                return Array.Empty<Match>();
+                return new MatchRecordResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
             }
 
-            // The losers-bracket champion (slot 2) beat the previously-undefeated player - both
-            // now have exactly one loss, so a single decider match settles the tournament.
+            // The losers-bracket champion (slot 2) beat the previously-undefeated player. If an
+            // unchanged correction already has its decider, that decider stands (and decides the event
+            // if it was played); only a genuinely new outcome needs one created.
+            if (bracket.Nodes.FirstOrDefault(n => n.IsGrandFinalReset) is { } existingDecider)
+            {
+                tournament.Status = existingDecider.Match is { Status: MatchStatus.Completed }
+                    ? TournamentStatus.Completed
+                    : TournamentStatus.InProgress;
+                return new MatchRecordResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
+            }
+
+            // Both now have exactly one loss, so a single decider match settles the tournament.
             var resetMatch = CreateGrandFinalResetMatch(tournament, bracket, node, match);
-            return new[] { resetMatch };
+            return new MatchRecordResult
+            {
+                NewMatches = new[] { resetMatch },
+                RemovedMatches = removedMatches,
+                RemovedNodes = removedNodes
+            };
         }
 
-        var newMatches = new List<Match>();
+        newMatches.AddRange(PropagateWinner(tournament, bracket, node, newWinner));
 
-        newMatches.AddRange(PropagateWinner(tournament, bracket, node, match.WinnerEntrantId.Value));
-
-        if (node.Side == BracketSide.Winners && node.FeedsIntoLoserNodeId is not null)
+        if (node.Side == BracketSide.Winners && node.FeedsIntoLoserNodeId is not null && newLoser is { } loserEntrantId)
         {
-            var loserEntrantId = match.WinnerEntrantId == match.Player1EntrantId
-                ? match.Player2EntrantId!.Value
-                : match.Player1EntrantId;
-
             newMatches.AddRange(PropagateLoser(tournament, bracket, node, loserEntrantId));
         }
 
-        return newMatches;
+        return new MatchRecordResult
+        {
+            NewMatches = newMatches,
+            RemovedMatches = removedMatches,
+            RemovedNodes = removedNodes
+        };
     }
+
+    /// <summary>
+    /// True when this match's outgoing slots already hold exactly the entrants the new result would
+    /// put there - i.e. the corrected score keeps the same winner (and loser), so every later match was
+    /// built on a result that is still correct and nothing has to be discarded. Uses the bracket's own
+    /// propagated slots rather than remembering the old winner: that survives an app restart between
+    /// reopening a match and finishing it, with nothing extra persisted.
+    /// </summary>
+    private static bool IsOutcomeUnchanged(
+        BracketDetail bracket, BracketNode node, Match match, Guid newWinner, Guid? newLoser)
+    {
+        if (node.Side == BracketSide.GrandFinal)
+        {
+            if (node.IsGrandFinalReset)
+            {
+                return true; // a decider feeds nothing
+            }
+
+            // A decider exists exactly when the losers-side champion (slot 2) previously won this one.
+            var deciderExists = bracket.Nodes.Any(n => n.IsGrandFinalReset);
+            return deciderExists == (newWinner == match.Player2EntrantId);
+        }
+
+        if (node.FeedsIntoWinnerNodeId is { } winnerTargetNodeId)
+        {
+            var target = bracket.Nodes.FirstOrDefault(n => n.Id == winnerTargetNodeId);
+            if (target is not null)
+            {
+                var slot = node.FeedsIntoWinnerSlot ?? (node.PositionInRound % 2 == 0 ? 1 : 2);
+                if (SlotEntrant(target, slot) != newWinner)
+                {
+                    return false;
+                }
+            }
+        }
+
+        if (node.FeedsIntoLoserNodeId is { } loserTargetNodeId)
+        {
+            var target = bracket.Nodes.FirstOrDefault(n => n.Id == loserTargetNodeId);
+            if (target is not null)
+            {
+                var slot = node.FeedsIntoLoserSlot ?? 2;
+                if (SlotEntrant(target, slot) != newLoser)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static Guid? SlotEntrant(BracketNode node, int slot) =>
+        slot == 1 ? node.Slot1EntrantId : node.Slot2EntrantId;
 
     /// <summary>
     /// Everything a reopen of one bracket node implies, computed once from the bracket's feed links.
@@ -668,22 +800,18 @@ public class BracketGenerationService
     }
 
     /// <summary>
-    /// Reopens a completed match so a tournament director can correct its score, undoing everything
-    /// that result had already caused:
-    ///  - the match itself goes back to In Progress with its scores kept for editing (the director
-    ///    changes the wrong number and clicks Finish, which re-runs <see cref="RecordMatchResult"/>);
-    ///  - every later match that depended on this result - anything downstream through the winner
-    ///    slots and (double elimination) the losers-bracket drop, transitively - is discarded, because
-    ///    its participants or its own result would otherwise be built on a result that just changed.
-    ///    Those matches are re-created automatically as the corrected result propagates;
-    ///  - a Grand Final decider spawned by the reopened Grand Final is removed with its node;
-    ///  - a Completed tournament goes back to In Progress.
-    /// Round Robin needs none of the bracket unwind (its standings are computed from Match rows on
-    /// demand), so only the match and the tournament's status change.
-    /// Byes are rejected: they are generated automatically from the field size and have no score to
-    /// correct.
+    /// Reopens a completed match so a tournament director can correct its score. Nothing downstream is
+    /// touched here: the correction is only applied when the director clicks Finish, and if it leaves
+    /// the same winner every later match keeps its result (see <see cref="ApplyMatchResult"/>). Only a
+    /// corrected winner discards anything, and the confirmation prompt is worded that way (see
+    /// <see cref="DependentMatches"/> for what a winner change would cost).
+    /// The scores and timestamps are kept so only the wrong number changes and the match keeps its
+    /// recorded duration; a Completed tournament goes back to In Progress while the correction is
+    /// pending. Round Robin needs no bracket handling either - its standings are computed from Match
+    /// rows on demand - so only the match and the tournament's status change.
+    /// Byes are rejected: they are generated automatically from the field size and have no score.
     /// </summary>
-    public MatchReopenResult ReopenMatch(Tournament tournament, Match match)
+    public void ReopenMatch(Tournament tournament, Match match)
     {
         if (match.Status != MatchStatus.Completed)
         {
@@ -695,51 +823,13 @@ public class BracketGenerationService
             throw new InvalidOperationException("A bye can't be reopened - it's filled in automatically from the field size.");
         }
 
-        var removedMatches = new List<Match>();
-        var removedNodes = new List<BracketNode>();
-
-        var bracket = tournament.Bracket;
-        var node = bracket?.Nodes.FirstOrDefault(n => n.Id == match.BracketNodeId);
-        if (bracket is not null && node is not null)
-        {
-            // The same plan the confirmation prompt reports (see DependentMatches) - one traversal,
-            // so the warning and the actual unwind can't disagree.
-            var plan = PlanReopen(bracket, node);
-
-            foreach (var (clearedNode, slot) in plan.ClearedSlots)
-            {
-                ClearSlot(clearedNode, slot);
-            }
-
-            foreach (var (discardedNode, discardedMatch) in plan.DiscardedMatches)
-            {
-                RemoveMatch(tournament, discardedNode, discardedMatch, removedMatches);
-            }
-
-            // A Grand Final that the losers-side champion won spawned one deciding rematch. Reopening
-            // the Grand Final throws that rematch away; it is created again if the corrected score
-            // produces the same "both have one loss" situation.
-            foreach (var discardedNode in plan.DiscardedNodes)
-            {
-                bracket.Nodes.Remove(discardedNode);
-                removedNodes.Add(discardedNode);
-            }
-        }
-
-        // Keep the scores so the director only has to change the number that was wrong. Clearing
-        // StartedAtUtc stops the elapsed display from reporting a duration for a match that is being
-        // corrected rather than played again.
         match.WinnerEntrantId = null;
         match.Status = MatchStatus.InProgress;
-        match.StartedAtUtc = null;
-        match.FinishedAtUtc = null;
 
         if (tournament.Status == TournamentStatus.Completed)
         {
             tournament.Status = TournamentStatus.InProgress;
         }
-
-        return new MatchReopenResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
     }
 
     private static void RemoveMatch(Tournament tournament, BracketNode node, Match match, List<Match> removedMatches)

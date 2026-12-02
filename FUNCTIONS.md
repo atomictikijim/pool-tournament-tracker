@@ -318,26 +318,34 @@ match back in play with its scores still in the boxes, so you only have to chang
 number that was entered wrong and click **Finish** again. The tournament goes back to
 In Progress while you do it, so it stops claiming a champion.
 
-Because later matches were played on the strength of the old result, reopening a match
-also clears every match that depended on it — transitively up the bracket, and in Double
-Elimination through the losers bracket as well. Those boxes fall back to the players who
-are still known (TBD for the rest), and the matches are re-created as **Scheduled** as the
-corrected result works its way forward again. The status line tells you how many matches
-were cleared.
+Reopening on its own changes nothing else: every later match stays exactly as it was played.
+What happens next depends on the corrected score. If it leaves the **same winner** (a typo in
+the losing score, say), nothing downstream moves at all — the final stays played, its winner
+stands, and the tournament goes straight back to Completed when you click Finish.
+
+If the corrected score makes the **other player win**, then every later match that depended
+on the old result can no longer be trusted: it is cleared — transitively up the bracket, and
+in Double Elimination through the losers bracket as well. Those boxes fall back to the players
+who are still known (TBD for the rest), and the matches are re-created as **Scheduled** as the
+corrected result works its way forward again. The status line tells you how many matches were
+cleared.
 
 If one of those later matches is **being played right now** (it's in progress on a table),
-reopening asks first — a **"Stop the match in progress?"** confirmation naming the match by
-table and players ("The match in progress (Table 2: Ann Lee vs Ben Baker) depends on this
-result..."). Choose **No** and nothing at all changes; choose **Yes** and that match is
-stopped: its box goes back to the players who are still known plus TBD, its table is freed,
-and the status line reports what happened ("...which has been stopped") so nobody discovers
-a stopped match by finding an empty table. It comes back as a fresh Scheduled match once the
-corrected result reaches it, and has to be started again.
+reopening asks first — a **"Correct a finished match?"** confirmation naming the match by
+table and players and saying only a changed winner costs it ("The match in progress (Table 2:
+Ann Lee vs Ben Baker) depends on this result. If the corrected score changes the winner it
+will be stopped..."). Choose **No** and nothing at all changes. Choose **Yes** and the match is
+reopened; the running match plays on until you click Finish, and only if the corrected score
+does change the winner is it stopped: its box goes back to the players who are still known plus
+TBD, its table is freed, and the status line reports what happened ("...which has been
+stopped") so nobody discovers a stopped match by finding an empty table. It comes back as a
+fresh Scheduled match once the corrected result reaches it, and has to be started again.
 
 Everything downstream recomputes from the corrected result: the bracket advances the
 right entrant, Round Robin standings are re-ranked, and Final Results and prize payouts
-follow the new places. Reopening a Double Elimination Grand Final also discards the
-decider it had created (it's re-created if the corrected score calls for one again).
+follow the new places. A changed Double Elimination Grand Final result also discards the
+decider it had created (it's re-created if the corrected score calls for one again); an
+unchanged one keeps that decider and the result already recorded in it.
 
 Double Elimination: a loss doesn't eliminate you the first time — you drop to the
 Losers side and keep playing until you lose there too. If the Losers-side champion

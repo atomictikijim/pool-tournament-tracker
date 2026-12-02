@@ -5,6 +5,31 @@ the top of each section.
 
 ## Current status
 
+v0.44 complete: **Correcting a score typo no longer throws away the matches already played.**
+Reopening a finished match used to unwind the whole dependency graph immediately, so fixing a
+typo in the losing score - the winner never changed - discarded the final and forced it to be
+replayed. Unwinding is now deferred to the moment the corrected score is saved, and it only
+happens when the winner actually changes: `ReopenMatch` just unlocks the match (InProgress, scores
+and timestamps kept) and returns void; `BracketGenerationService.ApplyMatchResult` - the new body
+of the old `RecordMatchResult`, which stays as a thin wrapper - decides first, via
+`IsOutcomeUnchanged`, whether the downstream slots already hold the entrants the new result would
+put there. Same winner and loser means yes: nothing is cleared, the played matches and their
+results stand, and the tournament goes straight back to Completed. A changed winner takes the
+same single `PlanReopen` traversal as before and discards the dependents. Because the decision is
+read from the bracket's own propagated slots rather than a remembered old winner, it survives a
+restart between reopening and finishing with nothing new persisted - and a Grand Final keeps its
+decider (and that decider's result) when the losers-side champion's corrected score still wins it.
+`MatchReopenResult` is replaced by `MatchRecordResult` (NewMatches/RemovedMatches/RemovedNodes/
+InterruptedMatches) so the finish path can track both additions and deletions. The confirmation
+is now "Correct a finished match?" and says only a changed winner costs the running match, since
+nothing is stopped at reopen time - the stop happens when the changed score is saved, and the
+status line then still names the stopped match by table and players. Tests: 288 total (180 Core,
+14 Data, 94 App), including same-winner corrections that leave the final untouched across Single
+Elimination, the Double Elimination losers bracket, the Grand Final decider and Round Robin
+standings, plus the changed-winner discards those replaced and the drift test pinning
+`DependentMatches` to what a changed result actually removes. Verified by the suites only; the
+native message box was not clicked through, by the user's request. Version synced to 0.44.
+
 v0.43 complete: **The reopen prompt and the reopen itself now share one traversal, and the prompt is
 testable.** v0.42 computed the confirmation text with its own walk (`CollectDependents`) while
 `ReopenMatch` unwound with another (`UnwindDownstream`/`UnwindFeed`), so the two could have drifted
