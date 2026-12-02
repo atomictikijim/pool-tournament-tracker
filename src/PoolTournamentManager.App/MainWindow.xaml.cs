@@ -266,30 +266,7 @@ public partial class MainWindow : Window
         window.ShowDialog();
     }
 
-    /// <summary>
-    /// Reopening a match clears the later matches that depended on its result - which can include one
-    /// that is on a table mid-match. That case is put to the director as a yes/no decision before
-    /// anything is discarded, naming the match by table and players; after they agree, the status
-    /// line still reports what was stopped (see TournamentViewModel.DescribeReopen).
-    /// </summary>
-    private void ReopenMatchButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        if (sender is not FrameworkElement { DataContext: MatchRowViewModel row })
-        {
-            return;
-        }
-
-        var warning = _viewModel.Tournament.DescribeReopenInterruptions(row);
-        if (warning is not null
-            && !Confirm(warning + "\n\nReopen this match anyway?", "Stop the match in progress?"))
-        {
-            return;
-        }
-
-        _viewModel.Tournament.ReopenMatchCommand.Execute(row);
-    }
-
-    private bool Confirm(string message, string caption = "Confirm Delete") =>
-        MessageBox.Show(this, message, caption, MessageBoxButton.YesNo, MessageBoxImage.Warning)
+    private bool Confirm(string message) =>
+        MessageBox.Show(this, message, "Confirm Delete", MessageBoxButton.YesNo, MessageBoxImage.Warning)
             == MessageBoxResult.Yes;
 }

@@ -20,6 +20,7 @@ public partial class TournamentViewModel : ObservableObject
     private readonly RoundRobinSchedulingService _roundRobinService;
     private readonly RingGameService _ringGameService;
     private readonly ChipGameService _chipGameService;
+    private readonly IUserConfirmation _userConfirmation;
 
     public TournamentStateService State { get; }
 
@@ -383,7 +384,8 @@ public partial class TournamentViewModel : ObservableObject
         RoundRobinSchedulingService roundRobinService,
         RingGameService ringGameService,
         ChipGameService chipGameService,
-        TournamentStateService state)
+        TournamentStateService state,
+        IUserConfirmation? userConfirmation = null)
     {
         _tournamentRepository = tournamentRepository;
         _playerRepository = playerRepository;
@@ -392,6 +394,7 @@ public partial class TournamentViewModel : ObservableObject
         _roundRobinService = roundRobinService;
         _ringGameService = ringGameService;
         _chipGameService = chipGameService;
+        _userConfirmation = userConfirmation ?? AcceptingUserConfirmation.Instance;
         State = state;
         State.PropertyChanged += OnStateChanged;
         RebuildBracket();
@@ -1637,6 +1640,16 @@ public partial class TournamentViewModel : ObservableObject
 
         var tournament = State.ActiveTournament;
 
+        // A later match that is on a table mid-rack is stopped by this reopen, so the director is
+        // asked first (naming it by table and players) rather than told afterwards. Declining leaves
+        // everything exactly as it was - no discard, no status message.
+        var warning = DescribeReopenInterruptions(row);
+        if (warning is not null
+            && !_userConfirmation.Confirm(warning + "\n\nReopen this match anyway?", "Stop the match in progress?"))
+        {
+            return;
+        }
+
         try
         {
             var result = _bracketService.ReopenMatch(tournament, row.Match);
@@ -1666,9 +1679,9 @@ public partial class TournamentViewModel : ObservableObject
 
     /// <summary>
     /// The warning to show before reopening <paramref name="row"/>'s match, or null when nothing
-    /// downstream of it is being played right now. The Reopen button asks this first (see
-    /// MainWindow.ReopenMatchButton_OnClick) so the director decides whether to stop a match that is
-    /// on a table mid-rack, naming it by table and players. Pure query: nothing is changed.
+    /// downstream of it is being played right now. <see cref="ReopenMatchAsync"/> asks this before
+    /// discarding anything, so the director decides whether to stop a match that is on a table
+    /// mid-rack, naming it by table and players. Pure query: nothing is changed.
     /// </summary>
     public string? DescribeReopenInterruptions(MatchRowViewModel? row)
     {

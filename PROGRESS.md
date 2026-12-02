@@ -5,6 +5,26 @@ the top of each section.
 
 ## Current status
 
+v0.43 complete: **The reopen prompt and the reopen itself now share one traversal, and the prompt is
+testable.** v0.42 computed the confirmation text with its own walk (`CollectDependents`) while
+`ReopenMatch` unwound with another (`UnwindDownstream`/`UnwindFeed`), so the two could have drifted
+apart - the prompt promising one thing while the reopen discarded another. Both now read a single
+`ReopenPlan` built by one private `PlanReopen` traversal, which records the discarded matches (with
+their nodes), the exact input slots to empty, and any Grand Final decider node; `DependentMatches`
+returns the plan's matches and `ReopenMatch` executes it. The old two walkers are gone.
+
+Confirmation testability: the yes/no question moved out of MainWindow's code-behind into a small
+`IUserConfirmation` service (`Services/IUserConfirmation.cs` with a headless `AcceptingUserConfirmation`
+default, and `Services/MessageBoxUserConfirmation.cs` answering "No" by default), injected into
+`TournamentViewModel` and registered in DI. `ReopenMatchAsync` asks it before discarding anything, so
+the whole decision is exercised headlessly - no synthetic input, no window. The Reopen button is a
+plain command binding again. Tests: +1 Core (`DependentMatches_IsExactlyWhatReopenMatchDiscards` -
+pins the prompt's list to the reopened result's removed list in both the losers-bracket and Grand
+Final decider cases) and +3 App (`DecliningThePrompt_LeavesTheRunningMatchAlone` - prompt names Table
+2, declining leaves the final running and the status line untouched; `AcceptingThePrompt_ReopensAnd
+ReportsTheStop`; `ReopenWithoutAnInterruptedMatch_AsksNothing`). Verified by the suites only: the
+native message box itself was not clicked through, by the user's request. Version synced to 0.43.
+
 v0.42 complete: **Reopening a match asks before stopping a match that is being played.** v0.41
 reported a stopped in-progress match afterwards; now the director decides up front. New read-only
 `BracketGenerationService.DependentMatches` returns exactly what `ReopenMatch` would discard (the

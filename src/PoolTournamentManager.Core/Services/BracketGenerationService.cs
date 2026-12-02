@@ -567,11 +567,93 @@ public class BracketGenerationService
     }
 
     /// <summary>
-    /// The matches a reopen of <paramref name="match"/> would discard, without changing anything - a
-    /// read-only version of <see cref="ReopenMatch"/>'s unwind, used to warn about a match that is
-    /// currently being played before the director commits to stopping it. Covers every materialized
-    /// match fed (transitively) by this one's winner slot or losers-bracket drop, plus a Grand Final
-    /// decider. Empty for a match that feeds nothing (a final) and for Round Robin.
+    /// Everything a reopen of one bracket node implies, computed once from the bracket's feed links.
+    /// Both the confirmation prompt (<see cref="DependentMatches"/>) and the reopen itself
+    /// (<see cref="ReopenMatch"/>) read this one plan, so what a director is warned about and what is
+    /// actually discarded can never drift apart.
+    /// </summary>
+    private sealed class ReopenPlan
+    {
+        /// <summary>Materialized matches a reopen discards, each with the node it sits on.</summary>
+        public List<(BracketNode Node, Match Match)> DiscardedMatches { get; } = new();
+
+        /// <summary>The input slots the reopen empties: exactly what the discarded branch fed.</summary>
+        public List<(BracketNode Node, int Slot)> ClearedSlots { get; } = new();
+
+        /// <summary>Whole nodes to remove - a Grand Final decider spawned by the reopened match.</summary>
+        public List<BracketNode> DiscardedNodes { get; } = new();
+    }
+
+    /// <summary>
+    /// Walks the bracket's winner/loser feeds out of <paramref name="node"/> and records the plan for
+    /// undoing that node's result. Pure: nothing on the bracket is changed, so the prompt path can
+    /// ask "what would this discard?" safely.
+    /// </summary>
+    private static ReopenPlan PlanReopen(BracketDetail bracket, BracketNode node)
+    {
+        var plan = new ReopenPlan();
+        var visited = new HashSet<Guid> { node.Id };
+        var discardedMatchIds = new HashSet<Guid>();
+
+        void WalkFrom(BracketNode from)
+        {
+            WalkTo(from.FeedsIntoWinnerNodeId, from.FeedsIntoWinnerSlot ?? (from.PositionInRound % 2 == 0 ? 1 : 2));
+            WalkTo(from.FeedsIntoLoserNodeId, from.FeedsIntoLoserSlot ?? 2);
+
+            void WalkTo(Guid? targetNodeId, int slot)
+            {
+                if (targetNodeId is null)
+                {
+                    return;
+                }
+
+                var target = bracket.Nodes.FirstOrDefault(n => n.Id == targetNodeId.Value);
+                if (target is null)
+                {
+                    return;
+                }
+
+                // Deepest first (the target's own dependents), then the target's result. The slot is
+                // recorded on every visit: a node can be reached through both a winner path and a
+                // loser path (double elimination's Grand Final) and both of its inputs go with it.
+                if (visited.Add(target.Id))
+                {
+                    if (target.Match is { } targetMatch && discardedMatchIds.Add(targetMatch.Id))
+                    {
+                        plan.DiscardedMatches.Add((target, targetMatch));
+                    }
+
+                    WalkFrom(target);
+                }
+
+                plan.ClearedSlots.Add((target, slot));
+            }
+        }
+
+        WalkFrom(node);
+
+        if (node.Side == BracketSide.GrandFinal && !node.IsGrandFinalReset)
+        {
+            foreach (var resetNode in bracket.Nodes.Where(n => n.IsGrandFinalReset))
+            {
+                if (resetNode.Match is { } resetMatch && discardedMatchIds.Add(resetMatch.Id))
+                {
+                    plan.DiscardedMatches.Add((resetNode, resetMatch));
+                }
+
+                plan.DiscardedNodes.Add(resetNode);
+            }
+        }
+
+        return plan;
+    }
+
+    /// <summary>
+    /// The matches a reopen of <paramref name="match"/> would discard, without changing anything -
+    /// the confirmation prompt's input, taken from the same plan <see cref="ReopenMatch"/> executes.
+    /// Covers every materialized match fed (transitively) by this one's winner slot or losers-bracket
+    /// drop, plus a Grand Final decider. Empty for a match that feeds nothing (a final) and for
+    /// Round Robin.
     /// </summary>
     public IReadOnlyList<Match> DependentMatches(Tournament tournament, Match match)
     {
@@ -582,41 +664,7 @@ public class BracketGenerationService
             return Array.Empty<Match>();
         }
 
-        var found = new List<Match>();
-        CollectDependents(bracket, node, found, new HashSet<Guid> { node.Id });
-
-        if (node.Side == BracketSide.GrandFinal && !node.IsGrandFinalReset)
-        {
-            found.AddRange(bracket.Nodes
-                .Where(n => n.IsGrandFinalReset && n.Match is not null)
-                .Select(n => n.Match!));
-        }
-
-        return found;
-    }
-
-    private static void CollectDependents(BracketDetail bracket, BracketNode node, List<Match> found, HashSet<Guid> visited)
-    {
-        foreach (var targetNodeId in new[] { node.FeedsIntoWinnerNodeId, node.FeedsIntoLoserNodeId })
-        {
-            if (targetNodeId is null)
-            {
-                continue;
-            }
-
-            var target = bracket.Nodes.FirstOrDefault(n => n.Id == targetNodeId.Value);
-            if (target is null || !visited.Add(target.Id))
-            {
-                continue;
-            }
-
-            if (target.Match is { } targetMatch)
-            {
-                found.Add(targetMatch);
-            }
-
-            CollectDependents(bracket, target, found, visited);
-        }
+        return PlanReopen(bracket, node).DiscardedMatches.Select(discarded => discarded.Match).ToList();
     }
 
     /// <summary>
@@ -654,24 +702,27 @@ public class BracketGenerationService
         var node = bracket?.Nodes.FirstOrDefault(n => n.Id == match.BracketNodeId);
         if (bracket is not null && node is not null)
         {
-            var visited = new HashSet<Guid> { node.Id };
-            UnwindDownstream(tournament, bracket, node, removedMatches, visited);
+            // The same plan the confirmation prompt reports (see DependentMatches) - one traversal,
+            // so the warning and the actual unwind can't disagree.
+            var plan = PlanReopen(bracket, node);
+
+            foreach (var (clearedNode, slot) in plan.ClearedSlots)
+            {
+                ClearSlot(clearedNode, slot);
+            }
+
+            foreach (var (discardedNode, discardedMatch) in plan.DiscardedMatches)
+            {
+                RemoveMatch(tournament, discardedNode, discardedMatch, removedMatches);
+            }
 
             // A Grand Final that the losers-side champion won spawned one deciding rematch. Reopening
             // the Grand Final throws that rematch away; it is created again if the corrected score
             // produces the same "both have one loss" situation.
-            if (node.Side == BracketSide.GrandFinal && !node.IsGrandFinalReset)
+            foreach (var discardedNode in plan.DiscardedNodes)
             {
-                foreach (var resetNode in bracket.Nodes.Where(n => n.IsGrandFinalReset).ToList())
-                {
-                    if (resetNode.Match is { } resetMatch)
-                    {
-                        RemoveMatch(tournament, resetNode, resetMatch, removedMatches);
-                    }
-
-                    bracket.Nodes.Remove(resetNode);
-                    removedNodes.Add(resetNode);
-                }
+                bracket.Nodes.Remove(discardedNode);
+                removedNodes.Add(discardedNode);
             }
         }
 
@@ -689,51 +740,6 @@ public class BracketGenerationService
         }
 
         return new MatchReopenResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
-    }
-
-    /// <summary>
-    /// Clears everything that a node's now-invalid result fed: each downstream node loses the slot
-    /// this node fills and, transitively, any match of its own and anything beyond it. The other
-    /// input slot of a downstream node is left alone - it came from a different feeder whose result
-    /// is still valid, so the node can be resolved again once the corrected result arrives.
-    /// </summary>
-    private void UnwindDownstream(
-        Tournament tournament, BracketDetail bracket, BracketNode node,
-        List<Match> removedMatches, HashSet<Guid> visited)
-    {
-        var winnerSlot = node.FeedsIntoWinnerSlot ?? (node.PositionInRound % 2 == 0 ? 1 : 2);
-        UnwindFeed(tournament, bracket, node.FeedsIntoWinnerNodeId, winnerSlot, removedMatches, visited);
-        UnwindFeed(tournament, bracket, node.FeedsIntoLoserNodeId, node.FeedsIntoLoserSlot ?? 2, removedMatches, visited);
-    }
-
-    private void UnwindFeed(
-        Tournament tournament, BracketDetail bracket, Guid? targetNodeId, int slot,
-        List<Match> removedMatches, HashSet<Guid> visited)
-    {
-        if (targetNodeId is null)
-        {
-            return;
-        }
-
-        var target = bracket.Nodes.FirstOrDefault(n => n.Id == targetNodeId.Value);
-        if (target is null)
-        {
-            return;
-        }
-
-        // Deepest first (the target's own dependents), then the target's result, then its input slot.
-        // The slot is cleared on every visit, not just the first: a node can be reached through both
-        // a winner path and a loser path (double elimination's Grand Final), and both inputs are gone.
-        if (visited.Add(target.Id))
-        {
-            UnwindDownstream(tournament, bracket, target, removedMatches, visited);
-            if (target.Match is { } targetMatch)
-            {
-                RemoveMatch(tournament, target, targetMatch, removedMatches);
-            }
-        }
-
-        ClearSlot(target, slot);
     }
 
     private static void RemoveMatch(Tournament tournament, BracketNode node, Match match, List<Match> removedMatches)
