@@ -40,6 +40,13 @@ public class MatchRowViewModel : ObservableObject
     /// <summary>True only for a completed match that was actually timed (not an auto-completed
     /// bye, which never gets a StartedAtUtc) - gates the "Finished in ..." duration display.</summary>
     public bool HasFinishedDuration => IsComplete && Match?.StartedAtUtc is not null;
+
+    /// <summary>
+    /// True while a completed match has been reopened for correction: it is back In Progress but still
+    /// carries the FinishedAtUtc it was recorded with. Its duration is history, not a running clock -
+    /// see <see cref="ElapsedLabel"/>.
+    /// </summary>
+    public bool IsBeingCorrected => IsInProgress && Match?.FinishedAtUtc is not null;
     public string? WinnerName => Match?.WinnerEntrantId is null
         ? null
         : Match.WinnerEntrantId == Match.Player1EntrantId
@@ -76,21 +83,29 @@ public class MatchRowViewModel : ObservableObject
     /// against now), frozen at the final duration once completed, empty before the match starts
     /// (including a placeholder row, which has no match to start).
     /// </summary>
-    public string ElapsedDisplay
-    {
-        get
-        {
-            if (Match?.StartedAtUtc is null)
-            {
-                return string.Empty;
-            }
+    public string ElapsedDisplay => FormatElapsed(RecordedElapsed);
 
-            var elapsed = (Match.FinishedAtUtc ?? DateTime.UtcNow) - Match.StartedAtUtc.Value;
-            return elapsed.TotalHours >= 1
-                ? elapsed.ToString(@"h\:mm\:ss")
-                : elapsed.ToString(@"mm\:ss");
-        }
-    }
+    /// <summary>
+    /// The in-progress box's time line. A reopened match is In Progress but its clock must not run on
+    /// from the start time it was first played at, so it shows the duration it was recorded with
+    /// ("Recorded 04:12") instead of a bare mm:ss that reads like the match is being timed again.
+    /// </summary>
+    public string ElapsedLabel => IsBeingCorrected
+        ? $"Recorded {FormatElapsed(RecordedElapsed)}"
+        : ElapsedDisplay;
+
+    /// <summary>The match's duration - measured against now while it is still being played, and the
+    /// recorded StartedAtUtc-to-FinishedAtUtc span once it has a finish time (including a reopened
+    /// match, so correcting a score can't inflate its time on the table).</summary>
+    private TimeSpan? RecordedElapsed => Match?.StartedAtUtc is { } startedAt
+        ? (Match.FinishedAtUtc ?? DateTime.UtcNow) - startedAt
+        : null;
+
+    private static string FormatElapsed(TimeSpan? elapsed) => elapsed is { } value
+        ? value.TotalHours >= 1
+            ? value.ToString(@"h\:mm\:ss")
+            : value.ToString(@"mm\:ss")
+        : string.Empty;
 
     public MatchRowViewModel(Match match, RatingSystem? ratingSystem = null, IReadOnlyList<Table>? availableTables = null)
     {
@@ -111,12 +126,14 @@ public class MatchRowViewModel : ObservableObject
     }
 
     /// <summary>Called once a second by TournamentStateService's shared timer to refresh the
-    /// live elapsed display for whichever matches are currently in progress.</summary>
+    /// live elapsed display for whichever matches are currently in progress. A reopened match has
+    /// nothing to advance - it is showing its recorded duration - so it is left alone.</summary>
     public void Tick()
     {
-        if (IsInProgress)
+        if (IsInProgress && !IsBeingCorrected)
         {
             OnPropertyChanged(nameof(ElapsedDisplay));
+            OnPropertyChanged(nameof(ElapsedLabel));
         }
     }
 }

@@ -99,13 +99,14 @@
                                 CommandParameter="{Binding}" Padding="8,2" />
                     </Grid>
 
-                    <!-- While in progress: live elapsed timer + Finish button -->
+                    <!-- While in progress: live elapsed timer + Finish button. A reopened match reads
+                         "Recorded mm:ss" instead - its duration is history, not a running clock. -->
                     <Grid Margin="0,6,0,0" Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding ElapsedDisplay}" VerticalAlignment="Center"
+                        <TextBlock Grid.Column="0" Text="{Binding ElapsedLabel}" VerticalAlignment="Center"
                                    FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}" />
                         <Button Grid.Column="1" Content="Finish"
                                 Command="{Binding DataContext.FinishMatchCommand, ElementName=TournamentRoot}"
@@ -113,8 +114,9 @@
                     </Grid>
 
                     <!-- Once complete: final duration (part of the match's recorded statistics) plus
-                         a Reopen button for correcting a score that was entered wrong. Reopening
-                         clears any later match that depended on this result. -->
+                         a Reopen button for correcting a score that was entered wrong. Reopening on
+                         its own changes nothing; only a corrected score that changes the winner
+                         clears the later matches that depended on this result. -->
                     <Grid Margin="0,6,0,0" Visibility="{Binding IsComplete, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -127,7 +129,7 @@
                         <!-- The command asks first (through IUserConfirmation) when a match
                              downstream is being played right now, so it can be tested headlessly. -->
                         <Button Grid.Column="1" Content="Reopen" Padding="8,2"
-                                ToolTip="Correct this match's score. Any later match that depended on the result is cleared and re-created as the bracket advances."
+                                ToolTip="Correct this match's score. Keeping the same winner leaves every later match as it is; changing the winner clears the later matches that depended on this result, to be re-created as the bracket advances."
                                 Visibility="{Binding CanReopen, Converter={StaticResource BoolToVisibilityConverter}}"
                                 Command="{Binding DataContext.ReopenMatchCommand, ElementName=TournamentRoot}"
                                 CommandParameter="{Binding}" />

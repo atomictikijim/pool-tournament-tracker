@@ -89,4 +89,44 @@ public class MatchRowViewModelTests
 
         Assert.Null(row.Player2RatingDisplay);
     }
+
+    [Fact]
+    public void RunningMatch_ShowsALiveTimerWithNoRecordedPrefix()
+    {
+        var row = new MatchRowViewModel(new Match
+        {
+            Player1EntrantId = Guid.NewGuid(),
+            Player2EntrantId = Guid.NewGuid(),
+            Status = MatchStatus.InProgress,
+            StartedAtUtc = DateTime.UtcNow.AddMinutes(-2)
+        });
+
+        Assert.False(row.IsBeingCorrected);
+        Assert.StartsWith("02:", row.ElapsedLabel);
+        Assert.Equal(row.ElapsedDisplay, row.ElapsedLabel);
+    }
+
+    [Fact]
+    public void ReopenedMatch_ShowsItsRecordedDuration_NotAClockRunningFromTheOldStart()
+    {
+        // What ReopenMatch leaves behind: back In Progress, with the original start and finish times.
+        var startedAt = new DateTime(2026, 12, 2, 19, 0, 0, DateTimeKind.Utc);
+        var row = new MatchRowViewModel(new Match
+        {
+            Player1EntrantId = Guid.NewGuid(),
+            Player2EntrantId = Guid.NewGuid(),
+            Status = MatchStatus.InProgress,
+            StartedAtUtc = startedAt,
+            FinishedAtUtc = startedAt.AddMinutes(4).AddSeconds(12)
+        });
+
+        Assert.True(row.IsBeingCorrected);
+        Assert.Equal("04:12", row.ElapsedDisplay);
+        Assert.Equal("Recorded 04:12", row.ElapsedLabel);
+
+        // The shared one-second timer must leave it exactly as it was - a correction never adds
+        // table time to a match that has already finished.
+        row.Tick();
+        Assert.Equal("Recorded 04:12", row.ElapsedLabel);
+    }
 }

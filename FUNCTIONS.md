@@ -316,7 +316,10 @@ Every completed match box has a **Reopen** button (byes have none — they're fi
 automatically from the field size and never have a score to fix). Clicking it puts the
 match back in play with its scores still in the boxes, so you only have to change the
 number that was entered wrong and click **Finish** again. The tournament goes back to
-In Progress while you do it, so it stops claiming a champion.
+In Progress while you do it, so it stops claiming a champion. The box shows the duration the
+match was **recorded** at ("Recorded 04:12") instead of a live timer — the time it spent on the
+table is history, so it neither starts counting again from the original start time nor grows
+while you take as long as you like over the correction.
 
 Reopening on its own changes nothing else: every later match stays exactly as it was played.
 What happens next depends on the corrected score. If it leaves the **same winner** (a typo in

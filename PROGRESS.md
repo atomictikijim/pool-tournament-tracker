@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.44.1 complete: **A reopened match shows its recorded duration, not a clock that looks like it's
+still running.** v0.44 made reopening non-destructive, which left the reopened match In Progress
+with its original `StartedAtUtc` and `FinishedAtUtc`. That mattered on screen: the in-progress
+grid's time line was a bare `ElapsedDisplay` ("04:12") whose value came from
+`FinishedAtUtc ?? DateTime.UtcNow`, refreshed every second by the shared tick - frozen in fact,
+because the finish time is kept, but reading exactly like a live timer that has been running since
+the match first started, and with nothing saying it was history. `MatchRowViewModel` gained
+`IsBeingCorrected` (In Progress **and** already carrying a `FinishedAtUtc` - no new persisted state)
+and `ElapsedLabel`, which the in-progress grid now binds: a reopened match reads
+"Recorded 04:12", a live one is unchanged, and `Tick()` skips a correcting row since there is
+nothing to advance. The duration itself is untouched either way - `FinishedAtUtc ??=` already
+keeps the original finish time, so a correction never adds table time. Tests: +2 App
+(`ReopenedMatch_ShowsItsRecordedDuration_NotAClockRunningFromTheOldStart`,
+`RunningMatch_ShowsALiveTimerWithNoRecordedPrefix`) and `ReopenSemifinal_Alone_KeepsThePlayedFinal`
+now asserts the reopened box reads "Recorded <original duration>"; 290 total (180 Core, 14 Data, 96
+App). FUNCTIONS.md and the in-app Tournament help say so. Version synced to 0.44.1.
+
 v0.44 complete: **Correcting a score typo no longer throws away the matches already played.**
 Reopening a finished match used to unwind the whole dependency graph immediately, so fixing a
 typo in the losing score - the winner never changed - discarded the final and forced it to be
