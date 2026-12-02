@@ -108,15 +108,19 @@
                  same thing, and a drag pans it (see Services/BracketPanZoom). Shown for
                  elimination brackets and round robin alike (see ShowZoomControls); hidden for the
                  ring/chip boards, which have no scaled canvas. -->
+            <!-- Same Zoom cluster as the Tournament tab's toolbar - same widths, readout width, padding
+                 and gaps - so the two bracket views are driven by controls that look identical. Only the
+                 visibility rule differs: this window also zooms the round-robin columns, so the cluster
+                 shows for both, while the Tournament tab's round-robin list isn't scaled at all. -->
             <StackPanel Orientation="Horizontal" Margin="0,10,0,0"
                         Visibility="{Binding ShowZoomControls, Converter={StaticResource BoolToVisibilityConverter}}">
-                <TextBlock Text="Zoom:" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Bold" />
-                <Button Content="-" Command="{Binding ZoomBracketOutCommand}" Padding="0" Width="30" Height="26" />
+                <TextBlock Text="Zoom:" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="Bold" />
+                <Button Content="-" Command="{Binding ZoomBracketOutCommand}" Padding="0" Width="26" />
                 <TextBlock Text="{Binding BracketZoomDisplay}" Foreground="{DynamicResource TextPrimaryBrush}"
-                           VerticalAlignment="Center" Width="54" TextAlignment="Center" />
-                <Button Content="+" Command="{Binding ZoomBracketInCommand}" Padding="0" Width="30" Height="26" Margin="0,0,8,0" />
-                <Button Content="Reset" Command="{Binding ResetBracketZoomCommand}" Padding="8,2" Margin="0,0,8,0" />
-                <Button Content="Fit" Click="FitBracketButton_OnClick" Padding="8,2"
+                           VerticalAlignment="Center" Width="48" TextAlignment="Center" />
+                <Button Content="+" Command="{Binding ZoomBracketInCommand}" Padding="0" Width="26" Margin="0,0,6,0" />
+                <Button Content="Reset" Command="{Binding ResetBracketZoomCommand}" Padding="6,2" Margin="0,0,6,0" />
+                <Button Content="Fit" Click="FitBracketButton_OnClick" Padding="6,2"
                         ToolTip="Zoom to fit the whole bracket/schedule on screen" />
             </StackPanel>
         </StackPanel>

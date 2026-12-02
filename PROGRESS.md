@@ -5,6 +5,17 @@ the top of each section.
 
 ## Current status
 
+v0.47.2 complete: **The Display window's bracket Zoom controls now look like the Tournament tab's.**
+The two bracket views were already driven by the same view-model commands and the same shared
+`BracketPanZoom` gestures, but the control row itself had drifted: the Display window's -/+ buttons
+were 30px wide with an explicit 26px height, its readout 54px wide, and its gaps and Reset/Fit padding
+8px, against 26px buttons, a 48px readout, 6px gaps and 6,2 padding on the Tournament tab. The
+Display window now uses exactly the Tournament tab's metrics (only its explicit `Foreground`
+references and its bracket/schedule tooltip stay, since those don't change the look), so the same
+strip appears in both places. One deliberate difference remains and is now commented in the XAML: the
+Display window shows the strip for a Round Robin schedule as well (it scales those columns), while
+the Tournament tab's round-robin list has no zoom. Layout-only change, so the third number: 0.47.2.
+
 v0.47.1 complete: **BCA Classic's white accent is now clearly brighter than its body text, and every
 palette's contrast pairs are pinned by tests.** The bug: BCA used `#FFFFFF` as `AccentPrimaryBrush`
 and `#F5F5F5` as `TextPrimaryBrush` - a measured 1.09:1, so a winning name (accent, bold) or a
