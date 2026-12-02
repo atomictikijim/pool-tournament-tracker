@@ -5,11 +5,22 @@ A C# Windows desktop executable application for managing pool tournaments.
 ## Project Layout
 
 - `PoolTournamentManager.sln` — solution file
-- `src/` — application source (currently empty scaffolding)
-- `tests/` — test project(s) (currently empty scaffolding)
+- `src/PoolTournamentManager.Core` — entities, enums, repository interfaces, and the pure
+  domain services (bracket generation, scheduling, ring game, chip game, prize payouts); no UI
+- `src/PoolTournamentManager.Data` — EF Core `DbContext`, SQLite repositories, and migrations;
+  the database file lives under `%LOCALAPPDATA%`, never next to the executable
+- `src/PoolTournamentManager.App` — the WPF app: windows, view-models, services, themes,
+  in-app help, and the second-screen Display window
+- `tests/PoolTournamentManager.Core.Tests`, `tests/PoolTournamentManager.Data.Tests`,
+  `tests/PoolTournamentManager.App.Tests` — xUnit suites for each project; the App suite
+  targets `net8.0-windows` and only runs on Windows
+- `README.md` and `FUNCTIONS.md` — user-facing overview and manual, kept in sync with behavior
+- `PROGRESS.md` and `NOTES.md` — version history and engineering notes
+- `installer/`, `build-installer.ps1`, `images/` — installer definition and packaging assets
+- `.github/workflows/ci.yml` — Windows CI that restores, builds, and tests every push
 
-This project is not yet a git repository. Once it is initialized, the versioning
-and commit policy below takes effect.
+This is the `atomictikijim/pool-tournament-tracker` repository (default branch `master`), so
+the versioning and commit policy below applies to every change.
 
 ## C# / Windows Executable Best Practices
 
@@ -17,14 +28,16 @@ and commit policy below takes effect.
 - Separate UI from logic: keep WinForms/WPF code-behind thin; put business logic in
   services/view-models that can be unit tested without spinning up a UI.
 - Enable nullable reference types (`<Nullable>enable</Nullable>`) on new projects.
-- Install a global exception handler (`Application.ThreadException`,
-  `AppDomain.CurrentDomain.UnhandledException`) so the app fails with a logged error
-  dialog instead of a silent crash or raw stack trace.
+- Install a global exception handler so the app fails with a logged error dialog instead
+  of a silent crash or raw stack trace. This is WPF, so that means
+  `Application.DispatcherUnhandledException` (with `e.Handled = true`) plus
+  `AppDomain.CurrentDomain.UnhandledException` as the last-resort net, as `App.xaml.cs`
+  does; `Application.ThreadException` is a WinForms hook this app doesn't use.
 - Store tournament/user data under `%APPDATA%` or `%LOCALAPPDATA%` (or a local
   SQLite/LiteDB file there) — never write app data next to the executable, since
   `Program Files` installs are typically read-only for standard users.
-- Build and run `dotnet build` (and `dotnet test` once tests exist) from the solution
-  root before every commit — never commit a change that doesn't build.
+- Build and run `dotnet build` (and `dotnet test`) from the solution root before every
+  commit — never commit a change that doesn't build or breaks a test.
 - Prefer `dotnet publish -p:PublishSingleFile=true -p:SelfContained=true` for
   distributable builds so end users don't need to separately install a matching
   .NET runtime.
@@ -78,9 +91,11 @@ the `wpf-theming` skill BEFORE editing anything under `Themes/`.
 
 When verifying a change by driving the running WPF app with synthetic input (screenshots +
 mouse clicks / keystrokes), you MUST account for display scaling or clicks will land in the
-wrong place. This machine runs at a non-100% display scale, so a screenshot captured with
-`Graphics.CopyFromScreen` is in physical pixels while `SetCursorPos` in a non-DPI-aware
-process uses logical pixels — the two disagree by the scale factor and every click misses.
+wrong place. A screenshot captured with `Graphics.CopyFromScreen` is in physical pixels while
+`SetCursorPos` in a non-DPI-aware process uses logical pixels, so whenever the display scale
+isn't 100% the two disagree by the scale factor and every click misses. Check rather than
+assume: `(Get-ItemProperty 'HKCU:\Control Panel\Desktop\WindowMetrics' -Name
+AppliedDPI).AppliedDPI` reads 96 at 100% (this machine currently reads 96).
 
 Rules for any screenshot/click automation (PowerShell or otherwise):
 
