@@ -5,6 +5,17 @@ the top of each section.
 
 ## Current status
 
+v0.47.3 complete: **BCA Classic is no longer one flat black - its surfaces sit on a visible ladder.**
+The scheme's darks were all crowded into the bottom of the range (`#121212` background, `#1A1A1A`
+chrome/surface, `#222222` cards), so the window read as straight black with panels that barely
+separated. The floor is lifted and the steps widened while staying strictly monochrome: background
+`#262626`, window chrome and display surface `#333333`, control/input wells `#2E2E2E` (sitting under
+the surfaces they sit in), cards `#3F3F3F`, rules `#565656` and selection `#5E5E5E`. Text moves with
+it - `#C8C8C8` body and `#A6A6A6` secondary - which keeps exactly the contrast the v0.47.1 fix
+established: 9.05:1 body on background, 4.33:1 secondary on cards, a near-black caption on the white
+accent at 17.40:1, and the white accent still a clear step above body text at 1.67:1 (so winner names
+and selected tabs keep reading as emphasis). Palette-only change, so the third number: 0.47.3.
+
 v0.47.2 complete: **The Display window's bracket Zoom controls now look like the Tournament tab's.**
 The two bracket views were already driven by the same view-model commands and the same shared
 `BracketPanZoom` gestures, but the control row itself had drifted: the Display window's -/+ buttons

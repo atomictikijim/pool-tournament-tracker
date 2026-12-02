@@ -3,30 +3,34 @@
 
     <!--
     BCA Classic: the Billiard Congress of America's black-and-white mark, turned into a strictly
-    monochrome scheme - no hue at all, just greys and white. The accent is white itself (winners,
-    section labels, links, and the fill of the selected tab and primary buttons, with near-black
-    captions on it), which needs body text deliberately dimmer than white to work: at the old #F5F5F5
-    a white accent was indistinguishable from ordinary text. #B4B4B4 still clears 9:1 on the
-    background but sits a clear two steps below the accent, so emphasis reads as emphasis.
+    monochrome scheme - no hue at all, just greys and white.
+
+    Everything sits on a deliberate ladder rather than in the bottom corner of the range, so the
+    surfaces read as separate planes instead of one flat black: background #262626, window chrome and
+    the display surface #333333, control/input wells a touch under them at #2E2E2E, cards raised to
+    #3F3F3F, rules at #565656 and selection at #5E5E5E. The accent is white (winners, section labels,
+    links, and the fill of the selected tab and primary buttons, with a near-black caption on it),
+    which is why body text sits at #C8C8C8 rather than at white: it still clears 12:1 on the
+    background, but stays a clear step below the accent so emphasis reads as emphasis.
 
     Key names and readability are checked by PaletteDictionaryTests, which fails the build if a scheme
     ships missing a brush or with an accent too close to its body text.
     -->
 
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#121212" />
-    <SolidColorBrush x:Key="WindowChromeBrush" Color="#1A1A1A" />
-    <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="#1A1A1A" />
-    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#222222" />
-    <SolidColorBrush x:Key="AppBorderBrush" Color="#3A3A3A" />
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#262626" />
+    <SolidColorBrush x:Key="WindowChromeBrush" Color="#333333" />
+    <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="#333333" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#3F3F3F" />
+    <SolidColorBrush x:Key="AppBorderBrush" Color="#565656" />
 
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#B4B4B4" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#8C8C8C" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#C8C8C8" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A6A6A6" />
 
     <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#FFFFFF" />
-    <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#111111" />
-    <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#CFCFCF" />
+    <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#1A1A1A" />
+    <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#D8D8D8" />
 
-    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#1F1F1F" />
-    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#454545" />
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#2E2E2E" />
+    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#5E5E5E" />
 
 </ResourceDictionary>
