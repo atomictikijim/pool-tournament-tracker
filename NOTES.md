@@ -3,6 +3,29 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-02 — A third palette: three traps in a live theme swap
+
+**Context:** Added a selectable Slate scheme (v0.46) so the app is no longer limited to following
+Windows light/dark. Adding `Themes/Palette.Slate.xaml` itself is mechanical (same twelve brush keys,
+different colours) because everything themed is a `DynamicResource`; the interesting parts were all
+in `ThemeService`:
+
+- **The title bar is not a resource.** `ApplyTitleBar` decided light-vs-dark caption from a bare
+  `_isLight` flag that mirrored the Windows setting. A pinned scheme needs the flag to come from the
+  *chosen mode*, not the OS: Slate is dark, so resolving it as light would have painted a light
+  caption above a dark window. Resolve it from the mode (`Light` -> light; `Dark`/`Slate` -> dark;
+  `System` -> the registry), and keep reapplying to every open window if any window can be created
+  after the last apply.
+- **Only "Match Windows" may react to `UserPreferenceChanged`.** The handler used to apply
+  unconditionally, which with a pinned scheme means the OS flipping to dark silently overrides the
+  operator's choice the next time Windows does anything to the theme (and, worse, the change looks
+  like a bug because nothing in the app was touched).
+- **Don't persist until `Start()`.** `SelectedOption`'s setter persists, and DI resolves the service
+  (and the view-model that holds it) before `Start()` runs - while tests construct it with a
+  throwaway path. Guarding the setter on `_started` keeps a mere construction (or a test) from
+  writing over the operator's saved scheme; `Start()` loads the file first, then applies.
+
+## 2026-12-02 — Bracket pan/zoom: offsets are content units, and never swallow the mouse-down
 ## 2026-12-02 — Bracket pan/zoom: offsets are content units, and never swallow the mouse-down
 
 **Context:** Added grab-and-drag panning and plain-wheel zoom to the bracket `ScrollViewer`s

@@ -684,9 +684,25 @@ audience to watch. All control of the tournament itself stays on the main Tourna
 
 ## 9. Appearance
 
-The app automatically matches your Windows light/dark mode setting and updates
-instantly if you change it in Windows — there is nothing to configure in the app
-itself.
+An **Appearance** picker sits in the app header (between the tab strip and the **Backups**
+button, so it's reachable from every tab). It sets the colour scheme for the **whole app** —
+every tab, every pop-up window (player/team editors, Help, About, Backups) and the Display
+window, including their title bars — and repaints instantly with no restart, even with several
+windows already open.
+
+The choices are:
+
+- **Match Windows** (the default) — follows your Windows light/dark mode setting, and keeps
+  following it live if you change it in Windows while the app is open.
+- **Light** — always the light scheme, whatever Windows is set to.
+- **Dark** — always the dark scheme, whatever Windows is set to.
+- **Slate** — a cooler blue-grey dark scheme, for rooms where the neutral dark reads too
+  stark or the projector washes it out.
+
+Your choice is remembered, so the app opens in the same scheme next time. It's stored in
+`%LOCALAPPDATA%\PoolTournamentManager\appearance.txt` beside the database — delete that file
+to go back to **Match Windows**. Changing the scheme never touches your tournament data —
+playing matches, the Display window, backups and help all behave identically in every scheme.
 
 ## 10. Your data, backups and restoring
 

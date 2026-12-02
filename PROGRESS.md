@@ -5,6 +5,37 @@ the top of each section.
 
 ## Current status
 
+v0.46 complete: **The whole app can be themed Slate - or pinned to Light or Dark - from an
+Appearance picker in the header, and the choice is remembered.** Until now the app had no colour
+scheme of its own: `ThemeService` simply swapped `Palette.Light.xaml`/`Palette.Dark.xaml` to match
+the Windows light/dark setting. There is now a third palette, `Themes/Palette.Slate.xaml` (cool
+blue-grey: `#1E232B` background, `#2B323D` cards, `#7FB2E5` accent, contrast-checked text and accent
+pairs), carrying exactly the same twelve brush keys as the other two - which is the whole trick, since
+every themed brush in the app is a `DynamicResource` and the service swaps `MergedDictionaries[0]` as
+a unit, so all four schemes repaint the main window, every modal dialog and the Display window
+instantly with no restart. `Services/ThemeOption.cs` adds `ThemeMode` (`System`/`Light`/`Dark`/
+`Slate`) plus the labelled `ThemeOption` rows the picker binds to ("Match Windows" reads better than
+"System", and a fixed order is worth a tiny wrapper). `ThemeService` now exposes `SelectedOption`,
+two-way bound to a new **Appearance** `ComboBox` in the app header next to **Backups**, and
+`OnSelectedOptionChanged` applies the palette and persists the choice to
+`%LOCALAPPDATA%\PoolTournamentManager\appearance.txt` beside the database; read and write failures
+are swallowed (a jargon preference file must never block startup or a repaint), and nothing is
+persisted before `Start()` so merely constructing the service (DI, or a test's view-model) can't
+overwrite the operator's setting. `ResolvePaletteSource(mode, windowsIsLight)` is the one place the
+mode-to-file mapping lives - `System` resolves through the OS registry value, the pinned schemes
+ignore it - and `SystemEvents.UserPreferenceChanged` now bails out unless the mode is `System`, so
+toggling Windows while a scheme is pinned no longer overwrites it. Native title bars needed a
+separate fix: `ApplyTitleBar` used a bare `_isLight` flag, which would have given Slate the system's
+*light* caption, so it is now `_lightChrome` resolved from the mode (Slate is dark, so it gets the
+custom DWM caption painted from its own `WindowChromeBrush`/`TextPrimaryBrush`) and is reapplied to
+every open window on each change. Tests: +11 App (`ThemeServiceTests` - an 8-case theory pinning
+`ResolvePaletteSource` for all four modes against both Windows settings, the remembered-choice
+round trip through a temp preferences file, an unrecognised saved value falling back to Match
+Windows, and "selecting a scheme before Start writes nothing") for 309 total (180 Core, 14 Data, 115
+App), build clean with 0 warnings. Docs: README's feature list, a rewritten FUNCTIONS.md section 9
+(the four choices, where the picker lives, the settings file), and a new Appearance section in the
+in-app help. New feature, so 0.46.
+
 v0.45.1 complete: **The bracket can be grabbed and dragged, and the plain mouse wheel zooms it - on
 the Tournament tab and in the Display window.** Both gestures live in one shared attached behaviour
 (`Services/BracketPanZoom`: `IsEnabled`, `Zoom`, `ZoomInCommand`, `ZoomOutCommand`) wired onto the

@@ -161,6 +161,14 @@
                         Click="AboutButton_OnClick" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Right" Content="Backups" Style="{StaticResource SubtleButtonStyle}"
                         Click="BackupsButton_OnClick" VerticalAlignment="Center" Margin="0,0,6,0" />
+                <!-- Appearance: pins one palette for the whole app (every window) or follows
+                     Windows; the choice is remembered between runs (see ThemeService). -->
+                <ComboBox DockPanel.Dock="Right" Width="140" Margin="0,0,14,0" VerticalAlignment="Center"
+                          ItemsSource="{Binding Theme.ThemeOptions}"
+                          SelectedItem="{Binding Theme.SelectedOption, Mode=TwoWay}"
+                          DisplayMemberPath="Label"
+                          ToolTip="Appearance - match Windows, or pick a colour scheme for the whole app" />
+                <TextBlock DockPanel.Dock="Right" Text="Appearance:" VerticalAlignment="Center" Margin="0,0,6,0" />
             </DockPanel>
         </Border>
 

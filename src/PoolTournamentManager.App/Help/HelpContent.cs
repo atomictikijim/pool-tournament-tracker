@@ -160,6 +160,11 @@ public static class HelpContentProvider
         .B("A copy is saved automatically every time the app starts, before any upgrade touches your data, and the five most recent copies are kept.")
         .B("Back up now takes an extra copy on demand (e.g. before a risky change), and Open backup folder shows the files so you can copy one to another drive.")
         .B("Restore selected… replaces your current players and tournaments with the chosen copy. The app saves the data it is replacing first, then closes so the restored data can be loaded - reopen it to continue.")
+        .Sub("Appearance")
+        .P("The Appearance picker in the app header (next to Backups, reachable from every tab) sets the colour scheme for the whole app — every window, every dialog, and the Display window — and repaints instantly without a restart.")
+        .B("Match Windows follows your Windows light/dark setting and keeps following it live; this is the default.")
+        .B("Light, Dark and Slate pin that scheme regardless of what Windows is set to. Slate is a cooler blue-grey dark scheme for a dimmer room.")
+        .B("Your choice is remembered for next time.")
         .Build());
 
     /// <summary>Tiny fluent helper so each document above reads as an ordered outline rather than a
