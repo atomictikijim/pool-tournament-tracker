@@ -678,6 +678,10 @@ needed:
   Tournament) — completed matches' winners are highlighted. The bracket is the same
   one the Tournament tab draws, so in Modified Single Elimination every box carries the
   APA match number and, where its loser plays on, the same "Loser to 10" helper line.
+  Later rounds are centred between the two boxes that feed them and joined to them by
+  connector lines, and a pod's Final Four and Bracket Final continue those winners
+  columns - level with the round their winners come from, and centred on it - rather
+  than starting again at the top of the board.
 - The **Prize Payouts** panel, if the tournament has payouts configured (see
   [Section 6](#6-entry-fees-and-prize-payouts)) — not shown for Ring Game.
 - The **Final Results** column on the right, once the tournament completes — every

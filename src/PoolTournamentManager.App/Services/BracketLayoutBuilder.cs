@@ -79,13 +79,22 @@ public static class BracketLayoutBuilder
         }
 
         // Final stage (each Modified Single Elimination pod's Final Four -> Bracket Final) is a
-        // continuation of the winners progression, so it renders as trailing columns to the right,
-        // top-aligned so each pod's finals stack in line with that pod's winners columns.
+        // continuation of the winners progression, so it renders as trailing columns to the right
+        // whose first column is fed by the winners side's last one: the semifinals sit level with
+        // the round-2 boxes their winners come from, the bracket final is centred between its two
+        // semifinals, and the elbows join them up. (Laying the finals out as their own chain lined
+        // them up at the top of the canvas, with no lines at all - two detached sections.)
         var rightCursor = centerColumn + winners.Count;
         if (finals.Count > 0)
         {
+            var lastWinnersColumn = winners.Count > 0
+                ? Enumerable.Range(0, winners[^1].Matches.Count)
+                    .Select(i => winnersBoxes[Key(winners[^1], i)])
+                    .ToList()
+                : null;
             var finalsBoxes = LayoutSide(layout, m, finals,
-                columnBase: rightCursor, columnStep: 1, bandTop, headerY, leftward: false, firstColumnCenterY: null);
+                columnBase: rightCursor, columnStep: 1, bandTop, headerY, leftward: false,
+                firstColumnCenterY: null, previousColumn: lastWinnersColumn);
             foreach (var (key, box) in finalsBoxes)
             {
                 winnersBoxes[key] = box;
@@ -179,10 +188,10 @@ public static class BracketLayoutBuilder
         double bandTop,
         double headerY,
         bool leftward,
-        double? firstColumnCenterY)
+        double? firstColumnCenterY,
+        List<PositionedMatchViewModel>? previousColumn = null)
     {
         var boxes = new Dictionary<string, PositionedMatchViewModel>();
-        List<PositionedMatchViewModel>? previousColumn = null;
 
         for (var roundIndex = 0; roundIndex < sideRounds.Count; roundIndex++)
         {
@@ -258,6 +267,14 @@ public static class BracketLayoutBuilder
         var midX = (fromX + toX) / 2;
         var fromY = from.CenterY;
         var toY = to.CenterY;
+
+        if (fromY == toY)
+        {
+            // Level boxes (a round that receives one player per box) join with one straight line -
+            // an elbow here would have a zero-length riser and draw the same segment three times.
+            layout.Connectors.Add(new BracketConnectorViewModel(fromX, fromY, toX, toY));
+            return;
+        }
 
         layout.Connectors.Add(new BracketConnectorViewModel(fromX, fromY, midX, fromY)); // out of feeder
         layout.Connectors.Add(new BracketConnectorViewModel(midX, fromY, midX, toY));     // vertical riser

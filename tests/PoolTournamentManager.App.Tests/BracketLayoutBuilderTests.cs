@@ -148,6 +148,26 @@ public class BracketLayoutBuilderTests
         Assert.All(finalBoxes, b => Assert.True(b.X > winnersMaxX, "Final stage should trail to the right of the winners columns."));
         Assert.Equal(2, finalBoxes.Select(b => b.X).Distinct().Count());
 
+        // The semifinals are fed by the winners round 2 column, so each one sits level with the box
+        // whose winner reaches it and an elbow joins the two - the final stage reads as the end of
+        // one bracket rather than a detached section pinned to the top of the canvas.
+        var winnersRound2 = layout.Boxes.Skip(4).Take(2).OrderBy(b => b.CenterY).ToList();
+        var semis = layout.Boxes.Skip(6).Take(2).OrderBy(b => b.CenterY).ToList();
+        Assert.Equal(winnersRound2[0].CenterY, semis[0].CenterY, precision: 3);
+        Assert.Equal(winnersRound2[1].CenterY, semis[1].CenterY, precision: 3);
+        Assert.All(winnersRound2.Zip(semis), pair =>
+            Assert.Contains(layout.Connectors, c =>
+                c.Y1 == c.Y2 && c.X1 == pair.First.RightX && c.X2 > pair.First.RightX));
+
+        // The bracket final is centred between the two semifinals it takes its players from.
+        var bracketFinal = layout.Boxes.Skip(8).First();
+        Assert.Equal((semis[0].CenterY + semis[1].CenterY) / 2, bracketFinal.CenterY, precision: 3);
+
+        // Four elbows into round 2 (two feeders each), one straight line into each level semifinal,
+        // and two elbows into the final: 4*3 + 2 + 2*3 segments. No zero-length risers are drawn.
+        Assert.Equal(4 * 3 + 2 + 2 * 3, layout.Connectors.Count);
+        Assert.DoesNotContain(layout.Connectors, c => c.X1 == c.X2 && c.Y1 == c.Y2);
+
         // Losers bracket sits to the LEFT of the central first winners round.
         var losersBoxes = layout.Boxes.Skip(9).Take(2).ToList();
         Assert.Equal(2, losersBoxes.Count);

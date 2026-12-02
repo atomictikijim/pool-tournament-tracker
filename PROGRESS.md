@@ -5,6 +5,20 @@ the top of each section.
 
 ## Current status
 
+v0.54.1 complete: **the bracket reads as one tree.** The Final Four and Bracket Final columns were laid
+out as a chain of their own, so they started at the top of the canvas instead of lining up with the
+winners bracket and had no connector lines at all - a detached block beside the bracket. `BracketLayout`
+now feeds the final stage from the winners side's last column: each semifinal sits level with the
+round-2 box its winner comes from, the bracket final is centred between its two semifinals, and the
+elbows join them, so a pod's ladder runs unbroken from round 1 to its bracket final on both the
+Tournament tab and the Display window. Connectors between level boxes (a round that takes one player
+per box) are now a single straight line instead of a three-segment elbow with a zero-length riser.
+Tests: the Modified Single Elimination layout test asserts the semifinals are level with round 2 and
+joined by connectors, the final is centred between the semifinals, and no zero-length segments are
+drawn - 340 total (188 Core, 14 Data, 138 App), build clean with 0 warnings. Confirmed on screen on a
+throwaway 16-entrant board (58% fitted and 100%): 21-24 sit level with 13-16 and 25/26 are centred on
+21-22 and 23-24, with lines into each.
+
 v0.54 complete: **the match number travels with the table.** The numbered board was only readable on
 the bracket, so calling a match out meant hunting for the box. The Display window's "Now Playing"
 cards now name the match above the players ("Match 12"), and a running match's box on the Tournament
