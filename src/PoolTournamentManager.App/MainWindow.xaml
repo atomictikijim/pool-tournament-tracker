@@ -117,12 +117,19 @@
                          "Recorded mm:ss" instead - its duration is history, not a running clock. -->
                     <Grid Margin="0,6,0,0" Visibility="{Binding IsInProgress, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Column="0" Text="{Binding ElapsedLabel}" VerticalAlignment="Center"
+                        <!-- The table it is being played on, so the number at the top of this box and
+                             the table read together ("Match 12, Table 3"). -->
+                        <TextBlock Grid.Column="0" Text="{Binding TableLabel}" VerticalAlignment="Center"
+                                   FontWeight="Bold" Margin="0,0,10,0"
+                                   Foreground="{DynamicResource AccentPrimaryBrush}"
+                                   Visibility="{Binding HasTableLabel, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <TextBlock Grid.Column="1" Text="{Binding ElapsedLabel}" VerticalAlignment="Center"
                                    FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}" />
-                        <Button Grid.Column="1" Content="Finish"
+                        <Button Grid.Column="2" Content="Finish"
                                 Command="{Binding DataContext.FinishMatchCommand, ElementName=TournamentRoot}"
                                 CommandParameter="{Binding}" Padding="8,2" />
                     </Grid>

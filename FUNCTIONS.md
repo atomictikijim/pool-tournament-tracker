@@ -301,8 +301,9 @@ To play a match:
      match, in numerical order (Table 1, Table 2, ...) - a table already in use won't
      appear until its match finishes.
    - You can't start a match without picking a table.
-2. While in progress, the box shows a live running timer (mm:ss) and a **Finish**
-   button.
+2. While in progress, the box shows the table it is running on, a live running timer
+   (mm:ss) and a **Finish** button - so the number at the top of the box, its table and
+   its clock read as one line when you call the match out ("Match 12, Table 3").
 3. Enter both players'/teams' scores in the score boxes, then click **Finish**.
    - The winner is highlighted (bold, accent color) in the bracket immediately, and
      they automatically advance to their next match.
@@ -668,7 +669,10 @@ mirrors whatever's happening on the Tournament tab in real time — no manual re
 needed:
 
 - Tournament name and status.
-- A "Now Playing" board showing which match is on which table.
+- A "Now Playing" board showing which match is on which table. Each card carries the
+  match's bracket number ("Match 12") above the players in Modified Single Elimination,
+  so a match can be called by number and table together; formats with no numbered board
+  just show the table and the players. A free table reads "Open".
 - The live bracket (for elimination formats), Standings (Round Robin), rotation and
   money board (Ring Game), or table board, Next Up queue, and standings board (Chip
   Tournament) — completed matches' winners are highlighted. The bracket is the same

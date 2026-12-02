@@ -251,14 +251,17 @@ public partial class TournamentStateService : ObservableObject
                 {
                     var apaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n);
                     var loserToLabel = BuildLoserToLabel(bracket, n);
+                    var tableLabel = n.Match?.TableId is { } tableId
+                        ? tournament.Tables.FirstOrDefault(t => t.Id == tableId)?.Label
+                        : null;
                     return n.Match is not null
                         ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
-                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel }
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel }
                         : new MatchRowViewModel(
                             n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
                             n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
                             tournament.SeedingRatingSystem)
-                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel };
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel };
                 })
                 .ToList();
 

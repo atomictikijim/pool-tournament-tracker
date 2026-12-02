@@ -30,6 +30,12 @@ public class MatchRowViewModel : ObservableObject
 
     public bool HasLoserToLabel => LoserToLabel is not null;
 
+    /// <summary>The table this match is assigned to ("Table 3"), shown alongside the live clock so
+    /// the match can be called by its number and table together. Null before a table is picked.</summary>
+    public string? TableLabel { get; init; }
+
+    public bool HasTableLabel => TableLabel is not null;
+
     private readonly TournamentEntrant? _placeholderPlayer1;
     private readonly TournamentEntrant? _placeholderPlayer2;
     private readonly RatingSystem? _ratingSystem;

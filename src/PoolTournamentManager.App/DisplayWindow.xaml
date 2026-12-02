@@ -96,6 +96,12 @@
                         <Border BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" Padding="10,6" Margin="0,0,12,0" Background="{DynamicResource CardBackgroundBrush}">
                             <StackPanel>
                                 <TextBlock Text="{Binding Table.Label}" Foreground="{DynamicResource AccentPrimaryBrush}" FontWeight="Bold" FontSize="16" />
+                                <!-- The bracket's own number, so the match on this table can be called
+                                     by number ("Match 12, Table 3"); empty when the format has no
+                                     numbered board. -->
+                                <TextBlock Text="{Binding MatchNumberText}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                           FontWeight="Bold" FontSize="14"
+                                           Visibility="{Binding HasMatchNumber, Converter={StaticResource BoolToVisibilityConverter}}" />
                                 <TextBlock Text="{Binding StatusText}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14" />
                             </StackPanel>
                         </Border>

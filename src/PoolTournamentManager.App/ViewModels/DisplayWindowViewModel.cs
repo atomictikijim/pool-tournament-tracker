@@ -145,11 +145,19 @@ public partial class DisplayWindowViewModel : ObservableObject
     public IEnumerable<TableAssignmentRow> TableAssignments =>
         State.Tables.Select(table => new TableAssignmentRow(table, FindCurrentMatch(table.Id)));
 
+    /// <summary>
+    /// The row the Tournament tab already built for the match on this table, so the Now Playing
+    /// card carries the same match number as the bracket box (a fresh row here would have no
+    /// number attached - see TournamentStateService.RebuildBracketRounds). Null when the table is
+    /// free.
+    /// </summary>
     private MatchRowViewModel? FindCurrentMatch(Guid tableId)
     {
         var match = State.ActiveTournament?.Matches
             .FirstOrDefault(m => m.TableId == tableId &&
                 (m.Status == MatchStatus.Scheduled || m.Status == MatchStatus.InProgress));
-        return match is null ? null : new MatchRowViewModel(match, State.ActiveTournament?.SeedingRatingSystem);
+        return match is null
+            ? null
+            : State.Rounds.SelectMany(r => r.Matches).FirstOrDefault(row => row.Match?.Id == match.Id);
     }
 }

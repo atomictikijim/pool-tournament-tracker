@@ -5,6 +5,21 @@ the top of each section.
 
 ## Current status
 
+v0.54 complete: **the match number travels with the table.** The numbered board was only readable on
+the bracket, so calling a match out meant hunting for the box. The Display window's "Now Playing"
+cards now name the match above the players ("Match 12"), and a running match's box on the Tournament
+tab shows the table next to its clock - number, table and clock on one card - so a director can say
+"Match 12, Table 3" from either screen. Both read the number the board already prints
+(`MatchRowViewModel.ApaMatchNumber`): the Now Playing row is built from the state's own row (a fresh
+row would have carried no number), and the table label comes from the match's assignment. Formats
+with no numbered board show the table and players only. Tests: `NowPlayingAndTheRunningBox_
+NameTheMatchByItsNumber` (number 5 started on Table 3 reads "Match 5", a free table has no number,
+and the running box names Table 3) and `FormatsWithoutANumberedBoard_ShowNoMatchNumber` - 340 total
+(188 Core, 14 Data, 138 App), build clean with 0 warnings. Docs: FUNCTIONS §2 and §8, README and the
+in-app help. Also confirmed on screen (v0.53, throwaway 16-entrant board at 100% and fitted): round 1
+runs 1-8 with the second grouping starting at 5, consolation 9-12, winners round 2 13-16 each naming
+a different drop (17-20), final four 21-24 and bracket final 25-26 - every number 1-26 once.
+
 v0.53 complete: **a modified board is numbered as one bracket.** v0.52 told the two groupings apart
 with a "B1"/"B2" badge prefix, which isn't how the board is read - the field is one bracket, so the
 numbers should run straight through it. `ApaMatchNumber` now numbers every box across the whole field

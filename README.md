@@ -73,7 +73,8 @@ live results on a second screen.
   the Tournament tab and the Display window, and working even when no prizes are set.
 - **Second-screen Display window.** A read-only, projector-friendly window mirroring
   the live bracket/standings/rotation board and final results, for the room to watch —
-  with a one-key (F11) full-screen mode for projecting.
+  with a one-key (F11) full-screen mode for projecting. Its "Now Playing" board pairs each
+  table with the match's number, so matches can be called by number and table.
 - **Automatic backups and restore.** A timestamped copy of the database is saved before
   every startup (the last five are kept), and a **Backups** button in the header takes an
   extra copy on demand, restores an earlier one (the replaced data is kept as a safety
