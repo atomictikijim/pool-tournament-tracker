@@ -701,7 +701,7 @@ The choices are:
 - **Slate** — a cooler blue-grey dark scheme, for rooms where the neutral dark reads too
   stark or the projector washes it out.
 
-Four more schemes are named after the organisations whose colours they borrow from (the app is
+Five more schemes are named after the organisations whose colours they borrow from (the app is
 not affiliated with any of them — these are just colour schemes):
 
 - **APA League** — light, in the American Poolplayers Association's blues (`#0063A8` on pale
@@ -712,6 +712,8 @@ not affiliated with any of them — these are just colour schemes):
   hue at all, with white as the highlight colour.
 - **Nineball Tour** — near-black with the 9-ball's yellow, after the World Nineball Tour's
   broadcast graphics.
+- **TAP League** — light, in the crimson and navy of the TAP Pool League's wordmark (`#D51633`
+  on white pages, with the navy as the second accent).
 
 Your choice is remembered, so the app opens in the same scheme next time. It's stored in
 `%LOCALAPPDATA%\PoolTournamentManager\appearance.txt` beside the database — delete that file

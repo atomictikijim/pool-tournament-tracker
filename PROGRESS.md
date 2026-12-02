@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.49 complete: **a ninth scheme, TAP League.** `ThemeMode.Tap` / `Palette.Tap.xaml` takes its
+colours from the TAP Pool League's wordmark rather than from guesswork: the mark (tapleague.com's
+logo file) is a crimson T, a navy P and the black outline between them, sampled as #D51633,
+#003C79 and #000000. The mark is a red-and-blue mark on white, so the scheme is light - white
+pages and cards on a pale blue-grey background, near-black-blue body text (#0A2038), the brand red
+as the accent and the brand navy as the secondary accent. The red is used at its true value rather
+than lightened: white caption text on #D51633 measures 5.26:1, so buttons and the selected tab
+clear WCAG AA without moving off-brand, and the same red still stands 3.00:1 clear of the body
+text. Measured: caption on the accent 5.26, body text on the page 15.04, secondary on a card
+5.95, accent against body text 3.13. Because the pages are white it is one of the schemes that keeps
+the system's light caption (`ResolveLightChrome`), with the HOME half of the wordmark pair left to
+the USA Pool League's dark navy-and-red scheme, which is why TAP went light rather than a second
+dark navy-and-red look. Tests: `ThemeServiceTests` now pins Tap's palette for both Windows
+settings, and the palette suite (key parity, reachability, contrast, accent separation) picks the
+new file up automatically - 326 total (180 Core, 14 Data, 132 App). Docs: README's scheme count,
+FUNCTIONS.md's list and the in-app Appearance help.
+
 v0.48 complete: **The Tournament tab's Round Robin list now has the same Zoom controls, wheel-zoom
 and drag-to-pan as its bracket - and as the Display window.** The Display window has zoomed its
 round-robin columns since v0.31 while the Tournament tab's list did not - which was the last place

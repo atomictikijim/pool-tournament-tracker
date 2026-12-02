@@ -19,6 +19,8 @@ public class ThemeServiceTests
     [InlineData(ThemeMode.Dark, false, "Themes/Palette.Dark.xaml")]
     [InlineData(ThemeMode.Slate, true, "Themes/Palette.Slate.xaml")]
     [InlineData(ThemeMode.Slate, false, "Themes/Palette.Slate.xaml")]
+    [InlineData(ThemeMode.Tap, true, "Themes/Palette.Tap.xaml")]
+    [InlineData(ThemeMode.Tap, false, "Themes/Palette.Tap.xaml")]
     public void ResolvePaletteSource_FollowsWindowsOnlyForMatchWindows(
         ThemeMode mode, bool windowsIsLight, string expected)
     {

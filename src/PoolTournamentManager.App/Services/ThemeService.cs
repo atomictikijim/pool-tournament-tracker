@@ -9,8 +9,8 @@ namespace PoolTournamentManager.App.Services;
 /// <summary>
 /// Keeps the app's color palette (one Palette.*.xaml per scheme) in sync with the operator's
 /// appearance choice: "Match Windows" (the default, which live-tracks the Windows light/dark
-/// setting) or one of the fixed schemes - Light, Dark, Slate and the four league-inspired
-/// palettes. The choice is remembered
+    /// setting) or one of the fixed schemes - Light, Dark, Slate and the five league-inspired
+    /// palettes. The choice is remembered
 /// between runs in %LOCALAPPDATA%\PoolTournamentManager\appearance.txt, beside the database. Every
 /// themed brush is a DynamicResource, so a change repaints the whole app instantly with no restart,
 /// and every window - main, modal dialogs and the Display window - shares this one palette entry.
@@ -134,6 +134,7 @@ public partial class ThemeService : ObservableObject
             ThemeMode.UsaPoolLeague => "UsaPoolLeague",
             ThemeMode.Bca => "Bca",
             ThemeMode.NineballTour => "NineballTour",
+            ThemeMode.Tap => "Tap",
             _ => windowsIsLight ? "Light" : "Dark",
         }}.xaml";
 
@@ -190,10 +191,10 @@ public partial class ThemeService : ObservableObject
     /// <summary>Whether the native title bar should keep the system's light caption. Only the two
     /// light schemes qualify - everything else is dark in practice even when its name doesn't say so
     /// (Slate, the navy USA Pool League, the monochrome BCA and the black Nineball Tour all need the
-    /// custom caption).</summary>
+    /// custom caption; the white TAP League pages take the system's).</summary>
     private bool ResolveLightChrome() => SelectedOption.Mode switch
     {
-        ThemeMode.Light or ThemeMode.Apa => true,
+        ThemeMode.Light or ThemeMode.Apa or ThemeMode.Tap => true,
         ThemeMode.System => IsWindowsAppsLightTheme(),
         _ => false,
     };

@@ -1,0 +1,35 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+    TAP League: the colours of TAP's wordmark - the crimson T (#D51633), the navy P (#003C79) and
+    the black outline between them - laid out as a light scheme. The mark is a red-and-blue mark on
+    white, so white pages with pale blue-grey panels suit it better than another dark scheme (and
+    keep it distinct from the USA Pool League's navy-and-red dark scheme).
+
+    The accent is the brand red itself: white caption text on #D51633 measures 5.26:1, so buttons and
+    the selected tab need no darkening, and the same red against the near-black-blue body text still
+    stands apart at 3.00:1. The blue appears as the secondary accent, exactly as the two halves of
+    the wordmark sit side by side.
+
+    Key names must match Palette.Light.xaml exactly - see PaletteDictionaryTests, which fails the
+    build if a scheme ships missing a brush or unreadable text.
+    -->
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F2F5F9" />
+    <SolidColorBrush x:Key="WindowChromeBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AppBorderBrush" Color="#C7D3E1" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0A2038" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#4B6683" />
+
+    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#D51633" />
+    <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#003C79" />
+
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#F7FAFD" />
+    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#F7D5DB" />
+
+</ResourceDictionary>

@@ -30,6 +30,9 @@ public enum ThemeMode
     /// <summary>Near-black with the 9-ball's yellow, after the World Nineball Tour's broadcast
     /// graphics.</summary>
     NineballTour,
+
+    /// <summary>Light scheme in the TAP Pool League's wordmark colours - crimson and navy.</summary>
+    Tap,
 }
 
 /// <summary>
@@ -49,11 +52,12 @@ public sealed class ThemeOption
     public static readonly ThemeOption UsaPoolLeague = new(ThemeMode.UsaPoolLeague, "USA Pool League");
     public static readonly ThemeOption Bca = new(ThemeMode.Bca, "BCA Classic");
     public static readonly ThemeOption NineballTour = new(ThemeMode.NineballTour, "Nineball Tour");
+    public static readonly ThemeOption Tap = new(ThemeMode.Tap, "TAP League");
 
     /// <summary>Every option, in the order the picker lists them.</summary>
     public static IReadOnlyList<ThemeOption> All { get; } = new[]
     {
-        MatchWindows, Light, Dark, Slate, Apa, UsaPoolLeague, Bca, NineballTour,
+        MatchWindows, Light, Dark, Slate, Apa, UsaPoolLeague, Bca, NineballTour, Tap,
     };
 
     private ThemeOption(ThemeMode mode, string label)
