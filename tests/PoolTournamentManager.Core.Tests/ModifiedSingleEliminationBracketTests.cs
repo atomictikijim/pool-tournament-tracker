@@ -92,6 +92,46 @@ public class ModifiedSingleEliminationBracketTests
         }
     }
 
+    /// <summary>A partial board seeds its byes rather than shuffling entrants: a 6- or 7-entrant
+    /// pod fills the same 8 slots and leaves the spare ones empty, placed by the standard seed
+    /// chart so the byes land in different first-round matches. That is what stops one entrant
+    /// coasting twice - a bye in round 1 and another in Winners Round 2 - and it is why a short
+    /// pod can still promise everyone two real matches.</summary>
+    [Theory]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void PartialPod_SpreadsItsByesAcrossFirstRoundMatches(int entrantCount)
+    {
+        var tournament = BuildTournament(entrantCount);
+        _service.GenerateModifiedSingleElimination(tournament);
+
+        var round1 = tournament.Bracket!.Nodes
+            .Where(n => n.Side == BracketSide.Winners && n.RoundNumber == 1)
+            .OrderBy(n => n.PositionInRound)
+            .ToList();
+        Assert.Equal(4, round1.Count); // always an 8-slot ladder, however full it is
+
+        var byeNodes = round1.Where(n => n.Match is { IsBye: true }).ToList();
+        Assert.Equal(8 - entrantCount, byeNodes.Count);
+
+        // Each bye feeds a different Winners-Round-2 match, so no second-round match is a
+        // walkover and no entrant gets two of them.
+        Assert.Equal(byeNodes.Count, byeNodes.Select(n => n.FeedsIntoWinnerNodeId).Distinct().Count());
+
+        // Play the real first-round matches: every second-round match must then have two players,
+        // which is only true because the byes are spread across different halves.
+        PlayScheduled(tournament, BracketSide.Winners, 1);
+        var winnersRound2 = tournament.Bracket!.Nodes
+            .Where(n => n.Side == BracketSide.Winners && n.RoundNumber == 2)
+            .ToList();
+        Assert.All(winnersRound2, n => Assert.NotNull(n.Match!.Player2EntrantId));
+
+        // And the short board still runs to exactly one qualifying winner.
+        PlayOut(tournament);
+        Assert.Equal(TournamentStatus.Completed, tournament.Status);
+        Assert.Single(PrizePayoutService.ComputeQualifiers(tournament));
+    }
+
     /// <summary>Plays every scheduled match in one round of one side, skipping byes (a bye match is
     /// created already Completed, so it is never scheduled).</summary>
     private void PlayScheduled(Tournament tournament, BracketSide side, int roundNumber)
