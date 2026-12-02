@@ -310,6 +310,24 @@ To play a match:
 4. Repeat for every match until a champion is decided. The tournament's status
    updates automatically once the final is complete.
 
+### Moving and zooming around the bracket
+
+A bracket too big for the screen can be moved and resized without losing your place:
+
+- **Zoom** with the **−** / **+** / **Reset** buttons on the toolbar, the **mouse wheel**
+  over the bracket (each notch is 10%, and it zooms about the point under the pointer, so
+  the match you're looking at stays put), or **Fit** to fit the whole bracket on screen.
+- **Pan** by pressing the left button on the empty space between boxes and dragging — the
+  bracket follows the pointer. The **middle mouse button** drags from anywhere, including
+  over a match box.
+- A drag that starts on a score box, the table dropdown or **Start**/**Finish** belongs to
+  that control (so you can still select the text in a score box), and the wheel only zooms
+  when the pointer is over the bracket itself. Both gestures are display-only: nothing about
+  the tournament changes.
+
+The [Display window](#8-the-display-window) has the same wheel-zoom and drag-to-pan on its
+bracket and Round Robin schedule.
+
 ### Correcting a finished match
 
 Every completed match box has a **Reopen** button (byes have none — they're filled in
@@ -653,11 +671,12 @@ screen — ideal for projecting to the room. Press **Esc** or the button again (
 labelled **Exit Full Screen**) to return to a normal window.
 
 For an elimination bracket **or** a Round Robin schedule, the Display window has its
-own **Zoom** controls (**−** / **+** / **Reset** / **Fit**, or **Ctrl + mouse wheel**
-over the content) so you can size the whole bracket or the full set of round columns
-to whatever screen or projector you're using — **Fit** scales it to fit the window.
-This only affects the Display window's own view; it changes nothing on the Tournament
-tab. (These controls don't appear for Ring Game or Chip Tournament, which have no
+own **Zoom** controls (**−** / **+** / **Reset** / **Fit**, or the mouse wheel over the
+content) so you can size the whole bracket or the full set of round columns to whatever
+screen or projector you're using — **Fit** scales it to fit the window. **Drag the empty
+space between boxes** (or drag with the middle mouse button) to grab the bracket and move
+it around once it's zoomed in past the edge of the screen. This only affects the Display
+window's own view; it changes nothing on the Tournament tab. (These controls don't appear for Ring Game or Chip Tournament, which have no
 scaled bracket/schedule.)
 
 Nothing else in the Display window is clickable/editable — it's purely for the

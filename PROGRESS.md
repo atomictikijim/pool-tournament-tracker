@@ -5,6 +5,56 @@ the top of each section.
 
 ## Current status
 
+v0.45.1 complete: **The bracket can be grabbed and dragged, and the plain mouse wheel zooms it - on
+the Tournament tab and in the Display window.** Both gestures live in one shared attached behaviour
+(`Services/BracketPanZoom`: `IsEnabled`, `Zoom`, `ZoomInCommand`, `ZoomOutCommand`) wired onto the
+bracket `ScrollViewer` in `MainWindow.xaml` and onto the bracket and round-robin `ScrollViewer`s in
+`DisplayWindow.xaml`, replacing the Ctrl-gated code-behind wheel handlers both windows used before.
+Zooming still goes through the view-models' existing `ZoomBracketIn`/`ZoomBracketOut` commands, so
+the 15%-200% clamp and the 10%-per-notch step are unchanged and the +/- buttons, wheel and Fit all
+agree; the behaviour reads the live scale through a two-way `Zoom` binding before and after the
+command and, after forcing a layout pass (the `LayoutTransform` extent is only recomputed then),
+re-scrolls by the ratio between the two so the point under the pointer stays under the pointer
+rather than the view jumping towards the top-left corner. Panning is a left-drag on the bracket's
+empty space or a middle-button drag anywhere: offsets are set from the drag's start point/offsets
+(not accumulated per move, so clamped edges don't drift), the cursor becomes the four-way move
+cursor while held, and capture is released on mouse-up or lost capture. A left-drag that starts on a
+score box, table dropdown, Start/Finish button or scrollbar is left alone (the behaviour walks the
+visual tree for `TextBoxBase`/`ButtonBase`/`ComboBox`/`Selector`/`ScrollBar`/`Slider`/`Thumb`), so
+selecting text in a score box still works, and mouse-down is never marked handled, so clicking off a
+half-typed score still commits it. Panning does nothing when the whole bracket already fits. The
+Tournament tab's Round Robin list deliberately keeps ordinary wheel scrolling - only the scaled
+bracket surfaces pan and zoom. Tests: +2 App
+(`DisplayWindowZoomTests.ZoomCommands_StepTenPercentAtATime` and `_ClampAtBothEndsOfTheRange`, which
+pin exactly what a wheel notch now runs) for 298 total (180 Core, 14 Data, 104 App), build clean with
+0 warnings. Docs: FUNCTIONS.md gained a "Moving and zooming around the bracket" section and a
+rewritten Display window zoom paragraph, and the in-app help's bracket bullet covers both gestures.
+UI-only change, so the third number: version 0.45.1.
+
+Post-v0.45 audit complete: **the Grand Final decider was the only result path that grew the
+bracket's node graph, so no other path had the missing-`TrackNew` bug - and every remaining path is
+now pinned by an App-level test through the real SQLite repository.** Walked every place that
+creates a `BracketNode`, `Match`, `RingLedgerEntry` or `ChipGameEntry` while a result is being
+recorded. `bracket.Nodes.Add` outside bracket generation happens only in
+`CreateGrandFinalResetMatch` (fixed in v0.45). A Modified Single Elimination pod result, a
+single-elimination bye cascade and a double-elimination losers drop all materialize their next
+`Match` on nodes that already exist and are already tracked (`AdvanceInto`), and every one of them
+is returned in `MatchRecordResult.NewMatches` for the caller's `TrackNew` loop. Ring money balls
+and cash-outs append their ledger entry and go through `TrackNew`; a recorded chip game appends its
+`ChipGameEntry` and does too. Resizing the field is the other creator: `RegenerateBracket` replaces
+the bracket, its nodes and matches and tracks all three, `RegenerateRoundRobin` tracks its schedule,
+and a ring-game late entrant gets a buy-in entry that is tracked. That found no production change to
+make; what was missing was proof. Added 5 App tests (`ResultCreationTrackingTests`), each driving the
+real `TournamentViewModel` against a temp SQLite file and then re-reading the tournament through a
+fresh `DbContext` so a lost INSERT shows as a count that never reached the file: a whole MSE pod
+played to its champion, an MSE field resized from 6 to 7 and then played out, ring payouts plus a
+cash-out, a ring-game late entrant's buy-in, and a recorded chip game (the ring/chip paths were only
+covered at the repository level before, never through the view-model). To make the MSE tests
+honest they assert the persisted champion node is decided and the old node ids are gone after a
+regenerate, not just that the in-memory collections look right. Tests: 296 total (180 Core, 14 Data,
+102 App), build clean with 0 warnings. No behaviour change, so no FUNCTIONS.md or in-app help edit and
+no version bump; still 0.45.
+
 v0.45 complete: **The Double Elimination Grand Final's decider now saves, and the champion named is
 whoever actually won the event.** Playing a Grand Final that the losers-side champion wins creates
 the "Bracket Reset" decider as a brand-new `BracketNode` plus `Match`. The match was passed back

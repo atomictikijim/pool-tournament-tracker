@@ -3,6 +3,31 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-02 — Bracket pan/zoom: offsets are content units, and never swallow the mouse-down
+
+**Context:** Added grab-and-drag panning and plain-wheel zoom to the bracket `ScrollViewer`s
+(v0.45.1) via `Services/BracketPanZoom`, an attached behaviour shared by the Tournament tab and the
+Display window. Four things worth remembering:
+
+- **Scroll offsets are in *unscaled* content units, so zooming needs a ratio correction.** Because
+  the zoom is a `LayoutTransform` (see the 2026-07-10 entry), the pointer's position inside the
+  content is `(pointer + offset) / zoom`. Executing the zoom command changes `zoom` but leaves the
+  offsets alone, which makes the view appear to fly towards the top-left. The behaviour reads the
+  scale before and after and sets `offset' = (pointer + offset) * (zoom' / zoom) - pointer`, which
+  keeps the box under the cursor fixed.
+- **Force a layout pass before re-anchoring.** The ScrollViewer's extent (`ScrollableWidth`/
+  `ScrollableHeight`) only updates on the next layout pass, and `ScrollTo*Offset` clamps against it -
+  so re-anchoring straight after the command clamps to the *old* extent and lands in the wrong place
+  at zoom-out. `viewer.UpdateLayout()` first, then scroll.
+- **Don't set `e.Handled` on the pan's mouse-down.** Swallowing it also swallows the default
+  focus-change, so a half-typed score in a `TextBox` (whose binding commits on lost focus) silently
+  stayed uncommitted when the operator clicked the empty bracket. Capture the mouse instead; the
+  drag works without touching the event.
+- **Pan from the drag's *start* point, not per-move deltas,** so that scrolling into an edge (where
+  the offset clamps) doesn't permanently eat the pointer's travel — otherwise dragging back the
+  other way lags by however far it overshot. Also gate the whole gesture on
+  `ScrollableWidth/Height > 0`, or a bracket that fits the window "pans" with no feedback at all.
+
 ## 2026-07-11 — Centre-out "bowtie" bracket layout: losers progresses leftward, so mind connector direction
 
 **Context:** Reworked `BracketLayoutBuilder` (v0.34.1) so Double/Modified-Single Elimination put

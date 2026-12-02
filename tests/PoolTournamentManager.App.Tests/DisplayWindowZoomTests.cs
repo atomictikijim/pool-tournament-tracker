@@ -103,6 +103,41 @@ public class DisplayWindowZoomTests : IDisposable
         Assert.Equal(1.0, vm.BracketZoom, precision: 3);
     }
 
+    [Fact]
+    public void ZoomCommands_StepTenPercentAtATime()
+    {
+        var state = new TournamentStateService(new TournamentRepository(NewContext()));
+        var vm = new DisplayWindowViewModel(state);
+
+        vm.ZoomBracketInCommand.Execute(null);
+        vm.ZoomBracketInCommand.Execute(null);
+        Assert.Equal(1.2, vm.BracketZoom, precision: 3);
+
+        vm.ZoomBracketOutCommand.Execute(null);
+        Assert.Equal(1.1, vm.BracketZoom, precision: 3);
+    }
+
+    [Fact]
+    public void ZoomCommands_ClampAtBothEndsOfTheRange()
+    {
+        var state = new TournamentStateService(new TournamentRepository(NewContext()));
+        var vm = new DisplayWindowViewModel(state);
+
+        // Each wheel notch is one command, so a fast scroll must stop at the same floor/ceiling the
+        // +/- buttons respect rather than running off towards 0 or infinity.
+        for (var i = 0; i < 40; i++)
+        {
+            vm.ZoomBracketOutCommand.Execute(null);
+        }
+        Assert.Equal(0.15, vm.BracketZoom, precision: 3);
+
+        for (var i = 0; i < 40; i++)
+        {
+            vm.ZoomBracketInCommand.Execute(null);
+        }
+        Assert.Equal(2.0, vm.BracketZoom, precision: 3);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
