@@ -91,6 +91,29 @@ public class ModifiedSingleEliminationBracketTests
         }
     }
 
+    /// <summary>Plays every scheduled match in one round of one side, skipping byes (a bye match is
+    /// created already Completed, so it is never scheduled).</summary>
+    private void PlayScheduled(Tournament tournament, BracketSide side, int roundNumber)
+    {
+        foreach (var node in tournament.Bracket!.Nodes
+                     .Where(n => n.Side == side && n.RoundNumber == roundNumber)
+                     .OrderBy(n => n.PositionInRound)
+                     .ToList())
+        {
+            if (node.Match is not { Status: MatchStatus.Scheduled } match)
+            {
+                continue;
+            }
+
+            match.Status = MatchStatus.InProgress;
+            _service.RecordMatchResult(tournament, match, 7, 3);
+        }
+    }
+
+    /// <summary>The entrant who lost a match, whether it was played or a bye (a bye has no loser).</summary>
+    private static Guid? LoserOf(Match match) =>
+        match.WinnerEntrantId == match.Player1EntrantId ? match.Player2EntrantId : match.Player1EntrantId;
+
     [Theory]
     [InlineData(12)]
     [InlineData(13)]
@@ -195,38 +218,43 @@ public class ModifiedSingleEliminationBracketTests
     /// Losers-Round-2 matches are "W of 5 v L of 8" (match 9) and "W of 6 v L of 7" (match 10),
     /// so a Winners-Round-2 loser meets the OPPOSITE half's consolation survivor rather than the
     /// one from their own round-1 match. Same-lane pairing would schedule an immediate rematch.
+    /// Run at 8 (a full board) and at 7 (the same board with one bye), because a bye auto-advances
+    /// a slot and can quietly change which entrant lands in which consolation match.
     /// </summary>
-    [Fact]
-    public void Size8Pod_CrossesTheSecondRoundDrops_LikeTheApaBoard()
+    [Theory]
+    [InlineData(8)]
+    [InlineData(7)]
+    public void CrossesTheSecondRoundDrops_LikeTheApaBoard(int entrantCount)
     {
-        var tournament = BuildTournament(8);
+        var tournament = BuildTournament(entrantCount);
         _service.GenerateModifiedSingleElimination(tournament);
 
-        foreach (var i in Enumerable.Range(0, 4))
+        // The wiring first, because it is the same whether or not a bye filled a slot: the
+        // receiving match at each lane takes W of its own half's consolation match and L of the
+        // other half's winners match - never L of its own.
+        for (var i = 0; i < 2; i++)
         {
-            PlayNode(tournament, Node(tournament, BracketSide.Winners, 1, i));
+            var receiving = Node(tournament, BracketSide.Losers, 2, i);
+            Assert.Equal(receiving.Id, Node(tournament, BracketSide.Losers, 1, i).FeedsIntoWinnerNodeId);
+            Assert.Equal(receiving.Id, Node(tournament, BracketSide.Winners, 2, 1 - i).FeedsIntoLoserNodeId);
+            Assert.NotEqual(receiving.Id, Node(tournament, BracketSide.Winners, 2, i).FeedsIntoLoserNodeId);
         }
+
+        PlayScheduled(tournament, BracketSide.Winners, 1);
+        PlayScheduled(tournament, BracketSide.Losers, 1);
+        PlayScheduled(tournament, BracketSide.Winners, 2);
 
         var losersRound1 = Enumerable.Range(0, 2)
             .Select(i => Node(tournament, BracketSide.Losers, 1, i))
             .ToList();
-        foreach (var node in losersRound1)
-        {
-            PlayNode(tournament, node);
-        }
-
         var winnersRound2 = Enumerable.Range(0, 2)
             .Select(i => Node(tournament, BracketSide.Winners, 2, i))
             .ToList();
-        foreach (var node in winnersRound2)
-        {
-            PlayNode(tournament, node);
-        }
 
-        // PlayNode always crowns slot 1 (7-3), so the survivor is Player1 and the dropped loser
-        // is Player2 on each of those matches.
-        var consolationWinners = losersRound1.Select(n => n.Match!.Player1EntrantId).ToList();
-        var dropped = winnersRound2.Select(n => n.Match!.Player2EntrantId).ToList();
+        // Read the occupants off the matches rather than assuming a slot: with a bye, a
+        // consolation survivor may have arrived through a completed bye match instead of a win.
+        var consolationWinners = losersRound1.Select(n => n.Match!.WinnerEntrantId).ToList();
+        var dropped = winnersRound2.Select(n => LoserOf(n.Match!)).ToList();
 
         var firstReceiving = Node(tournament, BracketSide.Losers, 2, 0).Match!;
         var secondReceiving = Node(tournament, BracketSide.Losers, 2, 1).Match!;
@@ -244,6 +272,11 @@ public class ModifiedSingleEliminationBracketTests
         // The un-crossed pairing (each survivor against their own half's loser) must not appear.
         Assert.DoesNotContain(dropped[0], new[] { firstReceiving.Player1EntrantId, firstReceiving.Player2EntrantId });
         Assert.DoesNotContain(dropped[1], new[] { secondReceiving.Player1EntrantId, secondReceiving.Player2EntrantId });
+
+        // And the crossed board still plays out to exactly one champion, byes and all.
+        PlayOut(tournament);
+        Assert.Equal(TournamentStatus.Completed, tournament.Status);
+        Assert.Single(PrizePayoutService.ComputeQualifiers(tournament));
     }
 
     [Fact]

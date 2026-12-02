@@ -17,10 +17,13 @@ match could be sent straight back into the same opponent. `BuildModifiedEliminat
 the Winners-Round-2 list before handing it to the shared `BuildLosersReceivingRound` (the
 double-elimination helper itself is untouched and still pairs straight across, which is correct for
 DE). The Final Four then lines up exactly with the printed board, because each undefeated winner
-meets the crossed survivor from its own lane. Test: `Size8Pod_CrossesTheSecondRoundDrops_LikeTheApa
-Board` plays round 1, Losers Round 1 and Winners Round 2 and asserts the two receiving matches hold
-{W5, L8} and {W6, L7} - and specifically not {W5, L7}/{W6, L8} - for 327 total (181 Core, 14 Data,
-132 App), build clean with 0 warnings. Docs: FUNCTIONS.md step 4 of the format now spells out the
+meets the crossed survivor from its own lane. Test: `CrossesTheSecondRoundDrops_LikeTheApaBoard`, a
+theory over 8 entrants and 7-with-a-bye: it checks the wiring itself (each receiving match takes W of
+its own half's consolation match and L of the other half's, never L of its own), then plays round 1,
+Losers Round 1 and Winners Round 2 and asserts the two receiving matches hold {W5, L8} and {W6, L7} -
+and specifically not {W5, L7}/{W6, L8} - and that the board still plays out to one champion when a bye
+is in the field (totals read 327 at v0.50; the 7-entrant case took the suite to 328 - 182 Core,
+14 Data, 132 App), build clean with 0 warnings. Docs: FUNCTIONS.md step 4 of the format now spells out the
 crossing and the printed match numbers, and the in-app Formats help says the same.
 
 v0.49 complete: **a ninth scheme, TAP League.** `ThemeMode.Tap` / `Palette.Tap.xaml` takes its
