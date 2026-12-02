@@ -133,7 +133,8 @@ This tab holds the entire "create a new tournament" form.
      who fits no range) gets the plain "Starting chips per player" value above. Each
      player's chips are locked in when you create or save the tournament, so later
      edits to a player's rating won't change an already-running event.
-8. **Entry fee and prize payouts** — appears for every format except Ring Game.
+8. **Entry fee and prize payouts** — appears for every format except Ring Game (its own
+   buy-in model) and Modified Single Elimination (a no-prize qualifier).
    See [Section 6](#6-entry-fees-and-prize-payouts) for the full explanation; this is
    where you set the entry fee, the tournament host's cut, and how the remaining
    prize pool is split across finishing places.
@@ -161,8 +162,11 @@ This tab holds the entire "create a new tournament" form.
 
 Entrant count requirements:
 
-- **Double Elimination** requires an exact power-of-2 entrant count (2, 4, 8, 16,
-  32...).
+- **Double Elimination** accepts any count of 2 or more. The bracket runs at the
+  largest power of 2 that fits (2, 4, 8, 16, 32...) and is never padded with byes;
+  the lowest seeds beyond that size wait on a **waitlist** (shown on the Tournament
+  tab) until enough more entrants join to fill the next power of two. Waitlisted
+  entrants don't play or pay an entry fee until they're admitted.
 - **Modified Single Elimination** requires a count that divides into independent
   brackets of 6-8 entrants: 6-8 for one bracket, 12-16 for two, 18-24 for three, and
   so on. Counts that would leave a bracket with fewer than 6 (namely 9, 10, 11 and 17)
@@ -253,6 +257,26 @@ the dropdown and click **Add**. For Single/Double/Modified Single Elimination an
 Round Robin, adding an entrant regenerates the whole bracket/schedule from scratch,
 so do this only before play begins. Once a match has started, this row disappears —
 entrants are locked in for the rest of the event.
+
+### Waitlist (Double Elimination)
+
+A Double Elimination bracket always runs at the largest power of two that fits the
+field (2, 4, 8, 16, 32...) and is never padded with byes. When the entrant count falls
+between two of those sizes, the extra entrants — always the lowest seeds — go on a
+**Waitlist** instead of playing:
+
+- A **Waitlist** panel under the bracket lists every waiting entrant by name. It only
+  appears when someone is actually waiting.
+- Waitlisted entrants are drawn no matches, take no finishing place in the Final
+  Results, and their entry fee isn't counted in the prize pool — they haven't played,
+  so they don't change the money.
+- To admit them, keep adding entrants with the **Add Player:**/**Add Team:** picker
+  until the field reaches the next power of two. With 9 entrants, 8 play and 1 waits;
+  anything from 10 to 15 still plays an 8-player bracket (with 2 to 7 waiting), and at
+  16 everyone plays and the bracket is regenerated at that size.
+- This only works before the first match starts. After that the field is locked and
+  the waiting names stay listed for the rest of the event but can no longer be brought
+  in.
 
 ### Playing an elimination bracket (Single/Double/Modified Single Elimination)
 
@@ -379,8 +403,9 @@ chips — they're the champion.
 ## 6. Entry fees and prize payouts
 
 Every format except Ring Game (which has its own separate buy-in and
-5-ball/9-ball payouts — see below) can charge an entry fee and pay out a prize
-pool by finishing place. This is all configured on the Tournament Settings
+5-ball/9-ball payouts — see below) and Modified Single Elimination (a no-prize
+qualifier — see [Section 7](#7-the-tournament-formats-explained)) can charge an
+entry fee and pay out a prize pool by finishing place. This is all configured on the Tournament Settings
 tab when you create the tournament:
 
 - **Entry fee ($)** — how much each entrant pays. Next to it, a live **Total
@@ -428,7 +453,8 @@ each place's payout:
   lose in the semifinals are simply "out in the semifinals," with nothing
   ranking one above the other. In that situation, the app groups tied
   entrants together (shown as e.g. "3rd-4th (tied)") and splits their
-  combined payout evenly between them.
+  combined payout as evenly as possible in whole dollars, with any extra dollars
+  going to the earlier names.
 
 ### Final Results
 
@@ -459,9 +485,13 @@ eliminating you. You're only out once you lose there too. The Winners-bracket
 champion and the Losers-bracket champion meet in a **Grand Final**; if the
 Losers-bracket champion wins that match, there's one final rematch (since the
 Winners-bracket champion hasn't lost a match yet) to decide the tournament.
-Works with any number of entrants (2 or more): if it isn't an exact power of two,
-the top seeds get first-round byes, just like Single Elimination — those byes
-carry through into the Losers bracket automatically.
+Works with any number of entrants (2 or more). The bracket always runs at the
+largest power of two that fits (2, 4, 8, 16, 32...) and is never padded with byes:
+the lowest seeds beyond that size sit on a **waitlist** until enough more entrants
+join to fill the next power of two. At that point the whole bracket is regenerated at
+the new size and everyone plays. Waitlisted entrants take no finishing place and pay
+no entry fee while they wait; adding entrants is only possible before the first match
+starts.
 
 ### Modified Single Elimination
 
@@ -493,8 +523,8 @@ Each bracket plays out on its own:
 The tournament is complete only once **every** bracket's final is played. There is no
 overall champion and **no prize pool** — the winners are simply listed as "Qualified"
 in the Final Results (one row per bracket winner). Needs a count that divides into
-brackets of 6-8 (6-8, 12-16, 18-24, ...); 9, 10, 11 and 17 are rejected because a
-bracket would fall under 6.
+brackets of 6-8 (6-8, 12-16, 18-24, 25-32, ...); 9, 10, 11 and 17 are rejected because
+a bracket would fall under 6.
 
 Note: within a bracket with fewer than 8 entrants, the first-round byes are placed
 randomly (they fall on random entrants and reshuffle whenever the bracket is

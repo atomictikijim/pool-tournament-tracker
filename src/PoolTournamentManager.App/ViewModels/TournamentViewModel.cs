@@ -266,12 +266,20 @@ public partial class TournamentViewModel : ObservableObject
     /// control doesn't apply and is hidden for this format.</summary>
     public bool UsesRandomDraw => NewTournamentFormat == TournamentFormat.ModifiedSingleElimination;
 
-    /// <summary>True while the "seed by rating" control should show.</summary>
-    public bool ShowSeedByRating => ShowPlayerEntrants && !UsesRandomDraw;
+    /// <summary>True while the "seed by rating" control should show: only the formats that
+    /// actually seed a bracket/schedule. Modified Single Elimination always draws at random, and
+    /// Ring Game / Chip Tournament don't seed at all (a Chip Tournament assigns starting chips by
+    /// rating instead), so offering a seeding system there would do nothing. See FUNCTIONS.md.</summary>
+    public bool ShowSeedByRating => ShowPlayerEntrants && !UsesRandomDraw
+        && NewTournamentFormat is TournamentFormat.SingleElimination
+            or TournamentFormat.DoubleElimination
+            or TournamentFormat.RoundRobin;
 
-    /// <summary>True for every format except Ring Game, which has its own separate buy-in/payout
-    /// model with no discrete finishing order - see PrizePayoutService.</summary>
-    public bool ShowEntryFeeSection => NewTournamentFormat != TournamentFormat.RingGame;
+    /// <summary>True for the formats that can pay a prize pool. Ring Game has its own separate
+    /// buy-in/money-ball model with no discrete finishing order, and Modified Single Elimination is
+    /// a no-prize qualifier - both are excluded in PrizePayoutService too.</summary>
+    public bool ShowEntryFeeSection => NewTournamentFormat is not (TournamentFormat.RingGame
+        or TournamentFormat.ModifiedSingleElimination);
 
     /// <summary>Live "money that has come in" preview: entry fee times the currently-selected
     /// entrant count (Players or Teams, whichever checklist is active).</summary>

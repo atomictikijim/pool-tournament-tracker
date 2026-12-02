@@ -15,8 +15,9 @@ live results on a second screen.
   - **Single Elimination** — standard seeded knockout bracket, with byes for
     non-power-of-2 entrant counts.
   - **Double Elimination** — winners/losers brackets with a grand final and
-    bracket-reset rematch if the losers'-bracket champion wins it; also supports
-    non-power-of-2 entrant counts via first-round byes.
+    bracket-reset rematch if the losers'-bracket champion wins it. The bracket runs at
+    the largest power of two that fits, and any extra (lowest-seeded) entrants wait on
+    a waitlist until the field grows to the next power of two.
   - **Modified Single Elimination** — APA's qualifier format: every entrant is
     guaranteed at least two matches before elimination is possible. The field splits
     into independent brackets of 6-8 (as evenly as possible, byes fill short brackets),
@@ -24,7 +25,7 @@ live results on a second screen.
     winners. Brackets never cross; entrants stay in the bracket they were drawn into.
     Winners are listed as "Qualified" (it's a qualifier for higher-level play, so there
     is no prize pool). Needs a count that divides into brackets of 6-8 (6-8, 12-16,
-    18-24, ...).
+    18-24, 25-32, ...).
   - **Round Robin** — every entrant plays every other entrant once; standings ranked
     by wins, then head-to-head, then point differential, then games-won %.
   - **Ring Game** — a rotation-order money game, played under 9-ball or 10-ball rules
