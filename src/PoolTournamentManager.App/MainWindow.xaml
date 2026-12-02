@@ -26,7 +26,7 @@
                     <!-- Modified Single Elimination only: the number the APA prints in this slot on
                          its thirteen-match board, so the bracket can be scored off the printed chart.
                          Collapsed (and so zero-width) for every other format. -->
-                    <TextBlock Grid.Column="0" Text="{Binding ApaMatchLabel}"
+                    <TextBlock Grid.Column="0" Text="{Binding ApaMatchNumber}"
                                Visibility="{Binding HasApaMatchNumber, Converter={StaticResource BoolToVisibilityConverter}}"
                                ToolTip="APA match number on the printed bracket"
                                FontSize="10" FontWeight="SemiBold" Margin="0,2,5,0" VerticalAlignment="Top"

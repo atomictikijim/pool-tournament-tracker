@@ -368,12 +368,13 @@ public class BracketGenerationService
     }
 
     /// <summary>
-    /// The number the APA prints in this node's slot on its thirteen-match modified board, or null
-    /// when the bracket isn't a Modified Single Elimination one (no other format has that board).
-    /// Per grouping of 8: Winners Round 1 lanes are 1-4, Losers Round 1 is 5-6, Winners Round 2 is
-    /// 7-8, Losers Round 2 is 9-10, the Final Four is 11-12 and the Bracket Final is 13 - so the
-    /// board's own cross-references read straight off the app ("W of 5 v L of 8" is match 9).
-    /// Numbers restart at 1 in every pod, exactly as each grouping is a separate printed board.
+    /// The number this node carries on the modified board, or null when the bracket isn't a
+    /// Modified Single Elimination one (no other format has that board). The rounds are numbered in
+    /// the order the printed sheet runs them: Winners Round 1 lanes 1-4, the round-1 losers 5-6,
+    /// Winners Round 2 7-8, the crossed drops 9-10, the Final Four 11-12 and the Bracket Final 13 -
+    /// so the board's own cross-references read straight off the app ("W of 5 v L of 8" is match
+    /// 9). The whole field is one numbered board: a second grouping of 8 continues the count
+    /// (14-26) instead of restarting, so no two boxes share a number on a bigger field.
     /// </summary>
     public static int? ApaMatchNumber(BracketDetail? bracket, BracketNode? node)
     {
@@ -382,52 +383,25 @@ public class BracketGenerationService
             return null;
         }
 
-        return (node.Side, node.RoundNumber) switch
-        {
-            (BracketSide.Winners, 1) => 1 + (node.PositionInRound % (PodSize / 2)),
-            (BracketSide.Losers, 1) => 5 + (node.PositionInRound % (PodSize / 4)),
-            (BracketSide.Winners, 2) => 7 + (node.PositionInRound % (PodSize / 4)),
-            (BracketSide.Losers, 2) => 9 + (node.PositionInRound % (PodSize / 4)),
-            (BracketSide.Final, 1) => 11 + (node.PositionInRound % (PodSize / 4)),
-            (BracketSide.Final, 2) => 13,
-            _ => null,
-        };
+        // The groupings are one numbered board, so a grouping after the first continues the count
+        // (a sixteen-entrant field runs 1-26) instead of restarting at 1. Rounds are counted in the
+        // order the APA prints them - round 1, the round-1 losers, round 2, the crossed drops, the
+        // semifinals, the bracket final - which leaves an eight-entrant board numbered exactly as
+        // the printed sheet (1-13) and gives every box on a bigger board its own number.
+        var roundOrder = ApaRoundOrder(node.Side, node.RoundNumber);
+        var before = bracket.Nodes.Count(n => ApaRoundOrder(n.Side, n.RoundNumber) < roundOrder);
+        return before + node.PositionInRound + 1;
     }
 
-    /// <summary>
-    /// How many independent groupings of eight this board holds - 1 for every other format, and 1
-    /// for a bracket whose nodes haven't been generated yet. Each pod has exactly one bracket final,
-    /// so the last Final round's node count is the pod count.
-    /// </summary>
-    public static int ApaPodCount(BracketDetail? bracket)
+    /// <summary>The position of a round in the order the APA's printed modified board runs: round 1,
+    /// then the round-1 losers, round 2, the crossed drops, the semifinals and the bracket final.</summary>
+    private static int ApaRoundOrder(BracketSide side, int roundNumber) => side switch
     {
-        if (bracket?.Kind != BracketKind.ModifiedSingleElimination || bracket.Nodes.Count == 0)
-        {
-            return 1;
-        }
-
-        var finalRound = bracket.Nodes.Where(n => n.Side == BracketSide.Final).Max(n => n.RoundNumber);
-        return Math.Max(1, bracket.Nodes.Count(n => n.Side == BracketSide.Final && n.RoundNumber == finalRound));
-    }
-
-    /// <summary>
-    /// Which 1-based grouping of eight a node sits in (null for every other format). Each pod's
-    /// nodes are offset by that pod's share of the round - see BuildModifiedEliminationPod - so the
-    /// pod is simply the node's position divided by its round's lanes per pod. That's what lets a
-    /// sixteen-entrant board tell its two "match 10" boxes apart.
-    /// </summary>
-    public static int? ApaPodIndex(BracketDetail? bracket, BracketNode? node)
-    {
-        if (bracket?.Kind != BracketKind.ModifiedSingleElimination || node is null)
-        {
-            return null;
-        }
-
-        var podCount = ApaPodCount(bracket);
-        var lanesInRound = bracket.Nodes.Count(n => n.Side == node.Side && n.RoundNumber == node.RoundNumber);
-        var lanesPerPod = Math.Max(1, lanesInRound / podCount);
-        return (node.PositionInRound / lanesPerPod) + 1;
-    }
+        BracketSide.Winners => roundNumber == 1 ? 0 : 2,
+        BracketSide.Losers => roundNumber == 1 ? 1 : 3,
+        BracketSide.Final => roundNumber == 1 ? 4 : 5,
+        _ => 6,
+    };
 
     /// <summary>
     /// Builds one pod as an independent bracket, wired the way the APA prints its modified single

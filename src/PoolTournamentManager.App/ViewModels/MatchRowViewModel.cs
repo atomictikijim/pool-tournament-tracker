@@ -10,28 +10,14 @@ public class MatchRowViewModel : ObservableObject
     public Match? Match { get; }
 
     /// <summary>
-    /// The number the APA prints in this slot on its modified single elimination board (1-13 per
-    /// grouping of 8), so a director can score straight off the printed chart. Null for every other
-    /// format - see BracketGenerationService.ApaMatchNumber.
+    /// The number this slot carries on the modified board, counted across the whole field as one
+    /// bracket: 1-13 for a single grouping of 8 (exactly the APA sheet), continuing on for a bigger
+    /// field so no two boxes share a number. Null for every other format - see
+    /// BracketGenerationService.ApaMatchNumber.
     /// </summary>
     public int? ApaMatchNumber { get; init; }
 
     public bool HasApaMatchNumber => ApaMatchNumber is not null;
-
-    /// <summary>
-    /// The bracket's pod identifier ("B2") when the field splits into more than one grouping of
-    /// eight, so two boxes both printed as "match 10" can be told apart. Null in a single grouping,
-    /// where the bare number is unambiguous - see BracketGenerationService.ApaPodIndex.
-    /// </summary>
-    public string? ApaPodLabel { get; init; }
-
-    /// <summary>The badge text: the printed match number, pod-prefixed when the board holds more
-    /// than one grouping ("B2·10").</summary>
-    public string? ApaMatchLabel => ApaMatchNumber is null
-        ? null
-        : ApaPodLabel is null
-            ? ApaMatchNumber.Value.ToString()
-            : $"{ApaPodLabel}\u00b7{ApaMatchNumber.Value}";
 
     /// <summary>
     /// The helper line printed under a box whose loser plays on elsewhere: the printed APA match

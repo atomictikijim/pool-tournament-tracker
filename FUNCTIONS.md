@@ -604,13 +604,14 @@ Every box on the bracket is tagged with **the match number the APA prints in tha
 slot** - 1-4 for Round 1, 5-6 for the Round-1 losers, 7-8 for Winners Round 2, 9-10 for
 the crossed drops, 11-12 for the Final Four and 13 for the bracket final - and the
 numbers restart in each bracket, so a director can call matches straight off the
-printed chart. The badge sits in the box's top-left corner and only appears for this
-format; the Display window shows the same numbers and the same loser line. Each box whose loser plays on also
-carries a helper line at its foot naming where that loser goes ("Loser to 10"), so
-the drop is visible before the match is played; a box with no such line eliminates
-whoever loses it. When the field holds more than one grouping, every badge and
-helper line carries the grouping as well ("B2·10", "Loser to B2·10"), so the two
-boxes both printed as match 10 can be told apart.
+printed chart. The whole field is numbered as **one bracket**: a single grouping of 8
+reads exactly like the printed sheet (1-13), and each grouping after it continues the
+count instead of restarting, so a 16-entrant field runs 1-26 and no two boxes share a
+number. The badge sits in the box's top-left corner and only appears for this format;
+the Display window shows the same numbers and the same loser line. Each box whose
+loser plays on also carries a helper line at its foot naming where that loser goes
+("Loser to 17"), so the drop is visible before the match is played; a box with no such
+line eliminates whoever loses it.
 
 ### Round Robin
 

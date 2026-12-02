@@ -125,15 +125,22 @@ public class ModifiedSingleEliminationBracketTests
     }
 
     [Fact]
-    public void ApaMatchNumbers_RestartInEachGroupingAndAreNullForOtherFormats()
+    public void ApaMatchNumbers_ContinueAcrossGroupingsAndAreNullForOtherFormats()
     {
         var tournament = BuildTournament(16);
         var bracket = _service.GenerateModifiedSingleElimination(tournament);
 
-        // The second grouping is its own printed board, so its numbers restart at 1.
-        Assert.Equal(1, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Winners, 1, 4)));
-        Assert.Equal(5, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Losers, 1, 2)));
-        Assert.Equal(13, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Final, 2, 1)));
+        // The whole field is one numbered bracket: the second grouping continues the count instead
+        // of restarting, so all twenty-six boxes carry their own number.
+        Assert.Equal(5, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Winners, 1, 4)));
+        Assert.Equal(8, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Winners, 1, 7)));
+        Assert.Equal(11, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Losers, 1, 2)));
+        Assert.Equal(26, BracketGenerationService.ApaMatchNumber(bracket, Node(tournament, BracketSide.Final, 2, 1)));
+        Assert.Equal(
+            Enumerable.Range(1, 26),
+            tournament.Bracket!.Nodes
+                .Select(n => BracketGenerationService.ApaMatchNumber(bracket, n)!.Value)
+                .OrderBy(n => n));
 
         // Only the modified board is numbered, and a missing bracket/node answers null rather
         // than throwing.
@@ -145,42 +152,6 @@ public class ModifiedSingleEliminationBracketTests
         _service.GenerateSingleElimination(single);
         Assert.All(single.Bracket!.Nodes, n => Assert.Null(BracketGenerationService.ApaMatchNumber(single.Bracket, n)));
         Assert.Null(BracketGenerationService.ApaMatchNumber(null, null));
-    }
-
-    /// <summary>Each grouping of 8 is its own board, so the match numbers restart and a sixteen-entrant
-    /// field has two "match 10" slots. The pod index is what tells them apart.</summary>
-    [Fact]
-    public void ApaPodIndex_SplitsAMultiGroupingBoardByItsGrouping()
-    {
-        var single = BuildTournament(8);
-        var singleBracket = _service.GenerateModifiedSingleElimination(single);
-        Assert.Equal(1, BracketGenerationService.ApaPodCount(singleBracket));
-        Assert.All(singleBracket.Nodes, n => Assert.Equal(1, BracketGenerationService.ApaPodIndex(singleBracket, n)));
-
-        var field = BuildTournament(16);
-        var bracket = _service.GenerateModifiedSingleElimination(field);
-        Assert.Equal(2, BracketGenerationService.ApaPodCount(bracket));
-
-        // Round 1's first four lanes are the first grouping, the next four the second.
-        for (var position = 0; position < 8; position++)
-        {
-            var node = Node(field, BracketSide.Winners, 1, position);
-            Assert.Equal((position / 4) + 1, BracketGenerationService.ApaPodIndex(bracket, node));
-        }
-
-        // Each grouping is a complete thirteen-match board with its own bracket final.
-        var groupings = field.Bracket!.Nodes
-            .GroupBy(n => BracketGenerationService.ApaPodIndex(bracket, n))
-            .OrderBy(g => g.Key)
-            .ToList();
-        Assert.Equal(new int?[] { 1, 2 }, groupings.Select(g => g.Key));
-        Assert.All(groupings, g => Assert.Equal(13, g.Count()));
-        Assert.Equal(
-            new int?[] { 1, 2 },
-            field.Bracket.Nodes
-                .Where(n => n.Side == BracketSide.Final && n.RoundNumber == 2)
-                .OrderBy(n => n.PositionInRound)
-                .Select(n => BracketGenerationService.ApaPodIndex(bracket, n)));
     }
 
     /// <summary>A partial board seeds its byes rather than shuffling entrants: a 6- or 7-entrant

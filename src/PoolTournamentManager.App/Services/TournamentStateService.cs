@@ -242,7 +242,6 @@ public partial class TournamentStateService : ObservableObject
         // see FinishMatchAsync's reload comment), so this lookup is reliable with no reload needed.
         var entrantsById = tournament.Entrants.ToDictionary(e => e.Id);
         var availableTables = ComputeAvailableTables(tournament);
-        var podCount = BracketGenerationService.ApaPodCount(bracket);
 
         foreach (var group in groups)
         {
@@ -251,18 +250,15 @@ public partial class TournamentStateService : ObservableObject
                 .Select(n =>
                 {
                     var apaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n);
-                    var apaPodLabel = podCount > 1 && BracketGenerationService.ApaPodIndex(bracket, n) is { } pod
-                        ? $"B{pod}"
-                        : null;
-                    var loserToLabel = BuildLoserToLabel(bracket, n, podCount);
+                    var loserToLabel = BuildLoserToLabel(bracket, n);
                     return n.Match is not null
                         ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
-                          { ApaMatchNumber = apaMatchNumber, ApaPodLabel = apaPodLabel, LoserToLabel = loserToLabel }
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel }
                         : new MatchRowViewModel(
                             n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
                             n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
                             tournament.SeedingRatingSystem)
-                          { ApaMatchNumber = apaMatchNumber, ApaPodLabel = apaPodLabel, LoserToLabel = loserToLabel };
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel };
                 })
                 .ToList();
 
@@ -472,7 +468,7 @@ public partial class TournamentStateService : ObservableObject
     /// elimination's losers bracket included - gets no line, and neither does a box whose loser is
     /// eliminated.
     /// </summary>
-    private static string? BuildLoserToLabel(BracketDetail bracket, BracketNode node, int podCount)
+    private static string? BuildLoserToLabel(BracketDetail bracket, BracketNode node)
     {
         if (bracket.Kind != BracketKind.ModifiedSingleElimination
             || node.FeedsIntoLoserNodeId is not { } targetId)
@@ -486,12 +482,7 @@ public partial class TournamentStateService : ObservableObject
             return null;
         }
 
-        // With more than one grouping the number alone repeats across the board, so name the pod the
-        // loser drops into (pods never cross, so it is this box's own pod).
-        var podPrefix = podCount > 1
-            ? $"B{BracketGenerationService.ApaPodIndex(bracket, target) ?? 1}\u00b7"
-            : string.Empty;
-        return $"Loser to {podPrefix}{apaMatchNumber}";
+        return $"Loser to {apaMatchNumber}";
     }
 
     private static string BuildRoundTitle(BracketDetail bracket, BracketSide side, int roundNumber, bool isReset)

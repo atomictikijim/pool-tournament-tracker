@@ -5,6 +5,22 @@ the top of each section.
 
 ## Current status
 
+v0.53 complete: **a modified board is numbered as one bracket.** v0.52 told the two groupings apart
+with a "B1"/"B2" badge prefix, which isn't how the board is read - the field is one bracket, so the
+numbers should run straight through it. `ApaMatchNumber` now numbers every box across the whole field
+in the printed board's round order (round 1, the round-1 losers, round 2, the crossed drops, the
+semifinals, the bracket final): an 8-entrant field still reads exactly like the APA sheet (1-13) and a
+16-entrant field runs 1-26 - the second grouping's round 1 starts at 5 - so no two boxes share a
+number. The pod-prefix helper (`ApaPodCount`/`ApaPodIndex`, `ApaMatchLabel`) is gone, the badges bind
+the number again, and the "Loser to ..." line names the plain destination number. Tests:
+`ApaMatchNumbers_ContinueAcrossGroupingsAndAreNullForOtherFormats` (16 entrants: lanes 5-8 are the
+second grouping's round 1, the bracket final is 26, and every number 1-26 is used exactly once) and
+`MultiGroupingBoard_IsNumberedAsOneBracket` (round 1 reads 1-8 with "Loser to 9"..."Loser to 12", and
+round 2's four drops point at four different boxes) - 338 total (188 Core, 14 Data, 136 App), build
+clean with 0 warnings. Docs: FUNCTIONS.md, README and the in-app help now say the field is numbered as
+one bracket. Checked through the tests and the view-model the cards bind to; the 16-entrant board was
+not re-opened on screen after this change.
+
 v0.52 complete: **a multi-grouping modified board now names its grouping.** With 16+ entrants the
 printed numbers restart in each grouping of 8, so the board carried two identical "match 10" boxes
 and nothing said which bracket a player was in. `BracketGenerationService.ApaPodCount`/`ApaPodIndex`

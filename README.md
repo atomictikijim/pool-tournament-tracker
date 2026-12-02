@@ -23,10 +23,10 @@ live results on a second screen.
     into independent brackets of 6-8 (as evenly as possible, byes fill short brackets),
     and **each bracket crowns its own winner** — so a field of 24 produces three
     winners. Brackets never cross; entrants stay in the bracket they were drawn into.
-    Each box carries the match number the APA prints in that slot (1-13, restarting per
-    bracket), so the board can be scored straight off the printed chart. Each box also
-    names where its loser plays next ("Loser to 10"); with more than one grouping the
-    badges and lines carry it too ("B2·10").
+    Match numbers run across the whole field as one bracket: 1-13 for a single
+    grouping (exactly the APA sheet) and continuing (14-26 for sixteen entrants) when
+    the field has more than one, so the board can be scored straight off it. Each box
+    also names where its loser plays next ("Loser to 10").
     Winners are listed as "Qualified" (it's a qualifier for higher-level play, so there
     is no prize pool). Needs a count that divides into brackets of 6-8 (6-8, 12-16,
     18-24, 25-32, ...).

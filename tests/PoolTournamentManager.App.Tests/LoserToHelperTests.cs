@@ -94,10 +94,10 @@ public class LoserToHelperTests : IDisposable
             new[] { "Loser to 10", "Loser to 9" },
             Round(state, BracketSide.Winners, 2).Matches.Select(r => r.LoserToLabel).ToArray());
 
-        // A single grouping has no ambiguity, so the badge stays a bare number.
+        // A single grouping reads exactly like the printed sheet: 1-13, once each.
         Assert.Equal(
-            new[] { "1", "2", "3", "4" },
-            Round(state, BracketSide.Winners, 1).Matches.Select(r => r.ApaMatchLabel).ToArray());
+            new int?[] { 1, 2, 3, 4 },
+            Round(state, BracketSide.Winners, 1).Matches.Select(r => r.ApaMatchNumber).ToArray());
 
         // Losing a consolation match, a semifinal or the bracket final ends the entrant's run.
         Assert.All(Round(state, BracketSide.Losers, 1).Matches, r => Assert.Null(r.LoserToLabel));
@@ -110,28 +110,32 @@ public class LoserToHelperTests : IDisposable
     }
 
     [Fact]
-    public async Task MultiGroupingBoard_PutsTheGroupingOnEveryLabel()
+    public async Task MultiGroupingBoard_IsNumberedAsOneBracket()
     {
         using var ctx = NewContext();
         var state = await StartTournamentAsync(ctx, TournamentFormat.ModifiedSingleElimination, 16);
 
-        // Two groupings of eight each restart at match 1, so the number alone is ambiguous.
+        // Round 1's eight boxes run 1-8: the second grouping continues the count rather than
+        // restarting, so no two boxes share a number.
         var round1 = Round(state, BracketSide.Winners, 1).Matches;
         Assert.Equal(
-            new[] { "B1\u00b71", "B1\u00b72", "B1\u00b73", "B1\u00b74", "B2\u00b71", "B2\u00b72", "B2\u00b73", "B2\u00b74" },
-            round1.Select(r => r.ApaMatchLabel).ToArray());
+            new int?[] { 1, 2, 3, 4, 5, 6, 7, 8 },
+            round1.Select(r => r.ApaMatchNumber).ToArray());
         Assert.Equal(
             new[]
             {
-                "Loser to B1\u00b75", "Loser to B1\u00b75", "Loser to B1\u00b76", "Loser to B1\u00b76",
-                "Loser to B2\u00b75", "Loser to B2\u00b75", "Loser to B2\u00b76", "Loser to B2\u00b76"
+                "Loser to 9", "Loser to 9", "Loser to 10", "Loser to 10",
+                "Loser to 11", "Loser to 11", "Loser to 12", "Loser to 12"
             },
             round1.Select(r => r.LoserToLabel).ToArray());
 
-        // Each grouping's crossed drop names its own match 10, so the two are distinguishable.
-        var round2Labels = Round(state, BracketSide.Winners, 2).Matches.Select(r => r.LoserToLabel).ToList();
-        Assert.Contains("Loser to B1\u00b710", round2Labels);
-        Assert.Contains("Loser to B2\u00b710", round2Labels);
+        // Every box on the sixteen-entrant board carries a distinct number, 1-26.
+        var allNumbers = state.Rounds.SelectMany(r => r.Matches).Select(r => r.ApaMatchNumber).ToList();
+        Assert.All(allNumbers, n => Assert.NotNull(n));
+        Assert.Equal(Enumerable.Range(1, 26), allNumbers.Select(n => n!.Value).OrderBy(n => n));
+
+        // The four crossed drops of round 2 point at four different consolation boxes.
+        Assert.Equal(4, Round(state, BracketSide.Winners, 2).Matches.Select(r => r.LoserToLabel).Distinct().Count());
     }
 
     [Fact]
