@@ -20,9 +20,9 @@ public class MatchRowViewModel : ObservableObject
 
     /// <summary>
     /// The helper line printed under a box whose loser plays on elsewhere: the printed APA match
-    /// number the loser drops into in a modified pod ("Loser to 10"), or the destination round's
-    /// title in double elimination ("Loser to LB Round 2"). Null when losing this box eliminates
-    /// the entrant - which is most boxes - so the line collapses and the card keeps its height.
+    /// number the loser drops into ("Loser to 10"). Modified Single Elimination only - the formats
+    /// that are scored off the APA's printed board - and null on a box whose loser is eliminated,
+    /// so the line collapses and the card keeps its height.
     /// See TournamentStateService.BuildLoserToLabel.
     /// </summary>
     public string? LoserToLabel { get; init; }

@@ -559,10 +559,6 @@ the new size and everyone plays. Waitlisted entrants take no finishing place and
 no entry fee while they wait; adding entrants is only possible before the first match
 starts.
 
-Every box whose loser plays on carries a helper line at its foot saying where that
-loser goes ("Loser to LB Round 2"); a box with no such line eliminates whoever loses
-it.
-
 APA's **qualifier** format — a shorter, faster alternative to Double Elimination that
 still guarantees everyone at least two matches. It's designed to qualify entrants for
 a higher-level event: **every group of 8 is its own independent bracket that crowns
@@ -673,9 +669,8 @@ needed:
 - The live bracket (for elimination formats), Standings (Round Robin), rotation and
   money board (Ring Game), or table board, Next Up queue, and standings board (Chip
   Tournament) — completed matches' winners are highlighted. The bracket is the same
-  one the Tournament tab draws, numbers and helper lines included: every box carries
-  the APA match number where that format has one, and a box whose loser plays on says
-  where that loser goes ("Loser to 10").
+  one the Tournament tab draws, so in Modified Single Elimination every box carries the
+  APA match number and, where its loser plays on, the same "Loser to 10" helper line.
 - The **Prize Payouts** panel, if the tournament has payouts configured (see
   [Section 6](#6-entry-fees-and-prize-payouts)) — not shown for Ring Game.
 - The **Final Results** column on the right, once the tournament completes — every

@@ -501,9 +501,11 @@ public partial class TournamentViewModel : ObservableObject
     // Same tree layout as the read-only Display window, but with taller boxes so each match can
     // carry inline score inputs + a Report control. Rebuilt whenever the shared round data changes.
     private const double EditableBoxWidth = 250;
-    // Tall enough for the two player lines, the action row and - on a box whose loser plays on -
-    // the "Loser to ..." helper line under it (see MatchRowViewModel.LoserToLabel).
-    private const double EditableBoxHeight = 126;
+    private const double EditableBoxHeight = 108;
+
+    // Modified Single Elimination's boxes also carry the "Loser to ..." helper line under the
+    // action row (see MatchRowViewModel.LoserToLabel), so they need the extra height.
+    private const double EditableBoxHeightWithLoserLine = 126;
     private const double EditableRowGap = 18;
 
     private const double MinBracketZoom = 0.15;
@@ -583,7 +585,13 @@ public partial class TournamentViewModel : ObservableObject
             or TournamentFormat.ModifiedSingleElimination;
         ShowFlatRounds = format is TournamentFormat.RoundRobin;
         Bracket = IsEliminationBracket
-            ? BracketLayoutBuilder.Build(State.Rounds, EditableBoxWidth, EditableBoxHeight, EditableRowGap)
+            ? BracketLayoutBuilder.Build(
+                State.Rounds,
+                EditableBoxWidth,
+                State.ActiveTournament?.Format == TournamentFormat.ModifiedSingleElimination
+                    ? EditableBoxHeightWithLoserLine
+                    : EditableBoxHeight,
+                EditableRowGap)
             : new BracketLayout();
 
         OnPropertyChanged(nameof(Bracket));

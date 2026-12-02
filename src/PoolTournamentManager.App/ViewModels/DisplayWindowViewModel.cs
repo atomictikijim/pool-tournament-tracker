@@ -104,10 +104,12 @@ public partial class DisplayWindowViewModel : ObservableObject
     public bool IsNineBallGame { get; private set; }
     public bool IsTenBallGame { get; private set; }
 
-    // The read-only card is the two player lines plus the "Loser to ..." helper line, so its box is
-    // taller than the layout builder's two-line default and the line can never be clipped.
     private const double DisplayBoxWidth = 232;
-    private const double DisplayBoxHeight = 84;
+    private const double DisplayBoxHeight = 64; // the layout builder's two-line default
+
+    // Modified Single Elimination's read-only card also carries the "Loser to ..." helper line, so
+    // its box is taller and the line can never be clipped.
+    private const double DisplayBoxHeightWithLoserLine = 84;
 
     private void RebuildBracket()
     {
@@ -117,7 +119,12 @@ public partial class DisplayWindowViewModel : ObservableObject
             or TournamentFormat.ModifiedSingleElimination;
         ShowFlatRounds = format is TournamentFormat.RoundRobin;
         Bracket = IsEliminationBracket
-            ? BracketLayoutBuilder.Build(State.Rounds, DisplayBoxWidth, DisplayBoxHeight)
+            ? BracketLayoutBuilder.Build(
+                State.Rounds,
+                DisplayBoxWidth,
+                format == TournamentFormat.ModifiedSingleElimination
+                    ? DisplayBoxHeightWithLoserLine
+                    : DisplayBoxHeight)
             : new BracketLayout();
 
         var gameType = State.ActiveTournament?.GameType;

@@ -5,6 +5,20 @@ the top of each section.
 
 ## Current status
 
+v0.51.3 complete: **the "Loser to ..." line is Modified Single Elimination only.** It went in
+across the board (v0.51.1 on the operator's boxes, v0.51.2 on the Display window), but double
+elimination isn't scored off the APA's printed board and doesn't need the line:
+`TournamentStateService.BuildLoserToLabel` now answers null unless the bracket kind is Modified
+Single Elimination, and both canvases only take the taller box (126px operator, 84px display) for
+that format, so every other bracket keeps its original compact card. `DoubleElimination_NamesTheLosersRoundTheDropLandsIn`
+became `DoubleElimination_HasNoLoserLineAnywhere`, asserting no line anywhere in that bracket. 337
+tests pass (188 Core, 14 Data, 135 App), build clean with 0 warnings. Verified in the running app: the
+double-elimination bracket shows no helper line and its cards are back to their old height, while
+`ModifiedPod_NamesTheApaNumberTheLoserDropsInto` still pins "Loser to 5/5/6/6" and "Loser to 10/9"
+for the modified pod. Docs: the double-elimination sentences added in v0.51.1-v0.51.2 are removed
+from FUNCTIONS.md, README and the in-app help, and the Display window help now says the numbers and
+the line are for Modified Single Elimination.
+
 v0.51.2 complete: **the Display window's bracket cards show the "Loser to ..." line too.** v0.51.1
 put the line on the operator's boxes only, so the projector showed a bare bracket while the
 director's screen explained the drop. The read-only `MatchCardTemplate` now prints the same line, and

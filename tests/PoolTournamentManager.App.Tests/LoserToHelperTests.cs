@@ -105,20 +105,15 @@ public class LoserToHelperTests : IDisposable
     }
 
     [Fact]
-    public async Task DoubleElimination_NamesTheLosersRoundTheDropLandsIn()
+    public async Task DoubleElimination_HasNoLoserLineAnywhere()
     {
         using var ctx = NewContext();
         var state = await StartTournamentAsync(ctx, TournamentFormat.DoubleElimination, 8);
 
-        // Every winners-bracket box sends its loser into the losers bracket's first round...
-        Assert.All(
-            Round(state, BracketSide.Winners, 1).Matches,
-            r => Assert.Equal("Loser to LB Round 1", r.LoserToLabel));
-
-        // ...and a loss inside the losers bracket is the second loss, so it eliminates.
-        Assert.All(
-            Round(state, BracketSide.Losers, 1).Matches,
-            r => Assert.Null(r.LoserToLabel));
+        // Double Elimination sends losers into its losers bracket too, but it isn't scored off the
+        // APA's printed board, so it shows no line.
+        Assert.NotEmpty(state.Rounds.SelectMany(r => r.Matches));
+        Assert.All(state.Rounds.SelectMany(r => r.Matches), r => Assert.Null(r.LoserToLabel));
     }
 
     [Fact]

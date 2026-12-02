@@ -462,14 +462,16 @@ public partial class TournamentStateService : ObservableObject
     }
 
     /// <summary>
-    /// The "Loser to ..." line for a box whose loser plays on: a node with no loser destination
-    /// eliminates whoever loses it, so it gets no line at all. A modified pod is scored off the
-    /// APA's printed board, so it names the match number the loser drops into ("Loser to 10"); every
-    /// other bracket names the destination round ("Loser to LB Round 2", "Loser to Bracket Reset").
+    /// The "Loser to ..." line for a box whose loser plays on. It belongs to Modified Single
+    /// Elimination only: that bracket is scored off the APA's printed board, so the line names the
+    /// printed match number the loser drops into ("Loser to 10"). Every other format - double
+    /// elimination's losers bracket included - gets no line, and neither does a box whose loser is
+    /// eliminated.
     /// </summary>
     private static string? BuildLoserToLabel(BracketDetail bracket, BracketNode node)
     {
-        if (node.FeedsIntoLoserNodeId is not { } targetId)
+        if (bracket.Kind != BracketKind.ModifiedSingleElimination
+            || node.FeedsIntoLoserNodeId is not { } targetId)
         {
             return null;
         }
@@ -480,14 +482,9 @@ public partial class TournamentStateService : ObservableObject
             return null;
         }
 
-        if (bracket.Kind == BracketKind.ModifiedSingleElimination
-            && BracketGenerationService.ApaMatchNumber(bracket, target) is { } apaMatchNumber)
-        {
-            return $"Loser to {apaMatchNumber}";
-        }
-
-        var title = BuildRoundTitle(bracket, target.Side, target.RoundNumber, target.IsGrandFinalReset);
-        return $"Loser to {title}";
+        return BracketGenerationService.ApaMatchNumber(bracket, target) is { } apaMatchNumber
+            ? $"Loser to {apaMatchNumber}"
+            : null;
     }
 
     private static string BuildRoundTitle(BracketDetail bracket, BracketSide side, int roundNumber, bool isReset)
