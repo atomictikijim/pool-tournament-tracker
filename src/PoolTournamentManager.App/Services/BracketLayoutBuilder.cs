@@ -300,6 +300,7 @@ public static class BracketLayoutBuilder
             return;
         }
 
+        // Winners progression: solid, so it reads apart from the dashed place-through lines.
         layout.Connectors.Add(new BracketConnectorViewModel(fromX, fromY, midX, fromY)); // out of feeder
         layout.Connectors.Add(new BracketConnectorViewModel(midX, fromY, midX, toY));     // vertical riser
         layout.Connectors.Add(new BracketConnectorViewModel(midX, toY, toX, toY));        // into target
@@ -513,13 +514,15 @@ public static class BracketLayoutBuilder
         var laneStep = Math.Min(familyMaxStep, (familyLimit - familyBase) / Math.Max(1, laneCount - 1));
         var laneOffset = familyBase + lane * laneStep;
 
+        // Every segment of a loser's path is dashed, so at a glance the solid lines are the winners
+        // moving on and the dashed ones are places being carried through the consolation bracket.
         if (sameColumn || Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 1.001)
         {
             var laneX = from.RightX + laneOffset;
-            layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, laneX, from.CenterY));
-            layout.Connectors.Add(new BracketConnectorViewModel(laneX, from.CenterY, laneX, rowGapY));
-            layout.Connectors.Add(new BracketConnectorViewModel(laneX, rowGapY, to.CenterX, rowGapY));
-            layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY));
+            layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, laneX, from.CenterY, isDashed: true));
+            layout.Connectors.Add(new BracketConnectorViewModel(laneX, from.CenterY, laneX, rowGapY, isDashed: true));
+            layout.Connectors.Add(new BracketConnectorViewModel(laneX, rowGapY, to.CenterX, rowGapY, isDashed: true));
+            layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true));
             return;
         }
 
@@ -527,12 +530,12 @@ public static class BracketLayoutBuilder
         // the link still never crosses a match box.
         var fromLane = from.RightX + laneOffset;
         var toLane = to.RightX + laneOffset;
-        layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, fromLane, from.CenterY));
-        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, from.CenterY, fromLane, corridorY));
-        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, corridorY, toLane, corridorY));
-        layout.Connectors.Add(new BracketConnectorViewModel(toLane, corridorY, toLane, rowGapY));
-        layout.Connectors.Add(new BracketConnectorViewModel(toLane, rowGapY, to.CenterX, rowGapY));
-        layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY));
+        layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, fromLane, from.CenterY, isDashed: true));
+        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, from.CenterY, fromLane, corridorY, isDashed: true));
+        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, corridorY, toLane, corridorY, isDashed: true));
+        layout.Connectors.Add(new BracketConnectorViewModel(toLane, corridorY, toLane, rowGapY, isDashed: true));
+        layout.Connectors.Add(new BracketConnectorViewModel(toLane, rowGapY, to.CenterX, rowGapY, isDashed: true));
+        layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true));
     }
 
     private static bool SameColumn(PositionedMatchViewModel from, PositionedMatchViewModel to, Metrics m) =>

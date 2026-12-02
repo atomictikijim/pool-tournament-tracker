@@ -1014,6 +1014,16 @@ ends in that gap, still ordering by the target box so the fan nests.
 membership, nesting and unbroken lines) on every double- and modified-elimination size,
 so a routing change that lets two boxes share a lane fails the build.
 
+## 2026-12-02 — `StrokeDashArray` lengths are multiples of `StrokeThickness`, not pixels
+
+**Issue:** A dashed style of `0.5, 0.5` (which looks like sensible pixels) renders as dashes a
+quarter of a stroke long on a 2px line - and on a board scaled down to 25% the whole pattern
+disappears into a grey haze.
+
+**Fix:** `BracketConnectorTemplate` uses `4 3` on a 1.5px stroke, i.e. ~6px on and ~4.5px off at
+100%. Pick the dash pattern from the thickness, then check it at the smallest zoom the window's
+**Fit** reaches (25% for a 32-entrant board).
+
 <!--
 Entry format:
 

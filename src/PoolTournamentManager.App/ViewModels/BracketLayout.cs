@@ -42,7 +42,12 @@ public sealed class PositionedMatchViewModel
     }
 }
 
-/// <summary>A single straight segment of an elbow connector between two matches.</summary>
+/// <summary>
+/// A single straight segment of an elbow connector between two matches. <see cref="IsDashed"/> marks
+/// a loser's path - the drop into the consolation bracket and the consolation winner's hand-off -
+/// so the board draws winners progression solid and every place-through line dashed, which is what
+/// keeps the two flows apart once the whole board is fitted to a screen.
+/// </summary>
 public sealed class BracketConnectorViewModel
 {
     public double X1 { get; }
@@ -50,12 +55,15 @@ public sealed class BracketConnectorViewModel
     public double X2 { get; }
     public double Y2 { get; }
 
-    public BracketConnectorViewModel(double x1, double y1, double x2, double y2)
+    public bool IsDashed { get; }
+
+    public BracketConnectorViewModel(double x1, double y1, double x2, double y2, bool isDashed = false)
     {
         X1 = x1;
         Y1 = y1;
         X2 = x2;
         Y2 = y2;
+        IsDashed = isDashed;
     }
 }
 

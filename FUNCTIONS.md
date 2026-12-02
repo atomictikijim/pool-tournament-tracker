@@ -294,6 +294,12 @@ same system also shows next to their name - in this bracket view and on the
 [Display window](#8-the-display-window). Random-draw and Team tournaments show no rating, since
 none was used to seed them.
 
+The bracket draws winners progression **solid** and every place-through line **dashed** - a loser
+falling into the consolation bracket, and a consolation winner's hand-off into the semifinals or
+grand final. That keeps the two flows apart once the whole board is scaled down to fit a screen,
+where all the lines are thin and a solid-only tree turns into one grey field. The
+[Display window](#8-the-display-window) draws the same board the same way.
+
 To play a match:
 
 1. In the match's box, pick a **table** from the dropdown and click **Start**.
@@ -681,7 +687,10 @@ needed:
   Later rounds are centred between the two boxes that feed them and joined to them by
   connector lines, and a pod's Final Four and Bracket Final continue those winners
   columns - level with the round their winners come from, and centred on it - rather
-  than starting again at the top of the board.
+  than starting again at the top of the board. Winners progression is drawn solid and
+  every loser's path (a drop into the consolation bracket, or a consolation winner's
+  hand-off) dashed, so the two flows stay apart even when the board is fitted to the
+  screen.
 - The **Prize Payouts** panel, if the tournament has payouts configured (see
   [Section 6](#6-entry-fees-and-prize-payouts)) — not shown for Ring Game.
 - The **Final Results** column on the right, once the tournament completes — every

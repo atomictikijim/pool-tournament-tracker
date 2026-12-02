@@ -111,10 +111,29 @@
                         Content="{Binding Match}" ContentTemplate="{StaticResource MatchCardTemplate}" />
     </DataTemplate>
 
-    <!-- Connector line segment (absolute coordinates on the canvas). -->
+    <!-- Connector line segment (absolute coordinates on the canvas). Winners progression is solid;
+         a loser's path - the drop into the consolation bracket and the consolation winner's hand-off -
+         is dashed, so a board scaled down to fit a screen still reads as two flows instead of one
+         field of identical lines. The defaults live in the Style (never as local values on the Line)
+         so the DataTrigger can win - see NOTES.md precedence traps. -->
     <DataTemplate x:Key="BracketConnectorTemplate">
-        <Line X1="{Binding X1}" Y1="{Binding Y1}" X2="{Binding X2}" Y2="{Binding Y2}"
-              Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.5" />
+        <Line X1="{Binding X1}" Y1="{Binding Y1}" X2="{Binding X2}" Y2="{Binding Y2}">
+            <Line.Style>
+                <Style TargetType="Line">
+                    <Setter Property="Stroke" Value="{DynamicResource TextSecondaryBrush}" />
+                    <Setter Property="StrokeThickness" Value="1.5" />
+                    <Setter Property="StrokeDashCap" Value="Flat" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDashed}" Value="True">
+                            <!-- Coarse enough to survive being scaled down to a fitted board: dashes
+                                 are measured in multiples of StrokeThickness, so this is ~6px on,
+                                 4.5px off at 100%. -->
+                            <Setter Property="StrokeDashArray" Value="4 3" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Line.Style>
+        </Line>
     </DataTemplate>
 
     <!-- Round header (e.g. "Semifinals", "WB Round 1"). On an opaque chip centred in the round

@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.54.6 complete: **the bracket draws two line styles.** Winners progression is solid; every
+place-through line is dashed - the drop from a match whose loser plays on, and the consolation
+winner's hand-off into a semifinal or grand final. Fitted to a screen a 32-entrant board is 2548x2784
+shrunk to 25%, where every line is under a pixel wide, so a field of identical lines reads as noise;
+with the dashes the solid tree and the dashed place-through runs separate at any zoom, and the lanes
+added in 0.54.3-0.54.5 finally show which flow each one carries. The style rides on
+`BracketConnectorViewModel.IsDashed`, set by the layout builder (round chains solid, every
+`AddCrossLink` segment dashed) and applied by the shared `BracketConnectorTemplate` through a
+DataTrigger on `StrokeDashArray` (4 3 in multiples of the 1.5px stroke, so ~6px on / 4.5px off at
+100%), with the brush and thickness kept as Style setters so the trigger can win. Both windows share
+that template, so the Tournament tab and the Display window match. Tests: the double-elimination
+layout test asserts a round-1 box has one solid exit (its winner) and one dashed exit (its loser),
+that every segment of the drop down its lane is dashed, and that the consolation hand-off is dashed -
+360 total (188 Core, 14 Data, 158 App), build clean with 0 warnings. Rendered double elimination at
+8, 16 and 32 entrants off a throwaway database: the dashes read crisply at 50% fit (16 entrants) and
+as light dotted runs at 25% (32), which is exactly the separation wanted.
+
 v0.54.5 complete: **the lane rules became a regression check over every bracket size.**
 `Lanes_NeverCoincide_AndEveryFeederJoinsItsTargetsLane` runs all eight double- and
 modified-elimination sizes (4-32 entrants) and, on each real board, walks every cross-side link back

@@ -186,6 +186,25 @@ public class BracketLayoutBuilderTests
         Assert.Contains(layout.Connectors, c => c.X1 == losersFinal.RightX && c.Y1 == losersFinal.CenterY);
 
         Assert.DoesNotContain(layout.Connectors, c => c.X1 == c.X2 && c.Y1 == c.Y2);
+
+        // Two line styles, so a board fitted to a screen still reads as two flows: the winners
+        // progression is solid, and every loser's path - the drops and the consolation hand-off - is
+        // dashed.
+        var roundOne = Box(layout, wb1[0]);
+        var roundOneExits = layout.Connectors
+            .Where(c => c.X1 == roundOne.RightX && c.Y1 == roundOne.CenterY)
+            .ToList();
+        Assert.Contains(roundOneExits, c => !c.IsDashed); // the winner moving on
+        Assert.Contains(roundOneExits, c => c.IsDashed);  // the loser dropping
+        Assert.All(
+            layout.Connectors.Where(c => c.X1 == losersFinal.RightX && c.Y1 == losersFinal.CenterY),
+            c => Assert.True(c.IsDashed, "A consolation hand-off is a loser's path, so it is dashed."));
+
+        // The drop's own run down its lane is dashed too, not just its first stub.
+        var dropStub = roundOneExits.Single(c => c.IsDashed);
+        Assert.All(
+            layout.Connectors.Where(c => c.X1 == dropStub.X2 && c.X2 == dropStub.X2),
+            c => Assert.True(c.IsDashed, "Every segment of a drop line is dashed."));
     }
 
     [Fact]
