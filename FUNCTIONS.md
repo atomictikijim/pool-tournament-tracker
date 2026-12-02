@@ -326,10 +326,12 @@ corrected result works its way forward again. The status line tells you how many
 were cleared.
 
 If one of those later matches is **being played right now** (it's in progress on a table),
-reopening stops it: the box goes back to the players who are still known plus TBD, its
-table is freed, and the status line names it (table and players, e.g. "the match in
-progress (Table 2: Ann Lee vs Ben Baker), which has been stopped") so nobody discovers a
-stopped match by finding an empty table. It comes back as a fresh Scheduled match once the
+reopening asks first — a **"Stop the match in progress?"** confirmation naming the match by
+table and players ("The match in progress (Table 2: Ann Lee vs Ben Baker) depends on this
+result..."). Choose **No** and nothing at all changes; choose **Yes** and that match is
+stopped: its box goes back to the players who are still known plus TBD, its table is freed,
+and the status line reports what happened ("...which has been stopped") so nobody discovers
+a stopped match by finding an empty table. It comes back as a fresh Scheduled match once the
 corrected result reaches it, and has to be started again.
 
 Everything downstream recomputes from the corrected result: the bracket advances the

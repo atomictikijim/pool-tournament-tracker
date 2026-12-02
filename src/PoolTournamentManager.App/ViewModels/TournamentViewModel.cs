@@ -1665,6 +1665,34 @@ public partial class TournamentViewModel : ObservableObject
     }
 
     /// <summary>
+    /// The warning to show before reopening <paramref name="row"/>'s match, or null when nothing
+    /// downstream of it is being played right now. The Reopen button asks this first (see
+    /// MainWindow.ReopenMatchButton_OnClick) so the director decides whether to stop a match that is
+    /// on a table mid-rack, naming it by table and players. Pure query: nothing is changed.
+    /// </summary>
+    public string? DescribeReopenInterruptions(MatchRowViewModel? row)
+    {
+        if (row?.Match is null || State.ActiveTournament is null)
+        {
+            return null;
+        }
+
+        var tournament = State.ActiveTournament;
+        var inProgress = _bracketService.DependentMatches(tournament, row.Match)
+            .Where(m => m.Status == MatchStatus.InProgress)
+            .ToList();
+        if (inProgress.Count == 0)
+        {
+            return null;
+        }
+
+        var descriptions = inProgress.Select(m => DescribeInterruptedMatch(tournament, m)).ToList();
+        return descriptions.Count == 1
+            ? $"The match in progress ({descriptions[0]}) depends on this result. Reopening will stop it, and it will have to be started again once the corrected score is entered."
+            : $"{descriptions.Count} matches are in progress ({string.Join("; ", descriptions)}) and depend on this result. Reopening will stop them, and they will have to be started again once the corrected score is entered.";
+    }
+
+    /// <summary>
     /// The status line after a reopen. A later match that was actually being played when it got
     /// cleared is called out by table and players: that match is stopped mid-rack, so the director
     /// has to know to start it again rather than find an empty table with no explanation.

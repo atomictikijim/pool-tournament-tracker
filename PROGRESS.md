@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.42 complete: **Reopening a match asks before stopping a match that is being played.** v0.41
+reported a stopped in-progress match afterwards; now the director decides up front. New read-only
+`BracketGenerationService.DependentMatches` returns exactly what `ReopenMatch` would discard (the
+transitive winner feeds, the losers-bracket drop, and a Grand Final decider) without touching
+anything, and `TournamentViewModel.DescribeReopenInterruptions` filters it to matches currently
+InProgress and words the warning with the match's table and players. `MainWindow`'s Reopen handler
+(now a Click handler instead of a command binding, matching the Delete Tournament confirmation)
+shows that warning in a Yes/No "Stop the match in progress?" box; **No** returns without changing
+anything, **Yes** runs the same `ReopenMatchCommand`. The v0.41 status message is unchanged and
+still reports the stop once the director goes ahead. Tests: +1 Core
+(`DependentMatches_ListsWhatAReopenWouldDiscard_WithoutChangingAnything` - the in-progress final is
+listed and nothing is mutated, a final feeds nothing, Round Robin has no bracket to unwind) and +1
+App (`DescribeReopenInterruptions_NamesTheMatchInProgress_AndChangesNothing` - message names Table 2
+and the seated player, the final keeps running after asking, and the warning clears once nothing
+downstream is in progress). Version synced to 0.42; FUNCTIONS.md's "Correcting a finished match" and
+the in-app Tournament help document the confirmation.
+
 v0.41 complete: **Reopening a match now says when it stopped a match that was in progress.** The
 v0.40 unwind discards every later match that depended on the result, which was correct but silent
 about one case that matters: a dependent match could be mid-match on a table, so the director's

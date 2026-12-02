@@ -567,6 +567,59 @@ public class BracketGenerationService
     }
 
     /// <summary>
+    /// The matches a reopen of <paramref name="match"/> would discard, without changing anything - a
+    /// read-only version of <see cref="ReopenMatch"/>'s unwind, used to warn about a match that is
+    /// currently being played before the director commits to stopping it. Covers every materialized
+    /// match fed (transitively) by this one's winner slot or losers-bracket drop, plus a Grand Final
+    /// decider. Empty for a match that feeds nothing (a final) and for Round Robin.
+    /// </summary>
+    public IReadOnlyList<Match> DependentMatches(Tournament tournament, Match match)
+    {
+        var bracket = tournament.Bracket;
+        var node = bracket?.Nodes.FirstOrDefault(n => n.Id == match.BracketNodeId);
+        if (bracket is null || node is null)
+        {
+            return Array.Empty<Match>();
+        }
+
+        var found = new List<Match>();
+        CollectDependents(bracket, node, found, new HashSet<Guid> { node.Id });
+
+        if (node.Side == BracketSide.GrandFinal && !node.IsGrandFinalReset)
+        {
+            found.AddRange(bracket.Nodes
+                .Where(n => n.IsGrandFinalReset && n.Match is not null)
+                .Select(n => n.Match!));
+        }
+
+        return found;
+    }
+
+    private static void CollectDependents(BracketDetail bracket, BracketNode node, List<Match> found, HashSet<Guid> visited)
+    {
+        foreach (var targetNodeId in new[] { node.FeedsIntoWinnerNodeId, node.FeedsIntoLoserNodeId })
+        {
+            if (targetNodeId is null)
+            {
+                continue;
+            }
+
+            var target = bracket.Nodes.FirstOrDefault(n => n.Id == targetNodeId.Value);
+            if (target is null || !visited.Add(target.Id))
+            {
+                continue;
+            }
+
+            if (target.Match is { } targetMatch)
+            {
+                found.Add(targetMatch);
+            }
+
+            CollectDependents(bracket, target, found, visited);
+        }
+    }
+
+    /// <summary>
     /// Reopens a completed match so a tournament director can correct its score, undoing everything
     /// that result had already caused:
     ///  - the match itself goes back to In Progress with its scores kept for editing (the director

@@ -124,11 +124,12 @@
                                    VerticalAlignment="Center" FontSize="10"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Visibility="{Binding HasFinishedDuration, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <!-- Click handler rather than the command: when a match downstream is being
+                             played right now, the director is asked before it gets stopped. -->
                         <Button Grid.Column="1" Content="Reopen" Padding="8,2"
                                 ToolTip="Correct this match's score. Any later match that depended on the result is cleared and re-created as the bracket advances."
                                 Visibility="{Binding CanReopen, Converter={StaticResource BoolToVisibilityConverter}}"
-                                Command="{Binding DataContext.ReopenMatchCommand, ElementName=TournamentRoot}"
-                                CommandParameter="{Binding}" />
+                                Click="ReopenMatchButton_OnClick" />
                     </Grid>
                 </StackPanel>
             </Border>
