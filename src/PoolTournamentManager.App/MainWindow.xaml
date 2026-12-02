@@ -140,6 +140,8 @@
                 <TextBlock DockPanel.Dock="Left" Text="Pool Tournament Manager" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Right" Content="About" Style="{StaticResource SubtleButtonStyle}"
                         Click="AboutButton_OnClick" VerticalAlignment="Center" />
+                <Button DockPanel.Dock="Right" Content="Backups" Style="{StaticResource SubtleButtonStyle}"
+                        Click="BackupsButton_OnClick" VerticalAlignment="Center" Margin="0,0,6,0" />
             </DockPanel>
         </Border>
 

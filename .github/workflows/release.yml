@@ -1,0 +1,103 @@
+name: Release
+
+# Cutting a release is: bump the version in the .csproj and the .iss, commit, then
+#   git tag v0.39 && git push origin v0.39
+# This workflow builds the self-contained exe, compiles the Inno Setup installer, and attaches
+# it to a GitHub Release, so no manual build on a developer PC is needed.
+on:
+  # Tags only, deliberately: the version check and release naming below assume github.ref_name
+  # is a version tag, so a manual dispatch from a branch would fail the check and try to cut a
+  # release named after the branch. Re-run a release with "Re-run all jobs" on the tag run.
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  installer:
+    name: Build installer (${{ github.ref_name }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Set up .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+          cache: true
+          cache-dependency-path: '**/*.csproj'
+
+      - name: Restore
+        run: dotnet restore PoolTournamentManager.sln
+
+      # A tag must never ship a build whose tests fail; this also produces the Release binaries
+      # the publish step reuses.
+      - name: Test
+        run: >
+          dotnet test PoolTournamentManager.sln
+          --configuration Release
+          --logger "trx;LogFileName=results.trx"
+          --results-directory TestResults
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-test-results
+          path: TestResults
+          if-no-files-found: ignore
+
+      # The installer's version is a hand-maintained #define; fail the release if it drifted from
+      # the tag instead of publishing a setup named for the wrong version.
+      - name: Check the installer version matches the tag
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $iss = Get-Content installer/PoolTournamentManager.iss -Raw
+          if ($iss -notmatch '#define MyAppVersion "([^"]+)"') {
+            throw "Could not read MyAppVersion from installer/PoolTournamentManager.iss"
+          }
+          $version = $Matches[1]
+          if ($version -ne $tag) {
+            throw "Installer version $version does not match tag $tag - bump the .iss before tagging."
+          }
+          Write-Host "Installer version $version matches tag $tag."
+
+      - name: Publish self-contained single file
+        run: >
+          dotnet publish src/PoolTournamentManager.App/PoolTournamentManager.App.csproj
+          --configuration Release --runtime win-x64 --self-contained true
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          --output publish/win-x64
+
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Compile installer
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PoolTournamentManager.iss'
+
+      - name: Attach the installer to a GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $setup = "installer/output/PoolTournamentManager-Setup-v$version.exe"
+          if (-not (Test-Path $setup)) { throw "Installer not found: $setup" }
+
+          gh release view $tag 2>$null | Out-Null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $setup --clobber
+          } else {
+            gh release create $tag $setup --title "$tag" --generate-notes
+          }
+          Write-Host "Published $setup to release $tag."

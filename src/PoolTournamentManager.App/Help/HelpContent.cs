@@ -154,6 +154,11 @@ public static class HelpContentProvider
         .Sub("Display window")
         .P("Open Display Window opens a read-only, projector-friendly second window that mirrors the live bracket/standings/board, prize payouts and final results in real time, over a faded ball graphic matching the game. Everything on it is purely for the audience to watch — all control stays on this tab.")
         .B("Full Screen (or press F11) hides the window chrome and fills the whole screen for projecting to the room; press Esc or the button again to return to a normal window.")
+        .Sub("Your data and backups")
+        .P("Players, teams and tournaments are stored in a database in your Windows AppData folder, not next to the app, so upgrading or reinstalling never touches them. The Backups button in the app header (next to About) shows the copies the app keeps and lets you restore one.")
+        .B("A copy is saved automatically every time the app starts, before any upgrade touches your data, and the five most recent copies are kept.")
+        .B("Back up now takes an extra copy on demand (e.g. before a risky change), and Open backup folder shows the files so you can copy one to another drive.")
+        .B("Restore selected… replaces your current players and tournaments with the chosen copy. The app saves the data it is replacing first, then closes so the restored data can be loaded - reopen it to continue.")
         .Build());
 
     /// <summary>Tiny fluent helper so each document above reads as an ordered outline rather than a

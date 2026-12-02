@@ -1,0 +1,228 @@
+using System.Globalization;
+using Microsoft.Data.Sqlite;
+
+namespace PoolTournamentManager.Data.Persistence;
+
+/// <summary>One timestamped copy of the database in the backups folder.</summary>
+public sealed record DatabaseBackupFile(string Path, DateTime CreatedUtc, long SizeBytes)
+{
+    public string FileName => System.IO.Path.GetFileName(Path);
+
+    public string CreatedDisplay => CreatedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+
+    public string SizeDisplay => SizeBytes >= 1024 * 1024
+        ? $"{SizeBytes / 1024d / 1024d:0.0} MB"
+        : $"{Math.Max(1, SizeBytes / 1024)} KB";
+}
+
+/// <summary>
+/// Protects the SQLite database with timestamped copies and restores one on demand. The app runs
+/// this before migrations at startup (a bad migration is the failure that would otherwise destroy
+/// the season's data) and the Backups window exposes the same service for manual backups/restores.
+///
+/// Copies are made with SQLite's online backup API rather than <see cref="System.IO.File.Copy(string,string)"/>:
+/// in WAL mode committed pages can still live in the -wal file, so a file copy can produce a backup
+/// that is missing the most recent results.
+/// </summary>
+public sealed class DatabaseBackupService
+{
+    public const int DefaultKeepCount = 5;
+
+    private const string FilePrefix = "tournaments-";
+    private const string FileSearchPattern = FilePrefix + "*.db";
+
+    public DatabaseBackupService(string databasePath, int keepCount = DefaultKeepCount)
+    {
+        if (string.IsNullOrWhiteSpace(databasePath))
+        {
+            throw new ArgumentException("A database path is required.", nameof(databasePath));
+        }
+
+        if (keepCount < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(keepCount), "Keep at least one backup.");
+        }
+
+        DatabasePath = databasePath;
+        KeepCount = keepCount;
+    }
+
+    public string DatabasePath { get; }
+
+    /// <summary>How many copies are kept; older ones are pruned after each backup.</summary>
+    public int KeepCount { get; }
+
+    public string BackupDirectory =>
+        Path.Combine(Path.GetDirectoryName(Path.GetFullPath(DatabasePath))!, "backups");
+
+    /// <summary>
+    /// Copies the database into the backups folder and prunes old copies. Returns null when there is
+    /// no database yet (a fresh install has nothing worth protecting, and inspecting it must not
+    /// create an empty file).
+    /// </summary>
+    public DatabaseBackupFile? CreateBackup(DateTime? nowUtc = null)
+    {
+        if (!File.Exists(DatabasePath))
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(BackupDirectory);
+        var createdUtc = nowUtc ?? DateTime.UtcNow;
+        var path = NextFreePath(createdUtc);
+
+        // Pooling is off for these two connections: a pooled destination handle would keep the new
+        // backup file locked after Dispose, so pruning (and a later restore) couldn't touch it.
+        using (var source = new SqliteConnection(ConnectionString(DatabasePath)))
+        using (var destination = new SqliteConnection(ConnectionString(path)))
+        {
+            source.Open();
+            destination.Open();
+            source.BackupDatabase(destination);
+        }
+
+        Prune();
+        return new DatabaseBackupFile(path, createdUtc, new FileInfo(path).Length);
+    }
+
+    /// <summary>Existing backups, newest first.</summary>
+    public IReadOnlyList<DatabaseBackupFile> ListBackups()
+    {
+        if (!Directory.Exists(BackupDirectory))
+        {
+            return Array.Empty<DatabaseBackupFile>();
+        }
+
+        // Order by the timestamp in the file name, not the filesystem mtime: several copies can be
+        // written inside one second (startup backup plus a manual one), and mtime can't separate them.
+        return Directory.EnumerateFiles(BackupDirectory, FileSearchPattern)
+            .Select(p => new FileInfo(p))
+            .Select(f => new DatabaseBackupFile(f.FullName, StampOf(f), f.Length))
+            .OrderByDescending(b => b.CreatedUtc)
+            .ThenByDescending(b => b.FileName, StringComparer.Ordinal)
+            .ToList();
+    }
+
+    private static DateTime StampOf(FileInfo file)
+    {
+        var name = Path.GetFileNameWithoutExtension(file.Name);
+        var stamp = name.Length >= FilePrefix.Length + 15
+            ? name.Substring(FilePrefix.Length, 15)
+            : null;
+        return stamp is not null && DateTime.TryParseExact(
+            stamp, "yyyyMMdd-HHmmss", CultureInfo.InvariantCulture,
+            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var parsed)
+            ? parsed
+            : file.LastWriteTimeUtc;
+    }
+
+    /// <summary>
+    /// Replaces the live database with a backup. Refuses a file that isn't an intact copy of this
+    /// app's database, and takes a safety backup of the current data first, so a mistaken restore
+    /// can itself be undone. The caller must make sure nothing has the database open (in the app,
+    /// that means exiting and reopening after the restore).
+    /// </summary>
+    public void Restore(string backupPath)
+    {
+        if (!File.Exists(backupPath))
+        {
+            throw new FileNotFoundException("That backup file no longer exists.", backupPath);
+        }
+
+        ValidateBackup(backupPath);
+        CreateBackup(); // safety net for the data being replaced
+
+        // The app's DbContext keeps pooled connections to the live file, and Windows won't replace a
+        // file another handle has open. Clearing the pools releases those handles; the caller must
+        // then restart the app, because the DbContext is looking at the old file contents.
+        SqliteConnection.ClearAllPools();
+
+        // A stale -wal/-shm belongs to the database being replaced; leaving it next to the restored
+        // file would let SQLite replay pages from the old database into the new one.
+        DeleteSidecarFiles(DatabasePath);
+        File.Copy(backupPath, DatabasePath, overwrite: true);
+    }
+
+    private static string ConnectionString(string path) => new SqliteConnectionStringBuilder
+    {
+        DataSource = path,
+        Pooling = false,
+    }.ToString();
+
+    private static void ValidateBackup(string backupPath)
+    {
+        try
+        {
+            using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = backupPath,
+                Mode = SqliteOpenMode.ReadOnly,
+                Pooling = false,
+            }.ToString());
+            connection.Open();
+
+            using var integrity = connection.CreateCommand();
+            integrity.CommandText = "PRAGMA integrity_check;";
+            var result = integrity.ExecuteScalar() as string;
+            if (!string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidOperationException($"That backup failed its integrity check ({result}).");
+            }
+
+            // A well-formed but unrelated SQLite file must not be copied over the app's database.
+            using var table = connection.CreateCommand();
+            table.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Tournaments';";
+            if (Convert.ToInt64(table.ExecuteScalar()) == 0)
+            {
+                throw new InvalidOperationException("That file isn't a Pool Tournament Manager backup.");
+            }
+        }
+        catch (SqliteException ex)
+        {
+            throw new InvalidOperationException("That file isn't a readable database backup.", ex);
+        }
+    }
+
+    private static void DeleteSidecarFiles(string databasePath)
+    {
+        foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
+        {
+            var sidecar = databasePath + suffix;
+            if (File.Exists(sidecar))
+            {
+                File.Delete(sidecar);
+            }
+        }
+    }
+
+    private string NextFreePath(DateTime createdUtc)
+    {
+        // UTC in the file name: it sorts correctly and doesn't shift with the machine's time zone.
+        var stamp = createdUtc.ToString("yyyyMMdd-HHmmss");
+        var candidate = Path.Combine(BackupDirectory, $"{FilePrefix}{stamp}.db");
+        for (var n = 2; File.Exists(candidate); n++)
+        {
+            candidate = Path.Combine(BackupDirectory, $"{FilePrefix}{stamp}-{n}.db");
+        }
+
+        return candidate;
+    }
+
+    private void Prune()
+    {
+        foreach (var stale in ListBackups().Skip(KeepCount))
+        {
+            try
+            {
+                File.Delete(stale.Path);
+            }
+            catch (IOException)
+            {
+                // A file we can't delete (locked, read-only) is harmless; it just stays one cycle longer.
+            }
+            catch (UnauthorizedAccessException)
+            {
+            }
+        }
+    }
+}

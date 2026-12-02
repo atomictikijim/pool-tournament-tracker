@@ -6,6 +6,7 @@ using PoolTournamentManager.App.Help;
 using PoolTournamentManager.App.Services;
 using PoolTournamentManager.App.ViewModels;
 using PoolTournamentManager.Core.Entities;
+using PoolTournamentManager.Data.Persistence;
 
 namespace PoolTournamentManager.App;
 
@@ -249,6 +250,16 @@ public partial class MainWindow : Window
 
     /// <summary>Opens the app-wide About modal. The button lives in the header, so this is reachable
     /// from every tab.</summary>
+    /// <summary>Opens the app-wide Backup manager: timestamped copies plus restore. Header-level, like
+    /// About, because it applies to all data rather than one tab.</summary>
+    private void BackupsButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var viewModel = new BackupsViewModel(
+            new DatabaseBackupService(PoolTournamentDbContextFactory.GetDefaultDatabasePath()));
+        var window = new BackupWindow(viewModel, _themeService) { Owner = this };
+        window.ShowDialog();
+    }
+
     private void AboutButton_OnClick(object sender, RoutedEventArgs e)
     {
         var window = new AboutWindow(_themeService) { Owner = this };

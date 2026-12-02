@@ -14,6 +14,7 @@ covering every tab, button, and format the app supports.
 7. [The tournament formats explained](#7-the-tournament-formats-explained)
 8. [The Display window](#8-the-display-window)
 9. [Appearance](#9-appearance)
+10. [Your data, backups and restoring](#10-your-data-backups-and-restoring)
 
 ---
 
@@ -622,3 +623,30 @@ audience to watch. All control of the tournament itself stays on the main Tourna
 The app automatically matches your Windows light/dark mode setting and updates
 instantly if you change it in Windows — there is nothing to configure in the app
 itself.
+
+## 10. Your data, backups and restoring
+
+Players, teams and tournaments live in a single SQLite database in
+`%LOCALAPPDATA%\PoolTournamentManager` (`tournaments.db`), not next to the exe, so
+upgrading or reinstalling the app never touches your data.
+
+**Automatic backups.** Each time the app starts it first saves a timestamped copy of the
+database to a `backups` folder beside it, *before* any upgrade step runs. The five most
+recent copies are kept and older ones are deleted automatically, so the folder can't grow
+without limit. The copy is taken with SQLite's online backup, which includes results still
+sitting in the write-ahead log — a plain file copy can miss those.
+
+**The Backups window.** Click **Backups** in the app header (next to **About**, so it is
+reachable from every tab):
+
+- **Back up now** — take an extra copy immediately, e.g. before a risky re-draw or a
+  large roster change.
+- **Restore selected…** — replace your current data with the highlighted copy. The app
+  asks for confirmation, saves the data it is about to replace as another backup, then
+  closes; reopen the app to use the restored data. A file that isn't an intact Pool
+  Tournament Manager backup is refused rather than copied over your database.
+- **Open backup folder** — shows the copies in File Explorer so you can move one to
+  another drive or memory stick.
+
+Because the data being replaced is saved first, a restore made by mistake can be undone
+by restoring the newest backup the restore itself created.

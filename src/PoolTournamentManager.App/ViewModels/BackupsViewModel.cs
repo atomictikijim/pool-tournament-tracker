@@ -1,0 +1,82 @@
+using System.Collections.ObjectModel;
+using System.Linq;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using PoolTournamentManager.Data.Persistence;
+
+namespace PoolTournamentManager.App.ViewModels;
+
+/// <summary>
+/// The Backups window's state: the timestamped copies on disk, which one is selected, and the two
+/// actions. The window code-behind owns the confirmation dialogs and the restart after a restore,
+/// so this stays a plain view model that can be unit tested against a temp folder.
+/// </summary>
+public partial class BackupsViewModel : ObservableObject
+{
+    private readonly DatabaseBackupService _service;
+
+    public BackupsViewModel(DatabaseBackupService service)
+    {
+        _service = service;
+        Refresh();
+    }
+
+    public ObservableCollection<DatabaseBackupFile> Backups { get; } = new();
+
+    [ObservableProperty]
+    private DatabaseBackupFile? _selectedBackup;
+
+    /// <summary>Drives the Restore button's enabled state (nothing selected, nothing to restore).</summary>
+    public bool HasSelection => SelectedBackup is not null;
+
+    partial void OnSelectedBackupChanged(DatabaseBackupFile? value) => OnPropertyChanged(nameof(HasSelection));
+
+    [ObservableProperty]
+    private string? _statusMessage;
+
+    public string DatabasePath => _service.DatabasePath;
+
+    public string BackupFolder => _service.BackupDirectory;
+
+    /// <summary>Reloads the list, keeping the same backup selected when it still exists.</summary>
+    public void Refresh()
+    {
+        var selectedPath = SelectedBackup?.Path;
+        Backups.Clear();
+        foreach (var backup in _service.ListBackups())
+        {
+            Backups.Add(backup);
+        }
+
+        SelectedBackup = Backups.FirstOrDefault(b => b.Path == selectedPath) ?? Backups.FirstOrDefault();
+
+        if (Backups.Count == 0)
+        {
+            StatusMessage = "No backups yet. One is made automatically each time the app starts.";
+        }
+    }
+
+    [RelayCommand]
+    private void BackupNow()
+    {
+        var backup = _service.CreateBackup();
+        Refresh();
+        StatusMessage = backup is null
+            ? "There's no database to back up yet."
+            : $"Backed up to {backup.FileName}.";
+    }
+
+    /// <summary>Replaces the live database with the selected backup; throws if the file is bad.</summary>
+    public void RestoreSelected()
+    {
+        if (SelectedBackup is null)
+        {
+            return;
+        }
+
+        var restored = SelectedBackup.FileName;
+        _service.Restore(SelectedBackup.Path);
+        Refresh();
+        StatusMessage = $"Restored {restored}. A safety copy of the previous data is in the list.";
+    }
+}

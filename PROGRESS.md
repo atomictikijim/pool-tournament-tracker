@@ -5,6 +5,24 @@ the top of each section.
 
 ## Current status
 
+v0.39 complete: **Automatic database backups with a one-click restore.** The app copies
+`tournaments.db` into `%LOCALAPPDATA%\PoolTournamentManagerackups` before migrations run at
+startup, keeps the five newest copies, and exposes the same service through a **Backups** button
+in the app header. `DatabaseBackupService` uses SQLite's online backup API rather than `File.Copy`,
+so copies include pages still sitting in the WAL file; `Restore` validates the chosen file
+(`PRAGMA integrity_check` plus a `Tournaments` table check), takes a safety copy of the data it
+replaces, clears pooled connections and deletes stale -wal/-shm sidecars before overwriting, and
+the window then closes the app so the restored file is loaded fresh. A failed backup can never
+block startup (it is logged and startup continues). Pruning covers the connection-pooling trap the
+tests surfaced: the backup connections set `Pooling=false`, otherwise the new file stays locked
+and `File.Delete` silently fails. Tests: 7 Data (`DatabaseBackupTests` - WAL content, pruning,
+ordering, restore with safety copy, refusing foreign and garbage files) and 3 App
+(`BackupsViewModelTests`). Also adds `.github/workflows/release.yml`: pushing a `v*` tag now
+restores, tests, publishes the self-contained exe, verifies the `.iss` version matches the tag,
+compiles the Inno Setup installer and attaches it to the GitHub Release. Version synced to 0.39;
+FUNCTIONS.md gained Section 10 ("Your data, backups and restoring"), and the README feature list
+and in-app Tournament help were updated.
+
 v0.38 complete: four bug fixes, each with regression tests. **Add Entrant no longer
 disappears when the only completed matches are first-round byes** - a bye is materialized as a
 Completed match at generation time, so `ComputeCanAddEntrant`'s "has anything been played?" check now

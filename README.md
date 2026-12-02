@@ -65,6 +65,11 @@ live results on a second screen.
 - **Second-screen Display window.** A read-only, projector-friendly window mirroring
   the live bracket/standings/rotation board and final results, for the room to watch —
   with a one-key (F11) full-screen mode for projecting.
+- **Automatic backups and restore.** A timestamped copy of the database is saved before
+  every startup (the last five are kept), and a **Backups** button in the header takes an
+  extra copy on demand, restores an earlier one (the replaced data is kept as a safety
+  copy), or opens the folder. Everything stays under `%LOCALAPPDATA%`, never beside the
+  exe.
 - **Built-in contextual help.** Every tab has a **?** button that opens a pop-up guide
   for that tab, so the instructions are available right inside the app.
 - **About box.** An **About** button in the header (on every screen) shows the app

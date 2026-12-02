@@ -1,0 +1,207 @@
+using Microsoft.Data.Sqlite;
+using PoolTournamentManager.Data.Persistence;
+
+namespace PoolTournamentManager.Data.Tests;
+
+/// <summary>
+/// Covers the safety net around the database: timestamped copies made with SQLite's online backup
+/// API (so WAL content is included), pruning, and a restore that validates the file and keeps the
+/// replaced data recoverable.
+/// </summary>
+public class DatabaseBackupTests : IDisposable
+{
+    private readonly string _directory =
+        Path.Combine(Path.GetTempPath(), $"ptm-backup-{Guid.NewGuid():N}");
+
+    private string DatabasePath => Path.Combine(_directory, "tournaments.db");
+
+    public DatabaseBackupTests()
+    {
+        Directory.CreateDirectory(_directory);
+    }
+
+    private static void Execute(SqliteConnection connection, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
+    }
+
+    private static long Scalar(string databasePath, string sql, SqliteOpenMode mode = SqliteOpenMode.ReadOnly)
+    {
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = databasePath,
+            Mode = mode,
+        }.ToString());
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = sql;
+        return Convert.ToInt64(command.ExecuteScalar());
+    }
+
+    [Fact]
+    public void CreateBackup_WhenNoDatabaseExists_ReturnsNullAndWritesNothing()
+    {
+        var service = new DatabaseBackupService(DatabasePath);
+
+        var backup = service.CreateBackup();
+
+        Assert.Null(backup);
+        Assert.False(Directory.Exists(service.BackupDirectory));
+    }
+
+    [Fact]
+    public void CreateBackup_IncludesCommittedRowsStillSittingInTheWalFile()
+    {
+        // A connection left open in WAL mode keeps the newest row in the -wal sidecar, which is the
+        // case a plain File.Copy would silently miss.
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "PRAGMA journal_mode=WAL;");
+            Execute(live, "CREATE TABLE WalProbe (Id INTEGER PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "INSERT INTO WalProbe (Name) VALUES ('uncheckpointed');");
+
+            Assert.True(File.Exists(DatabasePath + "-wal"));
+
+            var service = new DatabaseBackupService(DatabasePath);
+            var backup = service.CreateBackup(new DateTime(2026, 12, 2, 15, 30, 45, DateTimeKind.Utc));
+
+            Assert.NotNull(backup);
+            Assert.Equal("tournaments-20261202-153045.db", backup!.FileName);
+            Assert.Equal(1, Scalar(backup.Path, "SELECT COUNT(*) FROM WalProbe;"));
+        }
+    }
+
+    [Fact]
+    public void CreateBackup_KeepsTheConfiguredNumberOfCopiesAndPrunesTheOldest()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Probe (Id INTEGER PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath, keepCount: 3);
+        var times = new[]
+        {
+            new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 2, 10, 1, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 2, 10, 2, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 2, 10, 3, 0, DateTimeKind.Utc),
+            new DateTime(2026, 12, 2, 10, 4, 0, DateTimeKind.Utc),
+        };
+        foreach (var time in times)
+        {
+            service.CreateBackup(time);
+        }
+
+        var remaining = service.ListBackups();
+
+        Assert.Equal(3, remaining.Count);
+        Assert.Equal(
+            new[] { "tournaments-20261202-100400.db", "tournaments-20261202-100300.db", "tournaments-20261202-100200.db" },
+            remaining.Select(b => b.FileName));
+    }
+
+    [Fact]
+    public void ListBackups_ReturnsNewestFirst()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Probe (Id INTEGER PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        service.CreateBackup(new DateTime(2026, 12, 2, 9, 0, 0, DateTimeKind.Utc));
+        service.CreateBackup(new DateTime(2026, 12, 2, 11, 0, 0, DateTimeKind.Utc));
+
+        var backups = service.ListBackups();
+
+        Assert.Equal(2, backups.Count);
+        Assert.Equal("tournaments-20261202-110000.db", backups[0].FileName);
+        Assert.Equal("tournaments-20261202-090000.db", backups[1].FileName);
+    }
+
+    [Fact]
+    public void Restore_ReplacesTheLiveDatabaseAndKeepsASafetyCopyOfTheReplacedData()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "INSERT INTO Tournaments (Id, Name) VALUES ('a', 'Before');");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc));
+        Assert.NotNull(backup);
+
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "INSERT INTO Tournaments (Id, Name) VALUES ('b', 'After');");
+        }
+
+        service.Restore(backup!.Path);
+
+        Assert.Equal(1, Scalar(DatabasePath, "SELECT COUNT(*) FROM Tournaments;"));
+        Assert.Equal(1, Scalar(DatabasePath, "SELECT COUNT(*) FROM Tournaments WHERE Name = 'Before';"));
+        // The state that was replaced is recoverable, not lost.
+        Assert.Equal(2, service.ListBackups().Count);
+    }
+
+    [Fact]
+    public void Restore_RejectsAFileThatIsNotOneOfOurBackups()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY);");
+        }
+
+        var foreign = Path.Combine(_directory, "not-ours.db");
+        using (var connection = new SqliteConnection($"Data Source={foreign}"))
+        {
+            connection.Open();
+            Execute(connection, "CREATE TABLE SomethingElse (Id INTEGER PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+
+        var error = Assert.Throws<InvalidOperationException>(() => service.Restore(foreign));
+        Assert.Contains("Pool Tournament Manager backup", error.Message);
+    }
+
+    [Fact]
+    public void Restore_RejectsGarbageInsteadOfCopyingItOverTheDatabase()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY);");
+        }
+
+        var junk = Path.Combine(_directory, "junk.db");
+        File.WriteAllText(junk, "this is not a database");
+
+        var service = new DatabaseBackupService(DatabasePath);
+
+        Assert.Throws<InvalidOperationException>(() => service.Restore(junk));
+        Assert.Equal(0, Scalar(DatabasePath, "SELECT COUNT(*) FROM Tournaments;"));
+    }
+
+    public void Dispose()
+    {
+        SqliteConnection.ClearAllPools();
+        try
+        {
+            Directory.Delete(_directory, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+    }
+}

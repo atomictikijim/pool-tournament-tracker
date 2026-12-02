@@ -25,6 +25,11 @@ public partial class App : Application
         _serviceProvider = services.BuildServiceProvider();
         _appScope = _serviceProvider.CreateScope();
 
+        // Copy the database before migrations touch it: a bad migration is the one failure that
+        // would take the season's data with it. A backup problem must never block startup, so
+        // TryCreateStartupBackup logs and continues.
+        TryCreateStartupBackup();
+
         var dbContext = _appScope.ServiceProvider.GetRequiredService<PoolTournamentDbContext>();
         dbContext.Database.Migrate();
 
@@ -102,6 +107,20 @@ public partial class App : Application
             current = current.InnerException;
         }
         return current.Message;
+    }
+
+    /// <summary>Timestamped copy in %LOCALAPPDATA%\PoolTournamentManager\backups (never throws).</summary>
+    private static void TryCreateStartupBackup()
+    {
+        try
+        {
+            var databasePath = PoolTournamentDbContextFactory.GetDefaultDatabasePath();
+            new DatabaseBackupService(databasePath).CreateBackup();
+        }
+        catch (Exception ex)
+        {
+            LogException(ex);
+        }
     }
 
     private static void LogException(Exception exception)
