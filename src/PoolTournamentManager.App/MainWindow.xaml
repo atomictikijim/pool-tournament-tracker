@@ -148,6 +148,15 @@
                                 Command="{Binding DataContext.ReopenMatchCommand, ElementName=TournamentRoot}"
                                 CommandParameter="{Binding}" />
                     </Grid>
+                    <!-- Where this box's loser plays next, when losing it doesn't end the entrant's
+                         tournament: the printed APA number in a modified pod ("Loser to 10") or the
+                         destination round in double elimination ("Loser to LB Round 2"). Collapsed
+                         on a box whose loser is out, so ordinary boxes keep their usual height. -->
+                    <TextBlock Text="{Binding LoserToLabel}"
+                               Visibility="{Binding HasLoserToLabel, Converter={StaticResource BoolToVisibilityConverter}}"
+                               ToolTip="Where the loser of this match plays next"
+                               FontSize="10" Margin="2,6,0,0" TextTrimming="CharacterEllipsis"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
                 </Grid>
             </Border>

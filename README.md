@@ -17,14 +17,16 @@ live results on a second screen.
   - **Double Elimination** — winners/losers brackets with a grand final and
     bracket-reset rematch if the losers'-bracket champion wins it. The bracket runs at
     the largest power of two that fits, and any extra (lowest-seeded) entrants wait on
-    a waitlist until the field grows to the next power of two.
+    a waitlist until the field grows to the next power of two. Each box whose loser
+    drops into the losers bracket says where it goes ("Loser to LB Round 2").
   - **Modified Single Elimination** — APA's qualifier format: every entrant is
     guaranteed at least two matches before elimination is possible. The field splits
     into independent brackets of 6-8 (as evenly as possible, byes fill short brackets),
     and **each bracket crowns its own winner** — so a field of 24 produces three
     winners. Brackets never cross; entrants stay in the bracket they were drawn into.
     Each box carries the match number the APA prints in that slot (1-13, restarting per
-    bracket), so the board can be scored straight off the printed chart.
+    bracket), so the board can be scored straight off the printed chart. Each box also
+    names where its loser plays next ("Loser to 10").
     Winners are listed as "Qualified" (it's a qualifier for higher-level play, so there
     is no prize pool). Needs a count that divides into brackets of 6-8 (6-8, 12-16,
     18-24, 25-32, ...).

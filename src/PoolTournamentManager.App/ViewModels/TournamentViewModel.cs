@@ -501,7 +501,9 @@ public partial class TournamentViewModel : ObservableObject
     // Same tree layout as the read-only Display window, but with taller boxes so each match can
     // carry inline score inputs + a Report control. Rebuilt whenever the shared round data changes.
     private const double EditableBoxWidth = 250;
-    private const double EditableBoxHeight = 108;
+    // Tall enough for the two player lines, the action row and - on a box whose loser plays on -
+    // the "Loser to ..." helper line under it (see MatchRowViewModel.LoserToLabel).
+    private const double EditableBoxHeight = 126;
     private const double EditableRowGap = 18;
 
     private const double MinBracketZoom = 0.15;

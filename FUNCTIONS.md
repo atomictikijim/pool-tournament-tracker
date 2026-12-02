@@ -559,7 +559,9 @@ the new size and everyone plays. Waitlisted entrants take no finishing place and
 no entry fee while they wait; adding entrants is only possible before the first match
 starts.
 
-### Modified Single Elimination
+Every box whose loser plays on carries a helper line at its foot saying where that
+loser goes ("Loser to LB Round 2"); a box with no such line eliminates whoever loses
+it.
 
 APA's **qualifier** format — a shorter, faster alternative to Double Elimination that
 still guarantees everyone at least two matches. It's designed to qualify entrants for
@@ -607,7 +609,10 @@ slot** - 1-4 for Round 1, 5-6 for the Round-1 losers, 7-8 for Winners Round 2, 9
 the crossed drops, 11-12 for the Final Four and 13 for the bracket final - and the
 numbers restart in each bracket, so a director can call matches straight off the
 printed chart. The badge sits in the box's top-left corner and only appears for this
-format; the Display window shows the same numbers.
+format; the Display window shows the same numbers. Each box whose loser plays on also
+carries a helper line at its foot naming where that loser goes ("Loser to 10"), so
+the drop is visible before the match is played; a box with no such line eliminates
+whoever loses it.
 
 ### Round Robin
 

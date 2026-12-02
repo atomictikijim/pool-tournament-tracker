@@ -247,14 +247,19 @@ public partial class TournamentStateService : ObservableObject
         {
             var matchRows = group
                 .OrderBy(n => n.PositionInRound)
-                .Select(n => n.Match is not null
-                    ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
-                      { ApaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n) }
-                    : new MatchRowViewModel(
-                        n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
-                        n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
-                        tournament.SeedingRatingSystem)
-                      { ApaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n) })
+                .Select(n =>
+                {
+                    var apaMatchNumber = BracketGenerationService.ApaMatchNumber(bracket, n);
+                    var loserToLabel = BuildLoserToLabel(bracket, n);
+                    return n.Match is not null
+                        ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel }
+                        : new MatchRowViewModel(
+                            n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
+                            n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
+                            tournament.SeedingRatingSystem)
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel };
+                })
                 .ToList();
 
             var title = BuildRoundTitle(bracket, group.Key.Side, group.Key.RoundNumber, group.Any(n => n.IsGrandFinalReset));
@@ -454,6 +459,35 @@ public partial class TournamentStateService : ObservableObject
             RoundRobinStandingsService.ComputeStandings(tournament)
                 .Select((row, index) => new StandingsRowViewModel(index + 1, row)));
         RebuildPrizePayouts(tournament);
+    }
+
+    /// <summary>
+    /// The "Loser to ..." line for a box whose loser plays on: a node with no loser destination
+    /// eliminates whoever loses it, so it gets no line at all. A modified pod is scored off the
+    /// APA's printed board, so it names the match number the loser drops into ("Loser to 10"); every
+    /// other bracket names the destination round ("Loser to LB Round 2", "Loser to Bracket Reset").
+    /// </summary>
+    private static string? BuildLoserToLabel(BracketDetail bracket, BracketNode node)
+    {
+        if (node.FeedsIntoLoserNodeId is not { } targetId)
+        {
+            return null;
+        }
+
+        var target = bracket.Nodes.FirstOrDefault(n => n.Id == targetId);
+        if (target is null)
+        {
+            return null;
+        }
+
+        if (bracket.Kind == BracketKind.ModifiedSingleElimination
+            && BracketGenerationService.ApaMatchNumber(bracket, target) is { } apaMatchNumber)
+        {
+            return $"Loser to {apaMatchNumber}";
+        }
+
+        var title = BuildRoundTitle(bracket, target.Side, target.RoundNumber, target.IsGrandFinalReset);
+        return $"Loser to {title}";
     }
 
     private static string BuildRoundTitle(BracketDetail bracket, BracketSide side, int roundNumber, bool isReset)

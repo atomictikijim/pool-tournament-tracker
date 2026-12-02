@@ -5,6 +5,24 @@ the top of each section.
 
 ## Current status
 
+v0.51.1 complete: **each bracket box whose loser plays on now says where that loser goes.**
+The bracket showed its shape but not the drop: match 7's loser quietly reappeared in box 10, and a
+double-elimination director had to know the wiring to read a box. `TournamentStateService.BuildLoserToLabel`
+follows the node's `FeedsIntoLoserNodeId` and names the destination the way that bracket is talked
+about - the printed APA match number in a modified pod ("Loser to 10"; the crossing means box 7 names
+10 and box 8 names 9) and the destination round's own title in double elimination ("Loser to LB Round
+1") - and returns null when losing that box eliminates the entrant, so the line collapses on the
+boxes that end a run and single elimination carries none at all. It sits under the action row in
+secondary 10pt text, and the operator card grew from 108px to 126px to hold it. Tests:
+`ModifiedPod_NamesTheApaNumberTheLoserDropsInto` (round 1 → 5/5/6/6, round 2 → 10/9, nothing on the
+consolation, semifinal or bracket-final boxes), `DoubleElimination_NamesTheLosersRoundTheDropLandsIn`
+and `SingleElimination_HasNoLoserLineAnywhere` - 337 total (188 Core, 14 Data, 135 App), build clean
+with 0 warnings. Verified in the running app against a throwaway database: an 8-entrant pod shows
+"Loser to 5"/"Loser to 6" under its four round-1 boxes and "Loser to 10"/"Loser to 9" under the
+crossed round-2 boxes, with nothing on the elimination boxes and no clipping. Docs: FUNCTIONS.md
+(both formats), README and the in-app Formats help. The Display window's read-only cards keep their
+compact two-line height and don't show the line.
+
 v0.51 complete: **every Modified Single Elimination box now carries the APA's printed
 match number.** v0.50 made the app *play* the printed board; a director scoring off the APA sheet
 still had to work out which of the thirteen boxes was "match 9". `BracketGenerationService.ApaMatchNumber`
