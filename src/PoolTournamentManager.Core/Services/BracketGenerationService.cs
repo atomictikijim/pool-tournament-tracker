@@ -33,6 +33,15 @@ public sealed class MatchRecordResult
     /// <summary>Bracket nodes removed along with those matches - the Grand Final decider that a
     /// changed Grand Final result had spawned.</summary>
     public IReadOnlyList<BracketNode> RemovedNodes { get; init; } = Array.Empty<BracketNode>();
+
+    /// <summary>
+    /// Bracket nodes newly added by this result - the Grand Final decider node that a losers-side
+    /// champion winning the Grand Final creates. Like <see cref="NewMatches"/> it is brand new to an
+    /// already-tracked bracket, so the caller has to register it as new explicitly; left to
+    /// change-tracking's own discovery EF treats the node as an existing row and issues an UPDATE
+    /// for one that was never inserted.
+    /// </summary>
+    public IReadOnlyList<BracketNode> NewNodes { get; init; } = Array.Empty<BracketNode>();
 }
 
 public class BracketGenerationService
@@ -620,10 +629,11 @@ public class BracketGenerationService
             }
 
             // Both now have exactly one loss, so a single decider match settles the tournament.
-            var resetMatch = CreateGrandFinalResetMatch(tournament, bracket, node, match);
+            var (resetNode, resetMatch) = CreateGrandFinalResetMatch(tournament, bracket, node, match);
             return new MatchRecordResult
             {
                 NewMatches = new[] { resetMatch },
+                NewNodes = new[] { resetNode },
                 RemovedMatches = removedMatches,
                 RemovedNodes = removedNodes
             };
@@ -971,7 +981,8 @@ public class BracketGenerationService
         return round;
     }
 
-    private Match CreateGrandFinalResetMatch(Tournament tournament, BracketDetail bracket, BracketNode grandFinalNode, Match grandFinalMatch)
+    private (BracketNode Node, Match Match) CreateGrandFinalResetMatch(
+        Tournament tournament, BracketDetail bracket, BracketNode grandFinalNode, Match grandFinalMatch)
     {
         var resetNode = new BracketNode
         {
@@ -997,7 +1008,7 @@ public class BracketGenerationService
         resetNode.Match = resetMatch;
         resetNode.MatchId = resetMatch.Id;
 
-        return resetMatch;
+        return (resetNode, resetMatch);
     }
 
     /// <summary>

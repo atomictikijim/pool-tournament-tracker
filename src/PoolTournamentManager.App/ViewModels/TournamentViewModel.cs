@@ -1575,6 +1575,13 @@ public partial class TournamentViewModel : ObservableObject
                 _tournamentRepository.TrackNew(newMatch);
             }
 
+            // A Grand Final decider comes with a brand-new bracket node; it has to be registered as
+            // new explicitly too, or EF treats it as an existing row and updates nothing.
+            foreach (var newNode in outcome.NewNodes)
+            {
+                _tournamentRepository.TrackNew(newNode);
+            }
+
             // Only a corrected score that changes the winner discards later matches; a typo fix that
             // keeps the winner comes back with nothing here and every later result stands.
             foreach (var removedMatch in outcome.RemovedMatches)
@@ -1624,10 +1631,7 @@ public partial class TournamentViewModel : ObservableObject
             }
             else if (tournament.Status == TournamentStatus.Completed)
             {
-                var championName = tournament.Format == TournamentFormat.RoundRobin
-                    ? RoundRobinStandingsService.ComputeStandings(tournament).FirstOrDefault()?.Entrant.DisplayName ?? "Unknown entrant"
-                    : tournament.Entrants.FirstOrDefault(e => e.Id == match.WinnerEntrantId)?.DisplayName ?? "Unknown entrant";
-                StatusMessage = $"{championName} wins the tournament!";
+                StatusMessage = $"{ChampionName(tournament, match)} wins the tournament!";
             }
             else
             {
@@ -1638,6 +1642,30 @@ public partial class TournamentViewModel : ObservableObject
         {
             StatusMessage = ex.Message;
         }
+    }
+
+    /// <summary>
+    /// The champion's name for the "... wins the tournament!" status line, read from the same
+    /// placement list the Final Results panel shows. That matters for a corrected Double Elimination
+    /// Grand Final: keeping the losers-side champion as its winner keeps the decider it had already
+    /// created, and the decider - not the Grand Final - is what decided the event, so naming this
+    /// match's winner would name the runner-up. Round Robin reads its standings; a format with no
+    /// placement list falls back to the winner of the match just finished.
+    /// </summary>
+    private static string ChampionName(Tournament tournament, Match match)
+    {
+        if (tournament.Format == TournamentFormat.RoundRobin)
+        {
+            return RoundRobinStandingsService.ComputeStandings(tournament).FirstOrDefault()?.Entrant.DisplayName
+                ?? "Unknown entrant";
+        }
+
+        var champion = PrizePayoutService.ComputeFinalResults(tournament)
+            .FirstOrDefault(row => row.PlaceRangeStart == 1)?.Entrant.DisplayName;
+
+        return champion
+            ?? tournament.Entrants.FirstOrDefault(e => e.Id == match.WinnerEntrantId)?.DisplayName
+            ?? "Unknown entrant";
     }
 
     /// <summary>

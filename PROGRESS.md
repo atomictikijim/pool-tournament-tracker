@@ -5,6 +5,29 @@ the top of each section.
 
 ## Current status
 
+v0.45 complete: **The Double Elimination Grand Final's decider now saves, and the champion named is
+whoever actually won the event.** Playing a Grand Final that the losers-side champion wins creates
+the "Bracket Reset" decider as a brand-new `BracketNode` plus `Match`. The match was passed back
+through `TrackNew`, but the node was not: left to change tracking's own discovery of a new entity in
+an already-loaded `Bracket.Nodes` collection, EF Core marked it **Modified** rather than Added and
+issued an UPDATE for a row that had never been inserted - SQLite reports "expected to affect 1 row(s),
+but actually affected 0", so the save threw `DbUpdateConcurrencyException` and the decider was never
+created. Nothing had exercised that path through the real repository before (the Core suite builds
+brackets in memory); it surfaced while writing the Double Elimination click-through checklist.
+`MatchRecordResult` now reports `NewNodes` alongside `NewMatches`, `CreateGrandFinalResetMatch`
+returns the node it made, and `FinishMatchAsync` registers it with `TrackNew` so the INSERT happens.
+Second, smaller fix in the same path: the "... wins the tournament!" status line named
+`match.WinnerEntrantId` of whichever match was just finished, which for a corrected Grand Final that
+keeps its already-played decider is the *runner-up* - it now reads
+`PrizePayoutService.ComputeFinalResults` (the placement list Final Results shows, which for Double
+Elimination takes the completed decider as the deciding match), falling back to the finished match's
+winner only when a format has no placement list. Tests: +1 App
+(`CorrectingTheGrandFinal_ThatKeepsItsPlayedDecider_KeepsItAndNamesItsWinner` plays a full
+four-player Double Elimination event through the view-model and a real SQLite file - it fails on the
+save without the node fix and on the champion name without the second one) for 291 total (180 Core,
+14 Data, 97 App). Docs: FUNCTIONS.md and the in-app help already describe the decider and the
+correction behaviour; it now actually persists and names the right player. Version synced to 0.45.
+
 v0.44.1 complete: **A reopened match shows its recorded duration, not a clock that looks like it's
 still running.** v0.44 made reopening non-destructive, which left the reopened match In Progress
 with its original `StartedAtUtc` and `FinishedAtUtc`. That mattered on screen: the in-progress
