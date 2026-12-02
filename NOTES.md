@@ -3,6 +3,25 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-02 — Palette colours need measuring, not eyeballing
+
+**Issue:** BCA Classic shipped with `AccentPrimaryBrush` `#FFFFFF` and `TextPrimaryBrush` `#F5F5F5` -
+a 1.09:1 pair. Every brush was present, the scheme "worked", and the only symptom was emphasis not
+reading as emphasis: a winning name and a selected tab looked like ordinary text. That's the failure
+mode colour pickers hide - two swatches look different side by side and identical as 12px text.
+
+**Fix:** Body text dropped two steps (`#B4B4B4`/`#8C8C8C`) so the accent stays the brightest thing in
+the scheme at 2.07:1, and `PaletteDictionaryTests` now measures every palette: WCAG contrast for the
+caption-on-accent pair and body/secondary text on their real backgrounds, plus an accent-vs-body-text
+separation rule (1.5:1 contrast *or* 0.30 saturation difference). The "or saturation" half matters:
+a bright accent on a dark scheme can never get more than ~1.4:1 over near-white body text (the
+Nineball Tour's yellow vs `#F7F7F5` measures 1.33), so a contrast-only rule would either fail a
+genuinely fine scheme or push everyone towards mid-grey accents.
+
+**General rule for this app:** if a palette brush is used as a *foreground* for emphasis, check it
+against `TextPrimaryBrush`, not just against the background - and if the scheme is monochrome, keep
+body text well below the accent's lightness rather than dimming the accent.
+
 ## 2026-12-02 — A missing palette brush fails silently, so pin the key set with a test
 
 **Context:** The app went from two palettes to eight (v0.46-0.47). The dangerous failure mode isn't a

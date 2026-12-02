@@ -4,12 +4,14 @@ using PoolTournamentManager.App.Services;
 namespace PoolTournamentManager.App.Tests;
 
 /// <summary>
-/// Guards the one thing about a palette that can't be checked by using the app: that every scheme
-/// defines exactly the same brush keys. Every themed surface is a <c>DynamicResource</c>, and an
-/// unresolvable <c>DynamicResource</c> fails silently - the property keeps its default value, so a
-/// scheme that's missing a brush renders black text on a transparent background in one corner of one
-/// window rather than throwing. This reads the palette XAML files as XML (no WPF Application needed)
-/// and pins the key set, so a scheme added later can't ship incomplete.
+/// Guards the things about a palette that can't be checked by using the app: that every scheme
+/// defines exactly the same brush keys, and that its colours are actually readable. Every themed
+/// surface is a <c>DynamicResource</c>, and an unresolvable key fails silently - the property keeps
+/// its default, so a scheme missing a brush renders black text on a transparent background in one
+/// corner of one window rather than throwing. Colour values have a matching trap: a palette can
+/// declare every brush and still be unreadable (an accent the same shade as the body text), which
+/// only shows up when someone looks at that scheme. This reads the palette XAML as XML (no WPF
+/// Application needed) and checks both.
 /// </summary>
 public class PaletteDictionaryTests
 {
@@ -18,7 +20,7 @@ public class PaletteDictionaryTests
     [Fact]
     public void EveryPalette_DefinesExactlyTheSameBrushKeys()
     {
-        var palettes = PaletteKeys();
+        var palettes = Palettes();
 
         Assert.True(palettes.ContainsKey("Light"), "Themes/Palette.Light.xaml is missing.");
         Assert.True(palettes.ContainsKey("Dark"), "Themes/Palette.Dark.xaml is missing.");
@@ -34,8 +36,8 @@ public class PaletteDictionaryTests
 
         foreach (var (name, actual) in palettes)
         {
-            var missing = expected.Except(actual).OrderBy(key => key, StringComparer.Ordinal).ToArray();
-            var extra = actual.Except(expected).OrderBy(key => key, StringComparer.Ordinal).ToArray();
+            var missing = expected.Keys.Except(actual.Keys).OrderBy(key => key, StringComparer.Ordinal).ToArray();
+            var extra = actual.Keys.Except(expected.Keys).OrderBy(key => key, StringComparer.Ordinal).ToArray();
 
             Assert.True(
                 missing.Length == 0,
@@ -52,7 +54,7 @@ public class PaletteDictionaryTests
     public void EveryThemeMode_ResolvesToAPaletteFileWithTheSameKeys(bool windowsIsLight)
     {
         var directory = ThemeDirectory();
-        var expected = LoadKeys(Path.Combine(directory, "Palette.Light.xaml"));
+        var expected = LoadBrushes(Path.Combine(directory, "Palette.Light.xaml"));
 
         foreach (var mode in Enum.GetValues<ThemeMode>())
         {
@@ -61,7 +63,7 @@ public class PaletteDictionaryTests
 
             Assert.True(File.Exists(path), $"ThemeMode.{mode} resolves to {source}, which does not exist.");
             Assert.True(
-                expected.SetEquals(LoadKeys(path)),
+                expected.Keys.ToHashSet(StringComparer.Ordinal).SetEquals(LoadBrushes(path).Keys),
                 $"ThemeMode.{mode} resolves to {source}, whose brush keys differ from Themes/Palette.Light.xaml.");
         }
     }
@@ -85,27 +87,125 @@ public class PaletteDictionaryTests
         }
     }
 
-    private static Dictionary<string, HashSet<string>> PaletteKeys()
+    /// <summary>Text has to stay readable on the surfaces it actually sits on, and the caption on an
+    /// accent-filled control (buttons, the selected tab) has to stay readable on the accent itself.
+    /// Thresholds are WCAG AA: 4.5:1 for body text, 3:1 for secondary/caption text.</summary>
+    [Fact]
+    public void EveryPalette_HasReadableTextAndCaptionPairs()
     {
-        var result = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+        foreach (var (name, brushes) in Palettes())
+        {
+            AssertContrastAtLeast(name, brushes, "AccentPrimaryTextBrush", "AccentPrimaryBrush", 4.5);
+            AssertContrastAtLeast(name, brushes, "TextPrimaryBrush", "AppBackgroundBrush", 4.5);
+            AssertContrastAtLeast(name, brushes, "TextPrimaryBrush", "CardBackgroundBrush", 4.5);
+            AssertContrastAtLeast(name, brushes, "TextSecondaryBrush", "CardBackgroundBrush", 3.0);
+            AssertContrastAtLeast(name, brushes, "TextSecondaryBrush", "SurfaceBackgroundBrush", 3.0);
+        }
+    }
+
+    /// <summary>The accent marks emphasis inside body text - a winning name, a section label, a
+    /// link - so it has to look different from ordinary text on the same background. Either a real
+    /// luminance step (a white accent over grey text, blue over near-black) or a strong hue/saturation
+    /// difference (the Nineball Tour's yellow over off-white) counts; the same shade twice does not.
+    /// </summary>
+    [Fact]
+    public void EveryPalette_AccentStandsApartFromBodyText()
+    {
+        foreach (var (name, brushes) in Palettes())
+        {
+            var accent = brushes["AccentPrimaryBrush"];
+            var text = brushes["TextPrimaryBrush"];
+
+            var contrast = ContrastRatio(accent, text);
+            var saturationGap = Math.Abs(Saturation(accent) - Saturation(text));
+
+            Assert.True(
+                contrast >= 1.5 || saturationGap >= 0.3,
+                $"Themes/Palette.{name}.xaml's accent and body text are too alike: contrast {contrast:0.00}:1 " +
+                $"and saturation difference {saturationGap:0.00} (need 1.5:1 or 0.30).");
+        }
+    }
+
+    private static void AssertContrastAtLeast(
+        string palette,
+        Dictionary<string, Rgb> brushes,
+        string foregroundKey,
+        string backgroundKey,
+        double minimum)
+    {
+        var ratio = ContrastRatio(brushes[foregroundKey], brushes[backgroundKey]);
+        Assert.True(
+            ratio >= minimum,
+            $"Themes/Palette.{palette}.xaml: {foregroundKey} on {backgroundKey} is only {ratio:0.00}:1 (needs {minimum}:1).");
+    }
+
+    private static Dictionary<string, Dictionary<string, Rgb>> Palettes()
+    {
+        var result = new Dictionary<string, Dictionary<string, Rgb>>(StringComparer.Ordinal);
         foreach (var path in Directory.GetFiles(ThemeDirectory(), "Palette.*.xaml"))
         {
             var file = Path.GetFileNameWithoutExtension(path); // "Palette.Slate"
-            result[file["Palette.".Length..]] = LoadKeys(path);
+            result[file["Palette.".Length..]] = LoadBrushes(path);
         }
 
         return result;
     }
 
-    /// <summary>Every <c>x:Key</c> declared in a palette dictionary - one per SolidColorBrush.</summary>
-    private static HashSet<string> LoadKeys(string path)
+    /// <summary>Every <c>x:Key</c> declared in a palette dictionary with the colour it paints.</summary>
+    private static Dictionary<string, Rgb> LoadBrushes(string path)
     {
         var document = XDocument.Load(path);
-        return document.Root!.Elements()
-            .Select(element => element.Attribute(Xaml + "Key")?.Value)
-            .Where(key => !string.IsNullOrEmpty(key))
-            .Select(key => key!)
-            .ToHashSet(StringComparer.Ordinal);
+        var brushes = new Dictionary<string, Rgb>(StringComparer.Ordinal);
+
+        foreach (var element in document.Root!.Elements())
+        {
+            var key = element.Attribute(Xaml + "Key")?.Value;
+            var color = element.Attribute("Color")?.Value;
+            if (string.IsNullOrEmpty(key) || color is null)
+            {
+                continue;
+            }
+
+            brushes[key] = ParseColor(color);
+        }
+
+        return brushes;
+    }
+
+    /// <summary>"#RRGGBB" or "#AARRGGBB" (the alpha is ignored - every palette brush is opaque).</summary>
+    private static Rgb ParseColor(string value)
+    {
+        var hex = value.TrimStart('#');
+        Assert.True(hex.Length is 6 or 8, $"Unreadable colour value '{value}' in a palette dictionary.");
+
+        var offset = hex.Length - 6;
+        return new Rgb(
+            Convert.ToByte(hex.Substring(offset, 2), 16),
+            Convert.ToByte(hex.Substring(offset + 2, 2), 16),
+            Convert.ToByte(hex.Substring(offset + 4, 2), 16));
+    }
+
+    private static double ContrastRatio(Rgb first, Rgb second)
+    {
+        var lighter = Math.Max(RelativeLuminance(first), RelativeLuminance(second));
+        var darker = Math.Min(RelativeLuminance(first), RelativeLuminance(second));
+        return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    private static double RelativeLuminance(Rgb color) =>
+        (0.2126 * Linear(color.R)) + (0.7152 * Linear(color.G)) + (0.0722 * Linear(color.B));
+
+    private static double Linear(byte channel)
+    {
+        var value = channel / 255.0;
+        return value <= 0.03928 ? value / 12.92 : Math.Pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    private static double Saturation(Rgb color)
+    {
+        var max = Math.Max(color.R, Math.Max(color.G, color.B));
+        var min = Math.Min(color.R, Math.Min(color.G, color.B));
+        return max == 0 ? 0 : (max - min) / (double)max;
     }
 
     /// <summary>The palettes, copied next to the test binaries by this project's csproj (they are
@@ -116,4 +216,6 @@ public class PaletteDictionaryTests
         Assert.True(Directory.Exists(themes), $"Expected the palette directory at {themes}.");
         return themes;
     }
+
+    private readonly record struct Rgb(byte R, byte G, byte B);
 }

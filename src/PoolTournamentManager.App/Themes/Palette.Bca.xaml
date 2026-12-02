@@ -3,12 +3,14 @@
 
     <!--
     BCA Classic: the Billiard Congress of America's black-and-white mark, turned into a strictly
-    monochrome scheme - no hue at all, just greys and white. The accent is white itself, which makes
-    winners and selected tabs read as "bright" rather than "coloured"; accent captions are near-black
-    so white-on-white never happens.
+    monochrome scheme - no hue at all, just greys and white. The accent is white itself (winners,
+    section labels, links, and the fill of the selected tab and primary buttons, with near-black
+    captions on it), which needs body text deliberately dimmer than white to work: at the old #F5F5F5
+    a white accent was indistinguishable from ordinary text. #B4B4B4 still clears 9:1 on the
+    background but sits a clear two steps below the accent, so emphasis reads as emphasis.
 
-    Key names must match Palette.Light.xaml exactly - see PaletteDictionaryTests, which fails the
-    build if a scheme ships missing a brush.
+    Key names and readability are checked by PaletteDictionaryTests, which fails the build if a scheme
+    ships missing a brush or with an accent too close to its body text.
     -->
 
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#121212" />
@@ -17,8 +19,8 @@
     <SolidColorBrush x:Key="CardBackgroundBrush" Color="#222222" />
     <SolidColorBrush x:Key="AppBorderBrush" Color="#3A3A3A" />
 
-    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F5F5F5" />
-    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#B5B5B5" />
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#B4B4B4" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#8C8C8C" />
 
     <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#111111" />

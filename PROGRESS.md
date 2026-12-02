@@ -5,6 +5,29 @@ the top of each section.
 
 ## Current status
 
+v0.47.1 complete: **BCA Classic's white accent is now clearly brighter than its body text, and every
+palette's contrast pairs are pinned by tests.** The bug: BCA used `#FFFFFF` as `AccentPrimaryBrush`
+and `#F5F5F5` as `TextPrimaryBrush` - a measured 1.09:1, so a winning name (accent, bold) or a
+selected tab hardly differed from ordinary text. The accent has to stay white for the scheme to read
+as the BCA's black-and-white mark, so the fix is on the text side: `TextPrimaryBrush` is now
+`#B4B4B4` (9.04:1 on the background, still comfortably readable) and `TextSecondaryBrush` `#8C8C8C`
+(4.73:1 on cards), which puts the accent a clear two steps above the body text at 2.07:1.
+
+Checked the other three new schemes' accent-on-accent caption pairs (the fill of the selected tab and
+primary buttons, with `AccentPrimaryTextBrush` on it) and their body text, and added
+`PaletteDictionaryTests` coverage so this class of bug can't come back quietly: the new
+`EveryPalette_HasReadableTextAndCaptionPairs` computes real WCAG contrast from the palette XAML and
+requires 4.5:1 for the accent caption, body text on the app and card backgrounds, and 3:1 for
+secondary text on cards and surfaces; `EveryPalette_AccentStandsApartFromBodyText` requires the
+accent to differ from body text by either 1.5:1 contrast or 0.30 saturation, so a white-on-white or
+same-grey slip fails while the Nineball Tour's yellow-over-off-white passes on hue. Measured after
+the fix (caption / body on background / secondary on card / accent vs text): BCA 18.88 / 9.04 / 4.73 /
+2.07; APA 6.27 / 12.62 / 5.41 / 2.26; USA Pool League 7.28 / 15.02 / 7.32 / 2.18; Nineball Tour 13.09
+/ 17.46 / 8.36 / 1.33 (hue-separated). The accent-vs-text check was verified by mutation: restoring
+`#F5F5F5` fails it with "accent and body text are too alike: contrast 1.09:1 and saturation
+difference 0.00". Tests: +2 App for 315 total (180 Core, 14 Data, 121 App), build clean with 0
+warnings. Palette-only tweak plus tests, so the third number: version 0.47.1.
+
 v0.47 complete: **Four league-inspired schemes join the appearance picker, and a test now makes it
 impossible for a scheme to ship missing a brush.** The picker offers eight choices besides Match
 Windows: Light, Dark, Slate and four new palettes named after the organisations whose colours they
