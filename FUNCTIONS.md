@@ -579,9 +579,14 @@ Each bracket plays out on its own:
    eliminated** — you've had your two guaranteed matches.
 3. **Winners Round 2** — the 4 Round-1 winners (still unbeaten) play each other.
 4. **Losers Round 2** — the losers of Winners Round 2 drop down to play the winners
-   of Losers Round 1. Lose this match and you're eliminated.
+   of Losers Round 1, **crossed over**: the top half's consolation winner takes on the
+   *bottom* half's dropped loser, and vice versa. That's how the APA prints its board
+   (match 9 is "W of 5 v L of 8", match 10 is "W of 6 v L of 7" — winner of 7 advances
+   to 11, its loser drops to 10), and it means a dropped player never goes straight back
+   into someone from their own first-round match. Lose here and you're eliminated.
 5. **Final Four** — the 2 unbeaten Winners-Round-2 winners each play one of the 2
-   Losers-Round-2 winners.
+   Losers-Round-2 winners (match 11 is "W of 7 v W of 9", match 12 is "W of 8 v
+   W of 10").
 6. **Bracket Final** — the 2 Final-Four winners play for that bracket's single winner.
    **From the Final Four on it's plain single elimination**, with no more consolation
    matches and no bracket reset.

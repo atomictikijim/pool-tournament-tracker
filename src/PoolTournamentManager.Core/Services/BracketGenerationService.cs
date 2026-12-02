@@ -325,8 +325,9 @@ public class BracketGenerationService
     /// pod is a fully self-contained bracket that crowns its own single winner - pods never cross,
     /// so a field of 24 (three pods) produces three co-equal winners (each "qualifies", e.g. for a
     /// higher-level event). Within a pod, round-1 losers get exactly one consolation match (a second
-    /// loss there eliminates them) and round-2 losers get one more chance against those consolation
-    /// survivors, converging on a Final Four and then a Bracket Final that decides the pod winner. A
+    /// loss there eliminates them) and round-2 losers get one more chance, crossed over to the
+    /// opposite half's consolation survivor (see <see cref="BuildModifiedEliminationPod"/>),
+    /// converging on a Final Four and then a Bracket Final that decides the pod winner. A
     /// pod smaller than 8 fills its empty slots with first-round byes, placed by the standard seed
     /// chart so they spread across the pod. Round 1 is a random draw (not a rating seed) -
     /// SeedNumber records the draw order, so the byes land on random entrants and reshuffle with them.
@@ -367,9 +368,9 @@ public class BracketGenerationService
     }
 
     /// <summary>
-    /// Builds one pod as an independent bracket: Round 1 -> Losers Round 1 (eliminates) -> Winners
-    /// Round 2 -> Losers Round 2 (receiving) -> Final Four -> Bracket Final (the pod's single
-    /// winner). The pod always has an 8-slot ladder; a pod with fewer than 8 entrants fills the
+    /// Builds one pod as an independent bracket, wired the way the APA prints its modified single
+    /// elimination board: Round 1 -> Losers Round 1 (eliminates) -> Winners Round 2 -> Losers
+    /// Round 2 (receiving, crossed) -> Final Four -> Bracket Final (the pod's single winner). The pod always has an 8-slot ladder; a pod with fewer than 8 entrants fills the
     /// extra slots with first-round byes, placed by the standard seed chart so they spread across
     /// the pod (and resolved later by <see cref="ResolveFirstRoundByes"/>). PositionInRound is
     /// offset by podIndex so every pod's same-named round shares one rendered column (and its
@@ -461,17 +462,23 @@ public class BracketGenerationService
         }
 
         // Losers Round 2 ("receiving"): pairs Losers-Round-1 survivors with Winners-Round-2
-        // losers - reuses the double-elimination "receiving round" wiring as-is, then fixes up
-        // PositionInRound (the helper numbers from 0, which would collide across pods).
+        // losers, but CROSSED - the APA board prints match 9 as "W of 5 v L of 8" and match 10 as
+        // "W of 6 v L of 7", so a dropped winner meets the opposite half's consolation survivor.
+        // Pairing same-lane (what the shared double-elimination helper does by default) would send
+        // a player straight back into someone from their own round-1 match. Reuses the helper's
+        // wiring, then fixes up PositionInRound (the helper numbers from 0, which would collide
+        // across pods).
         var lbRoundNumber = 2;
-        var lbRound2 = BuildLosersReceivingRound(bracket, ref lbRoundNumber, lbRound1, wbRound2);
+        var crossedDrops = Enumerable.Reverse(wbRound2).ToList();
+        var lbRound2 = BuildLosersReceivingRound(bracket, ref lbRoundNumber, lbRound1, crossedDrops);
         for (var i = 0; i < lbRound2.Count; i++)
         {
             lbRound2[i].PositionInRound = podIndex * lanesPerPod + i;
         }
 
         // Final Four: pairs each Winners-Round-2 winner (undefeated) with the Losers-Round-2
-        // survivor from the same lane (one loss). From here on it's single elimination.
+        // survivor from the same lane (one loss) - match 11 is "W of 7 v W of 9", match 12 is
+        // "W of 8 v W of 10" on the APA board. From here on it's single elimination.
         var finalFour = new List<BracketNode>();
         for (var i = 0; i < lanesPerPod; i++)
         {

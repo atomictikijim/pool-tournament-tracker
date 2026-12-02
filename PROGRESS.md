@@ -5,6 +5,24 @@ the top of each section.
 
 ## Current status
 
+v0.50 complete: **Modified Single Elimination now drops its second-round losers the way the APA's board
+prints it.** Checked against the APA's own "Modified Single Elimination Format" sheet (the 13-match
+8-player board): matches 1-4 are round 1, 5-6 are the round-1 losers playing each other, 7-8 are the
+round-1 winners playing each other, 9-10 pair the consolation winners with the **opposite** half's
+second-round losers (match 9 is "W of 5 v L of 8", match 10 is "W of 6 v L of 7"), 11-12 are the
+semifinals ("W of 7 v W of 9", "W of 8 v W of 10") and 13 is the final. The app already had the
+right 13-match shape per pod - its playthrough test matched the count - but the receiving round was
+wired lane-for-lane, so match 9 pitted W5 against L7 instead of L8 and a player who lost a first-round
+match could be sent straight back into the same opponent. `BuildModifiedEliminationPod` now reverses
+the Winners-Round-2 list before handing it to the shared `BuildLosersReceivingRound` (the
+double-elimination helper itself is untouched and still pairs straight across, which is correct for
+DE). The Final Four then lines up exactly with the printed board, because each undefeated winner
+meets the crossed survivor from its own lane. Test: `Size8Pod_CrossesTheSecondRoundDrops_LikeTheApa
+Board` plays round 1, Losers Round 1 and Winners Round 2 and asserts the two receiving matches hold
+{W5, L8} and {W6, L7} - and specifically not {W5, L7}/{W6, L8} - for 327 total (181 Core, 14 Data,
+132 App), build clean with 0 warnings. Docs: FUNCTIONS.md step 4 of the format now spells out the
+crossing and the printed match numbers, and the in-app Formats help says the same.
+
 v0.49 complete: **a ninth scheme, TAP League.** `ThemeMode.Tap` / `Palette.Tap.xaml` takes its
 colours from the TAP Pool League's wordmark rather than from guesswork: the mark (tapleague.com's
 logo file) is a crimson T, a navy P and the black outline between them, sampled as #D51633,

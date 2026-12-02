@@ -191,6 +191,61 @@ public class ModifiedSingleEliminationBracketTests
         Assert.DoesNotContain(tournament.Bracket!.Nodes, n => n.IsGrandFinalReset);
     }
 
+    /// <summary>The APA board crosses the drop: on its printed 13-match diagram the two
+    /// Losers-Round-2 matches are "W of 5 v L of 8" (match 9) and "W of 6 v L of 7" (match 10),
+    /// so a Winners-Round-2 loser meets the OPPOSITE half's consolation survivor rather than the
+    /// one from their own round-1 match. Same-lane pairing would schedule an immediate rematch.
+    /// </summary>
+    [Fact]
+    public void Size8Pod_CrossesTheSecondRoundDrops_LikeTheApaBoard()
+    {
+        var tournament = BuildTournament(8);
+        _service.GenerateModifiedSingleElimination(tournament);
+
+        foreach (var i in Enumerable.Range(0, 4))
+        {
+            PlayNode(tournament, Node(tournament, BracketSide.Winners, 1, i));
+        }
+
+        var losersRound1 = Enumerable.Range(0, 2)
+            .Select(i => Node(tournament, BracketSide.Losers, 1, i))
+            .ToList();
+        foreach (var node in losersRound1)
+        {
+            PlayNode(tournament, node);
+        }
+
+        var winnersRound2 = Enumerable.Range(0, 2)
+            .Select(i => Node(tournament, BracketSide.Winners, 2, i))
+            .ToList();
+        foreach (var node in winnersRound2)
+        {
+            PlayNode(tournament, node);
+        }
+
+        // PlayNode always crowns slot 1 (7-3), so the survivor is Player1 and the dropped loser
+        // is Player2 on each of those matches.
+        var consolationWinners = losersRound1.Select(n => n.Match!.Player1EntrantId).ToList();
+        var dropped = winnersRound2.Select(n => n.Match!.Player2EntrantId).ToList();
+
+        var firstReceiving = Node(tournament, BracketSide.Losers, 2, 0).Match!;
+        var secondReceiving = Node(tournament, BracketSide.Losers, 2, 1).Match!;
+
+        // Match 9: W of 5 against L of 8 - the top half's survivor meets the bottom half's loser.
+        Assert.Equal(
+            new HashSet<Guid?> { consolationWinners[0], dropped[1] },
+            new HashSet<Guid?> { firstReceiving.Player1EntrantId, firstReceiving.Player2EntrantId });
+
+        // Match 10: W of 6 against L of 7.
+        Assert.Equal(
+            new HashSet<Guid?> { consolationWinners[1], dropped[0] },
+            new HashSet<Guid?> { secondReceiving.Player1EntrantId, secondReceiving.Player2EntrantId });
+
+        // The un-crossed pairing (each survivor against their own half's loser) must not appear.
+        Assert.DoesNotContain(dropped[0], new[] { firstReceiving.Player1EntrantId, firstReceiving.Player2EntrantId });
+        Assert.DoesNotContain(dropped[1], new[] { secondReceiving.Player1EntrantId, secondReceiving.Player2EntrantId });
+    }
+
     [Fact]
     public void PlayThrough16Entrants_TwoIndependentBrackets_EachCrownsItsOwnWinner()
     {
