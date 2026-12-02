@@ -608,7 +608,9 @@ printed chart. The badge sits in the box's top-left corner and only appears for 
 format; the Display window shows the same numbers and the same loser line. Each box whose loser plays on also
 carries a helper line at its foot naming where that loser goes ("Loser to 10"), so
 the drop is visible before the match is played; a box with no such line eliminates
-whoever loses it.
+whoever loses it. When the field holds more than one grouping, every badge and
+helper line carries the grouping as well ("B2·10", "Loser to B2·10"), so the two
+boxes both printed as match 10 can be told apart.
 
 ### Round Robin
 

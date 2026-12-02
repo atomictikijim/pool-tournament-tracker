@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.52 complete: **a multi-grouping modified board now names its grouping.** With 16+ entrants the
+printed numbers restart in each grouping of 8, so the board carried two identical "match 10" boxes
+and nothing said which bracket a player was in. `BracketGenerationService.ApaPodCount`/`ApaPodIndex`
+resolve a node's grouping without touching the schema - each pod's nodes are offset by that pod's
+share of the round, so the grouping is the node's position divided by its round's lanes per pod -
+`MatchRowViewModel.ApaMatchLabel` prefixes the badge ("B2·10") and `BuildLoserToLabel` prefixes the
+drop line ("Loser to B2·10"). A single grouping keeps the bare number, as before. Tests:
+`ApaPodIndex_SplitsAMultiGroupingBoardByItsGrouping` (8 entrants all answer pod 1; 16 entrants give
+two complete 13-node groupings, round 1's first four lanes in B1 and the next four in B2, one bracket
+final each) and `MultiGroupingBoard_PutsTheGroupingOnEveryLabel` (badges B1·1..B2·4, loser lines
+"Loser to B1·5".."Loser to B2·6", and both "Loser to B1·10" and "Loser to B2·10" present) - 339
+total (189 Core, 14 Data, 136 App), build clean with 0 warnings. Verified in the running app against a
+throwaway database: an 8-entrant pod's Display window shows the APA match numbers and "Loser to
+5/6/10" under the boxes with no clipping, and the 16-entrant board shows B1/B2 badges and drop lines
+on both the operator canvas and the Display window. Docs: FUNCTIONS.md, README and the in-app Formats
+help describe the grouping prefix.
+
 v0.51.3 complete: **the "Loser to ..." line is Modified Single Elimination only.** It went in
 across the board (v0.51.1 on the operator's boxes, v0.51.2 on the Display window), but double
 elimination isn't scored off the APA's printed board and doesn't need the line:

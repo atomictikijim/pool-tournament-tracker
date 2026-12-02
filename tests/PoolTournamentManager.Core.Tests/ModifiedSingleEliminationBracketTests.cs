@@ -147,6 +147,42 @@ public class ModifiedSingleEliminationBracketTests
         Assert.Null(BracketGenerationService.ApaMatchNumber(null, null));
     }
 
+    /// <summary>Each grouping of 8 is its own board, so the match numbers restart and a sixteen-entrant
+    /// field has two "match 10" slots. The pod index is what tells them apart.</summary>
+    [Fact]
+    public void ApaPodIndex_SplitsAMultiGroupingBoardByItsGrouping()
+    {
+        var single = BuildTournament(8);
+        var singleBracket = _service.GenerateModifiedSingleElimination(single);
+        Assert.Equal(1, BracketGenerationService.ApaPodCount(singleBracket));
+        Assert.All(singleBracket.Nodes, n => Assert.Equal(1, BracketGenerationService.ApaPodIndex(singleBracket, n)));
+
+        var field = BuildTournament(16);
+        var bracket = _service.GenerateModifiedSingleElimination(field);
+        Assert.Equal(2, BracketGenerationService.ApaPodCount(bracket));
+
+        // Round 1's first four lanes are the first grouping, the next four the second.
+        for (var position = 0; position < 8; position++)
+        {
+            var node = Node(field, BracketSide.Winners, 1, position);
+            Assert.Equal((position / 4) + 1, BracketGenerationService.ApaPodIndex(bracket, node));
+        }
+
+        // Each grouping is a complete thirteen-match board with its own bracket final.
+        var groupings = field.Bracket!.Nodes
+            .GroupBy(n => BracketGenerationService.ApaPodIndex(bracket, n))
+            .OrderBy(g => g.Key)
+            .ToList();
+        Assert.Equal(new int?[] { 1, 2 }, groupings.Select(g => g.Key));
+        Assert.All(groupings, g => Assert.Equal(13, g.Count()));
+        Assert.Equal(
+            new int?[] { 1, 2 },
+            field.Bracket.Nodes
+                .Where(n => n.Side == BracketSide.Final && n.RoundNumber == 2)
+                .OrderBy(n => n.PositionInRound)
+                .Select(n => BracketGenerationService.ApaPodIndex(bracket, n)));
+    }
+
     /// <summary>A partial board seeds its byes rather than shuffling entrants: a 6- or 7-entrant
     /// pod fills the same 8 slots and leaves the spare ones empty, placed by the standard seed
     /// chart so the byes land in different first-round matches. That is what stops one entrant

@@ -395,6 +395,41 @@ public class BracketGenerationService
     }
 
     /// <summary>
+    /// How many independent groupings of eight this board holds - 1 for every other format, and 1
+    /// for a bracket whose nodes haven't been generated yet. Each pod has exactly one bracket final,
+    /// so the last Final round's node count is the pod count.
+    /// </summary>
+    public static int ApaPodCount(BracketDetail? bracket)
+    {
+        if (bracket?.Kind != BracketKind.ModifiedSingleElimination || bracket.Nodes.Count == 0)
+        {
+            return 1;
+        }
+
+        var finalRound = bracket.Nodes.Where(n => n.Side == BracketSide.Final).Max(n => n.RoundNumber);
+        return Math.Max(1, bracket.Nodes.Count(n => n.Side == BracketSide.Final && n.RoundNumber == finalRound));
+    }
+
+    /// <summary>
+    /// Which 1-based grouping of eight a node sits in (null for every other format). Each pod's
+    /// nodes are offset by that pod's share of the round - see BuildModifiedEliminationPod - so the
+    /// pod is simply the node's position divided by its round's lanes per pod. That's what lets a
+    /// sixteen-entrant board tell its two "match 10" boxes apart.
+    /// </summary>
+    public static int? ApaPodIndex(BracketDetail? bracket, BracketNode? node)
+    {
+        if (bracket?.Kind != BracketKind.ModifiedSingleElimination || node is null)
+        {
+            return null;
+        }
+
+        var podCount = ApaPodCount(bracket);
+        var lanesInRound = bracket.Nodes.Count(n => n.Side == node.Side && n.RoundNumber == node.RoundNumber);
+        var lanesPerPod = Math.Max(1, lanesInRound / podCount);
+        return (node.PositionInRound / lanesPerPod) + 1;
+    }
+
+    /// <summary>
     /// Builds one pod as an independent bracket, wired the way the APA prints its modified single
     /// elimination board: Round 1 -> Losers Round 1 (eliminates) -> Winners Round 2 -> Losers
     /// Round 2 (receiving, crossed) -> Final Four -> Bracket Final (the pod's single winner). The pod always has an 8-slot ladder; a pod with fewer than 8 entrants fills the

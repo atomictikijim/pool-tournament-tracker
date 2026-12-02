@@ -94,6 +94,11 @@ public class LoserToHelperTests : IDisposable
             new[] { "Loser to 10", "Loser to 9" },
             Round(state, BracketSide.Winners, 2).Matches.Select(r => r.LoserToLabel).ToArray());
 
+        // A single grouping has no ambiguity, so the badge stays a bare number.
+        Assert.Equal(
+            new[] { "1", "2", "3", "4" },
+            Round(state, BracketSide.Winners, 1).Matches.Select(r => r.ApaMatchLabel).ToArray());
+
         // Losing a consolation match, a semifinal or the bracket final ends the entrant's run.
         Assert.All(Round(state, BracketSide.Losers, 1).Matches, r => Assert.Null(r.LoserToLabel));
         Assert.All(Round(state, BracketSide.Final, 1).Matches, r => Assert.Null(r.LoserToLabel));
@@ -102,6 +107,31 @@ public class LoserToHelperTests : IDisposable
         Assert.All(
             Round(state, BracketSide.Winners, 1).Matches,
             r => Assert.True(r.HasLoserToLabel));
+    }
+
+    [Fact]
+    public async Task MultiGroupingBoard_PutsTheGroupingOnEveryLabel()
+    {
+        using var ctx = NewContext();
+        var state = await StartTournamentAsync(ctx, TournamentFormat.ModifiedSingleElimination, 16);
+
+        // Two groupings of eight each restart at match 1, so the number alone is ambiguous.
+        var round1 = Round(state, BracketSide.Winners, 1).Matches;
+        Assert.Equal(
+            new[] { "B1\u00b71", "B1\u00b72", "B1\u00b73", "B1\u00b74", "B2\u00b71", "B2\u00b72", "B2\u00b73", "B2\u00b74" },
+            round1.Select(r => r.ApaMatchLabel).ToArray());
+        Assert.Equal(
+            new[]
+            {
+                "Loser to B1\u00b75", "Loser to B1\u00b75", "Loser to B1\u00b76", "Loser to B1\u00b76",
+                "Loser to B2\u00b75", "Loser to B2\u00b75", "Loser to B2\u00b76", "Loser to B2\u00b76"
+            },
+            round1.Select(r => r.LoserToLabel).ToArray());
+
+        // Each grouping's crossed drop names its own match 10, so the two are distinguishable.
+        var round2Labels = Round(state, BracketSide.Winners, 2).Matches.Select(r => r.LoserToLabel).ToList();
+        Assert.Contains("Loser to B1\u00b710", round2Labels);
+        Assert.Contains("Loser to B2\u00b710", round2Labels);
     }
 
     [Fact]
