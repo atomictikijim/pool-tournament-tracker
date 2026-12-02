@@ -3,6 +3,35 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-02 — A missing palette brush fails silently, so pin the key set with a test
+
+**Context:** The app went from two palettes to eight (v0.46-0.47). The dangerous failure mode isn't a
+missing palette *file* - that throws and is obvious - it's a palette that's missing one **brush**:
+`{DynamicResource CardBackgroundBrush}` with no such key resolves to nothing, silently leaving the
+property at its default. The symptom is one black-on-transparent strip in one window, in one scheme,
+that nobody notices until a tournament night.
+
+**Fix:** `PaletteDictionaryTests` reads each `Themes/Palette.*.xaml` with `XDocument` (no WPF
+`Application`, so it runs in the ordinary test host) and asserts every one declares the same `x:Key`
+set, with the missing/extra names in the failure message; it also checks every `ThemeMode` resolves
+(via `ThemeService.ResolvePaletteSource`) to a file that exists, and that no palette file ships
+unreachable. Two things to remember if this is ever copied:
+
+- **Guard against a vacuous pass.** If the XAML scan broke, every key set would be empty, compare
+  equal, and the test would pass while checking nothing - so it asserts a minimum key count and that
+  three known keys are present, and each finding was confirmed by deleting a brush and watching the
+  test fail.
+- **Copy the files, don't walk up the tree.** `AppContext.BaseDirectory` is not guaranteed to be
+  under the repo (an alternate `OutDir` isn't), so the test project includes the palette XAML as
+  `Content` with `CopyToOutputDirectory` and reads them from `Themes/` beside the test binaries.
+
+**Palette notes from the league-inspired schemes:** an accent used for *small text* can't be the
+brand's own colour on a dark background - the USA Pool League/Tour de France-style deep red is
+illegible on navy, so those schemes lighten the accent (`#FF7A8A`) and keep the brand hue for
+`AccentSecondary`. The strictly monochrome BCA scheme uses white as `AccentPrimary` with a near-black
+`AccentPrimaryText`, which is the only way to be both "no colour" and still have button captions
+readable.
+
 ## 2026-12-02 — A third palette: three traps in a live theme swap
 
 **Context:** Added a selectable Slate scheme (v0.46) so the app is no longer limited to following

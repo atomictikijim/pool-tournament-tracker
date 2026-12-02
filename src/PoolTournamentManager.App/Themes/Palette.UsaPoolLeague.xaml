@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!--
+    USA Pool League: deep navy surfaces with the league's red as the accent - the stars-and-stripes
+    pairing its branding leans on, turned into a dark scheme rather than another white page. Navy
+    keeps white text at well over 12:1; the accent is lightened from the brand red to stay readable
+    as small text (section labels, winner names) on navy, with a dark caption colour on the accent
+    itself for buttons.
+
+    Key names must match Palette.Light.xaml exactly - see PaletteDictionaryTests, which fails the
+    build if a scheme ships missing a brush.
+    -->
+
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0B1B33" />
+    <SolidColorBrush x:Key="WindowChromeBrush" Color="#10233F" />
+    <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="#10233F" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#152B4B" />
+    <SolidColorBrush x:Key="AppBorderBrush" Color="#24406A" />
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#E9F0FA" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A8BCD6" />
+
+    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#FF7A8A" />
+    <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#2B0A10" />
+    <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#FFC2C7" />
+
+    <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#162E4D" />
+    <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#294B7A" />
+
+</ResourceDictionary>

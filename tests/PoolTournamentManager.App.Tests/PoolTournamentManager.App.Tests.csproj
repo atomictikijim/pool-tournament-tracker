@@ -20,6 +20,15 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- PaletteDictionaryTests reads the palette dictionaries as XML to check every scheme declares
+       the same brushes. They are Pages in the App project (compiled into its resources), so copy the
+       source files next to the tests rather than having the test reach into the source tree. -->
+  <ItemGroup>
+    <Content Include="..\..\src\PoolTournamentManager.App\Themes\Palette.*.xaml"
+             Link="Themes\%(Filename)%(Extension)"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\PoolTournamentManager.App\PoolTournamentManager.App.csproj" />
   </ItemGroup>

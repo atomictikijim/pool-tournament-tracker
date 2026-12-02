@@ -5,6 +5,40 @@ the top of each section.
 
 ## Current status
 
+v0.47 complete: **Four league-inspired schemes join the appearance picker, and a test now makes it
+impossible for a scheme to ship missing a brush.** The picker offers eight choices besides Match
+Windows: Light, Dark, Slate and four new palettes named after the organisations whose colours they
+borrow (the app is not affiliated with any of them, and the palette files say so):
+`Palette.Apa.xaml` (the American Poolplayers Association's `#0063A8` Endeavour blue and `#003388`
+Resolution blue on pale blue-white - a second light scheme), `Palette.UsaPoolLeague.xaml` (deep navy
+surfaces with the USA Pool League's red as a lightened `#FF7A8A` accent so it stays legible as small
+text), `Palette.Bca.xaml` (strictly monochrome after the Billiard Congress of America's black-and-
+white mark - white as the accent, no hue at all) and `Palette.NineballTour.xaml` (near-black with
+the 9-ball's `#FFD400` yellow, after the World Nineball Tour's broadcast graphics). Each carries the
+same twelve brush keys; `ThemeMode`/`ThemeOption` grew the four members, `ResolvePaletteSource` maps
+each to its file, and `ResolveLightChrome` now treats only Light and APA as light-chrome schemes, so
+the navy, monochrome and black ones get the custom dark title-bar caption like Slate. The header
+picker widened to 170px for the longer labels.
+
+What makes this safe rather than just four more files is `PaletteDictionaryTests`, which reads the
+palette XAML as XML (`XDocument`, no WPF `Application` needed) and pins three things: every
+`Palette.*.xaml` declares exactly the same `x:Key` set as the Light palette (reporting the missing
+and extra key names), every `ThemeMode` resolves - for both Windows settings - to a file that exists
+and matches, and no palette file ships that no `ThemeMode` selects. That mattered because an
+unresolvable `DynamicResource` fails *silently* in WPF: the property keeps its default, so a scheme
+missing one brush would render black-on-transparent in one corner of one window rather than throw.
+The test carries a guard against its own regression (it fails if the XAML scan parses fewer than ten
+keys, or misses `AppBackgroundBrush`/`AccentPrimaryBrush`/`TextPrimaryBrush`), and it was verified by
+mutation: deleting `CardBackgroundBrush` from `Palette.Bca.xaml` fails it with "Themes/Palette.Bca
+.xaml is missing brush key(s) the Light palette defines: CardBackgroundBrush", and restoring the file
+goes green again. The palettes are copied next to the test binaries by the test project's csproj
+(rather than the test reaching up into the source tree), so it works wherever the build outputs go.
+Tests: +4 App (`PaletteDictionaryTests`: the key-parity fact, both cases of the mode-resolution
+theory, and the reachability fact) for 313 total (180 Core, 14 Data, 119 App), build clean with 0
+warnings. Docs: FUNCTIONS.md section 9 lists the four schemes and their colours, README's feature
+line now says eight schemes, and the in-app help's Appearance section covers them. New feature, so
+0.47.
+
 v0.46 complete: **The whole app can be themed Slate - or pinned to Light or Dark - from an
 Appearance picker in the header, and the choice is remembered.** Until now the app had no colour
 scheme of its own: `ThemeService` simply swapped `Palette.Light.xaml`/`Palette.Dark.xaml` to match

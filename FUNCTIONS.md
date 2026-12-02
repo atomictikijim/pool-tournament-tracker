@@ -699,6 +699,18 @@ The choices are:
 - **Slate** — a cooler blue-grey dark scheme, for rooms where the neutral dark reads too
   stark or the projector washes it out.
 
+Four more schemes are named after the organisations whose colours they borrow from (the app is
+not affiliated with any of them — these are just colour schemes):
+
+- **APA League** — light, in the American Poolplayers Association's blues (`#0063A8` on pale
+  blue-white), for league nights that run on the APA's red-white-and-blue look.
+- **USA Pool League** — deep navy surfaces with the USA Pool League's red as the accent, the
+  stars-and-stripes pairing its branding leans on, as a dark scheme.
+- **BCA Classic** — strictly black and white after the Billiard Congress of America's mark: no
+  hue at all, with white as the highlight colour.
+- **Nineball Tour** — near-black with the 9-ball's yellow, after the World Nineball Tour's
+  broadcast graphics.
+
 Your choice is remembered, so the app opens in the same scheme next time. It's stored in
 `%LOCALAPPDATA%\PoolTournamentManager\appearance.txt` beside the database — delete that file
 to go back to **Match Windows**. Changing the scheme never touches your tournament data —

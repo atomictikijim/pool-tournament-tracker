@@ -7,9 +7,10 @@ using Microsoft.Win32;
 namespace PoolTournamentManager.App.Services;
 
 /// <summary>
-/// Keeps the app's color palette (Themes/Palette.Light.xaml, Palette.Dark.xaml, Palette.Slate.xaml) in
-/// sync with the operator's appearance choice: "Match Windows" (the default, which live-tracks the
-/// Windows light/dark setting) or a fixed Light / Dark / Slate scheme. The choice is remembered
+/// Keeps the app's color palette (one Palette.*.xaml per scheme) in sync with the operator's
+/// appearance choice: "Match Windows" (the default, which live-tracks the Windows light/dark
+/// setting) or one of the fixed schemes - Light, Dark, Slate and the four league-inspired
+/// palettes. The choice is remembered
 /// between runs in %LOCALAPPDATA%\PoolTournamentManager\appearance.txt, beside the database. Every
 /// themed brush is a DynamicResource, so a change repaints the whole app instantly with no restart,
 /// and every window - main, modal dialogs and the Display window - shares this one palette entry.
@@ -121,13 +122,18 @@ public partial class ThemeService : ObservableObject
 
     /// <summary>Which palette file a given choice means. "Match Windows" resolves through the OS
     /// setting; the fixed schemes ignore it. Public so the mapping is testable without a running
-    /// Application (swapping the dictionary itself needs one).</summary>
+    /// Application (swapping the dictionary itself needs one) - and so PaletteDictionaryTests can
+    /// check that every mode's file exists and defines the same brushes.</summary>
     public static string ResolvePaletteSource(ThemeMode mode, bool windowsIsLight) =>
         $"Themes/Palette.{mode switch
         {
             ThemeMode.Light => "Light",
             ThemeMode.Dark => "Dark",
             ThemeMode.Slate => "Slate",
+            ThemeMode.Apa => "Apa",
+            ThemeMode.UsaPoolLeague => "UsaPoolLeague",
+            ThemeMode.Bca => "Bca",
+            ThemeMode.NineballTour => "NineballTour",
             _ => windowsIsLight ? "Light" : "Dark",
         }}.xaml";
 
@@ -181,13 +187,15 @@ public partial class ThemeService : ObservableObject
         }
     }
 
-    /// <summary>Whether the native title bar should keep the system's light caption. Slate is a dark
-    /// scheme even though it isn't "Dark", so it needs the custom caption too.</summary>
+    /// <summary>Whether the native title bar should keep the system's light caption. Only the two
+    /// light schemes qualify - everything else is dark in practice even when its name doesn't say so
+    /// (Slate, the navy USA Pool League, the monochrome BCA and the black Nineball Tour all need the
+    /// custom caption).</summary>
     private bool ResolveLightChrome() => SelectedOption.Mode switch
     {
-        ThemeMode.Light => true,
-        ThemeMode.Dark or ThemeMode.Slate => false,
-        _ => IsWindowsAppsLightTheme(),
+        ThemeMode.Light or ThemeMode.Apa => true,
+        ThemeMode.System => IsWindowsAppsLightTheme(),
+        _ => false,
     };
 
     private static bool IsWindowsAppsLightTheme()

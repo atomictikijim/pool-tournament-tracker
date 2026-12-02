@@ -17,6 +17,19 @@ public enum ThemeMode
 
     /// <summary>Dark blue-grey slate, for a dimmer room than plain Dark.</summary>
     Slate,
+
+    /// <summary>Light scheme in the APA Pool League's blues.</summary>
+    Apa,
+
+    /// <summary>Navy-and-red scheme in the USA Pool League's colours.</summary>
+    UsaPoolLeague,
+
+    /// <summary>Strictly monochrome scheme after the Billiard Congress of America's mark.</summary>
+    Bca,
+
+    /// <summary>Near-black with the 9-ball's yellow, after the World Nineball Tour's broadcast
+    /// graphics.</summary>
+    NineballTour,
 }
 
 /// <summary>
@@ -32,9 +45,16 @@ public sealed class ThemeOption
     public static readonly ThemeOption Light = new(ThemeMode.Light, "Light");
     public static readonly ThemeOption Dark = new(ThemeMode.Dark, "Dark");
     public static readonly ThemeOption Slate = new(ThemeMode.Slate, "Slate");
+    public static readonly ThemeOption Apa = new(ThemeMode.Apa, "APA League");
+    public static readonly ThemeOption UsaPoolLeague = new(ThemeMode.UsaPoolLeague, "USA Pool League");
+    public static readonly ThemeOption Bca = new(ThemeMode.Bca, "BCA Classic");
+    public static readonly ThemeOption NineballTour = new(ThemeMode.NineballTour, "Nineball Tour");
 
     /// <summary>Every option, in the order the picker lists them.</summary>
-    public static IReadOnlyList<ThemeOption> All { get; } = new[] { MatchWindows, Light, Dark, Slate };
+    public static IReadOnlyList<ThemeOption> All { get; } = new[]
+    {
+        MatchWindows, Light, Dark, Slate, Apa, UsaPoolLeague, Bca, NineballTour,
+    };
 
     private ThemeOption(ThemeMode mode, string label)
     {

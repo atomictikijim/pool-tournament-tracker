@@ -164,6 +164,7 @@ public static class HelpContentProvider
         .P("The Appearance picker in the app header (next to Backups, reachable from every tab) sets the colour scheme for the whole app — every window, every dialog, and the Display window — and repaints instantly without a restart.")
         .B("Match Windows follows your Windows light/dark setting and keeps following it live; this is the default.")
         .B("Light, Dark and Slate pin that scheme regardless of what Windows is set to. Slate is a cooler blue-grey dark scheme for a dimmer room.")
+        .B("APA League (pale blue and blue), USA Pool League (navy and red), BCA Classic (black and white, no colour at all) and Nineball Tour (near-black with the 9-ball's yellow) are colour schemes inspired by those leagues' branding — purely cosmetic, the app isn't affiliated with any of them.")
         .B("Your choice is remembered for next time.")
         .Build());
 
