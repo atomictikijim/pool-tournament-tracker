@@ -5,6 +5,17 @@ the top of each section.
 
 ## Current status
 
+v0.54.7 complete: **the dashed loser lines hold up at 25% fit.** The first pattern (6px on, 4.5px off)
+read as dashes at 50% but dissolved into a solid hairline when a 32-entrant board was fitted to 25%,
+because the whole board scales with the zoom. The dash is now 12px on / 7.5px off at 100% (an `8 5`
+dash array on the 1.5px stroke), which still leaves ~3px of dash and ~2px of gap on screen at 25% -
+coarse up close, but it is the *fitted* view that has to work. A heavier dashed stroke (1.75px) was
+tried first: it read well at 25% but made the loser paths visually heavier than the solid winners
+tree, so the dashes keep the same weight as the solid lines and only the pattern separates the two
+flows. Rendered double elimination at 16 (50%) and 32 (25%) again to compare: the dashed runs are
+cleanly broken at both zooms, with the solid progression still the stronger line. Build clean with 0
+warnings, 360 tests green (188 Core, 14 Data, 158 App).
+
 v0.54.6 complete: **the bracket draws two line styles.** Winners progression is solid; every
 place-through line is dashed - the drop from a match whose loser plays on, and the consolation
 winner's hand-off into a semifinal or grand final. Fitted to a screen a 32-entrant board is 2548x2784

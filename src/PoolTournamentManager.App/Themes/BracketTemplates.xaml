@@ -125,10 +125,13 @@
                     <Setter Property="StrokeDashCap" Value="Flat" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsDashed}" Value="True">
-                            <!-- Coarse enough to survive being scaled down to a fitted board: dashes
-                                 are measured in multiples of StrokeThickness, so this is ~6px on,
-                                 4.5px off at 100%. -->
-                            <Setter Property="StrokeDashArray" Value="4 3" />
+                            <!-- Dash lengths are multiples of StrokeThickness, so these are ~12px on
+                                 and ~7.5px off at 100%. That is deliberately coarse: the whole board
+                                 scales with the window's Fit, and at 25% (a 32-entrant board) a finer
+                                 pattern blurs into a solid hairline - this one still leaves ~3px of
+                                 dash and ~2px of gap on screen. -->
+                            <Setter Property="StrokeDashArray" Value="8 5" />
+                            <Setter Property="StrokeThickness" Value="1.5" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>

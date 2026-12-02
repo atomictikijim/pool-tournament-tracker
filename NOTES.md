@@ -1020,9 +1020,12 @@ so a routing change that lets two boxes share a lane fails the build.
 quarter of a stroke long on a 2px line - and on a board scaled down to 25% the whole pattern
 disappears into a grey haze.
 
-**Fix:** `BracketConnectorTemplate` uses `4 3` on a 1.5px stroke, i.e. ~6px on and ~4.5px off at
-100%. Pick the dash pattern from the thickness, then check it at the smallest zoom the window's
-**Fit** reaches (25% for a 32-entrant board).
+**Fix:** `BracketConnectorTemplate` uses `8 5` on a 1.5px stroke, i.e. ~12px on and ~7.5px off at
+100% - deliberately coarse, because the board scales with the window's Fit and at 25% (a
+32-entrant board) anything finer blurs into a solid hairline. Pick the dash pattern from the
+thickness, then check it *at the smallest zoom Fit reaches for the biggest board*, not at 100%.
+Keep the dashed stroke the same weight as the solid one: a heavier dashed stroke was tried and it
+made the loser paths shout louder than the winners' progression.
 
 <!--
 Entry format:
