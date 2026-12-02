@@ -69,6 +69,7 @@ public class ModifiedSingleEliminationBracketTests
     [InlineData(18, new[] { 6, 6, 6 })]
     [InlineData(20, new[] { 7, 7, 6 })]
     [InlineData(24, new[] { 8, 8, 8 })]
+    [InlineData(32, new[] { 8, 8, 8, 8 })] // one qualifying winner per grouping of 8
     public void ModifiedSingleEliminationPodSizes_SplitsEvenlyAcrossFewestPods(int entrantCount, int[] expected)
     {
         Assert.Equal(expected, BracketGenerationService.ModifiedSingleEliminationPodSizes(entrantCount));
@@ -124,6 +125,7 @@ public class ModifiedSingleEliminationBracketTests
     [InlineData(22)]
     [InlineData(24)]
     [InlineData(30)]
+    [InlineData(32)]
     public void GenerateModifiedSingleElimination_MultiBracket_PlaysToCompletionWithOneWinnerPerBracket(int entrantCount)
     {
         var tournament = BuildTournament(entrantCount);
@@ -145,7 +147,10 @@ public class ModifiedSingleEliminationBracketTests
         Assert.DoesNotContain(tournament.Matches, m => m.Status == MatchStatus.Scheduled);
 
         // One winner per independent bracket - no cross-pod stage merges them into a single champion.
+        // That winner is the qualification this format produces: a grouping of 8 yields exactly one
+        // qualified entrant, so 16 gives two, 24 gives three and 32 gives four.
         Assert.Equal(expectedPods, PrizePayoutService.ComputeQualifiers(tournament).Count);
+        Assert.Equal((int)Math.Ceiling(entrantCount / 8.0), expectedPods);
     }
 
     [Fact]

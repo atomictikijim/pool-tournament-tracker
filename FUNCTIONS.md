@@ -564,9 +564,10 @@ starts.
 APA's **qualifier** format — a shorter, faster alternative to Double Elimination that
 still guarantees everyone at least two matches. It's designed to qualify entrants for
 a higher-level event: **every group of 8 is its own independent bracket that crowns
-its own winner.** So a 24-entrant tournament runs three separate brackets and finishes
-with **three winners** — one per bracket. Brackets never cross; an entrant plays only
-within the bracket they were drawn into.
+its own winner.** The rule is **one qualified winner per grouping of 8**: 16 entrants
+produce two, 24 produce three, 32 produce four. Brackets never cross; an entrant plays
+only within the bracket they were drawn into, and a bracket below 8 entrants pads with
+first-round byes rather than shrinking what a win is worth.
 
 The field is split into as few brackets as possible while keeping each between **6 and
 8** entrants, as evenly as it can (16 → two brackets of 8; 20 → 7, 7, 6; 24 → three of
