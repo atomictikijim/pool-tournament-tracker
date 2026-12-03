@@ -5,6 +5,15 @@ the top of each section.
 
 ## Current status
 
+v0.59.1: **the Release workflow builds again.** Every tag from v0.55.4 on ran green through build and
+tests and then failed at "Check the installer version matches the tag", so no release was published for
+any of them. The cause was drift, not the workflow: the app version is bumped in the .csproj and the
+installer keeps its own `#define MyAppVersion`, and that define had not moved since v0.55.3, so every
+later tag was compared against 0.55.3 and thrown out. The .iss is now bumped with the app, and
+`VersioningTests.TheInstallerVersion_MatchesTheAppVersion` reads both files and fails the suite when
+they disagree - so the next forgotten installer bump goes red on the commit, in CI and in the release
+job's own test step, instead of at the version check after a tag has been cut. 387 tests green.
+
 v0.59 complete: **the boards close up vertically as well.** v0.58 pulled the finished columns out but
 left the rows those matches filled, so a late-stage board still opened partway down a page of empty
 space. `HideCompleted` now measures those rows before it drops the boxes (`EmptyBands`): each finished
