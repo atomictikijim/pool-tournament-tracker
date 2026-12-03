@@ -48,6 +48,13 @@ live results on a second screen.
     tracking.
 - **Teams as entrants.** Single, Double, and Modified Single Elimination can be run
   with Teams instead of individual Players.
+- **Official round times and sudden death (APA team tournaments).** Modified Single
+  Elimination can be scheduled the way the APA runs a team tournament: each printed
+  round gets one official start time (never one per match), and the normal time limit
+  for a round gives that round's **sudden-death time** - the moment the APA's
+  sudden-death rules apply to any of its matches still on a table. The APA's own
+  limits are prefilled for the game (8-Ball 3 h 45 m, 9-Ball 3 h), the director can
+  publish a different one, and the schedule shows on the Display window too.
 - **Entry fees and prize payouts.** Every format except Ring Game and Modified Single
   Elimination (a no-prize qualifier) can charge a per-entrant entry fee, take a
   percentage host cut, and split the remaining prize pool across any number of

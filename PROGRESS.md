@@ -5,6 +5,17 @@ the top of each section.
 
 ## Current status
 
+v0.60: **APA team tournaments can be scheduled by round, with a sudden-death time.** A team
+tournament is run by round, not by match, so Modified Single Elimination now publishes an official
+start time for each of its six printed stages (Tournament Start, Losers Round 1, Winners Round 2,
+Losers Round 2, Final Four, Bracket Final) on the Tournament Settings tab. A round's normal time
+limit - prefilled from the APA's published limits for the game, 3 h 45 m for 8-Ball and 3 h for
+9-Ball, or any time the director publishes for the event - gives that round's sudden-death time,
+shown live beside each start and, read-only, on the Display window above Now Playing. That deadline
+is what the APA's sudden-death scoring rules hang off; the rules themselves are still applied at the
+table, since the app records a match's final score rather than its racks. 402 tests green (198 Core,
+14 Data, 190 App), build clean with 0 warnings.
+
 v0.59.2: **the closed-up board keeps each band's name.** With **Unfinished only** ticked, the
 "Winners Bracket" / "Losers Bracket" heading vanished once the round it hangs over had finished - the
 close-up mapped the heading's old left edge through the column gaps, anything left of the first

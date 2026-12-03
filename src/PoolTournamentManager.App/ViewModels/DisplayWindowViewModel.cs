@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PoolTournamentManager.App.Services;
 using PoolTournamentManager.Core.Enums;
+using PoolTournamentManager.Core.Services;
 
 namespace PoolTournamentManager.App.ViewModels;
 
@@ -205,13 +206,27 @@ public partial class DisplayWindowViewModel : ObservableObject
         Bracket.Trace(_tracedNodeId);
         _tracedNodeId = Bracket.TracedNodeId;
 
+        // The official round schedule: one start per printed round, with the round's sudden-death
+        // time derived from the tournament's normal time limit (see RoundScheduleService). Rebuilt
+        // with the board on every tournament change, so the Display board and the operators' board agree.
+        RoundSchedule = State.ActiveTournament is { } scheduled
+            ? RoundScheduleService.StagesFor(scheduled.Format)
+                .Select(stage => new RoundScheduleSummary(
+                    stage.Title,
+                    RoundScheduleService.FindFor(scheduled.RoundSchedule, stage.Side, stage.RoundNumber)?.StartsAtLocal,
+                    scheduled.SuddenDeathMinutes))
+                .ToList()
+            : Array.Empty<RoundScheduleSummary>();
+
         var gameType = State.ActiveTournament?.GameType;
         IsEightBallGame = gameType == GameType.EightBall;
         IsNineBallGame = gameType == GameType.NineBall;
         IsTenBallGame = gameType == GameType.TenBall;
 
         OnPropertyChanged(nameof(Bracket));
+        OnPropertyChanged(nameof(RoundSchedule));
         OnPropertyChanged(nameof(HasActiveTournament));
+        OnPropertyChanged(nameof(HasRoundSchedule));
         OnPropertyChanged(nameof(IsEliminationBracket));
         OnPropertyChanged(nameof(ShowFlatRounds));
         OnPropertyChanged(nameof(ShowZoomControls));
@@ -221,6 +236,15 @@ public partial class DisplayWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(BracketViewOptions));
         OnPropertyChanged(nameof(ShowBracketViewPicker));
     }
+
+    /// <summary>The official round schedule for the APA team format: one row per printed round
+    /// with its published start and sudden-death time. Empty for every other format, which has no
+    /// round-level official start.</summary>
+    public IReadOnlyList<RoundScheduleSummary> RoundSchedule { get; private set; } = Array.Empty<RoundScheduleSummary>();
+
+    /// <summary>True while the board has an official round schedule to show, so the Display window
+    /// can hide the strip entirely for the formats that have none.</summary>
+    public bool HasRoundSchedule => RoundSchedule.Count > 0;
 
     public IEnumerable<TableAssignmentRow> TableAssignments =>
         State.Tables.Select(table => new TableAssignmentRow(table, FindCurrentMatch(table.Id)));

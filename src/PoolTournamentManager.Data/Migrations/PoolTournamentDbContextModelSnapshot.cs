@@ -339,6 +339,31 @@ namespace PoolTournamentManager.Data.Migrations
                     b.ToTable("RingLedgerEntries");
                 });
 
+            modelBuilder.Entity("PoolTournamentManager.Core.Entities.RoundScheduleEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("RoundNumber")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Side")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("StartsAtLocal")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("TournamentId")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TournamentId");
+
+                    b.ToTable("RoundScheduleEntries");
+                });
+
             modelBuilder.Entity("PoolTournamentManager.Core.Entities.Table", b =>
                 {
                     b.Property<Guid>("Id")
@@ -412,6 +437,9 @@ namespace PoolTournamentManager.Data.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SuddenDeathMinutes")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("UsesTeams")
@@ -617,6 +645,15 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Navigation("Entrant");
                 });
 
+            modelBuilder.Entity("PoolTournamentManager.Core.Entities.RoundScheduleEntry", b =>
+                {
+                    b.HasOne("PoolTournamentManager.Core.Entities.Tournament", null)
+                        .WithMany("RoundSchedule")
+                        .HasForeignKey("TournamentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("PoolTournamentManager.Core.Entities.Table", b =>
                 {
                     b.HasOne("PoolTournamentManager.Core.Entities.Tournament", null)
@@ -688,6 +725,8 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Navigation("PrizePlaces");
 
                     b.Navigation("RingGame");
+
+                    b.Navigation("RoundSchedule");
 
                     b.Navigation("Tables");
                 });

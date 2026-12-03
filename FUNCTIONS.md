@@ -279,6 +279,28 @@ between two of those sizes, the extra entrants — always the lowest seeds — g
   the waiting names stay listed for the rest of the event but can no longer be brought
   in.
 
+### Official round start times and sudden death (Modified Single Elimination)
+
+The APA runs a team tournament by round, not by match: every grouping plays a printed
+round at the same published time. On the Tournament Settings tab, while creating (or
+editing a **Not Started**) Modified Single Elimination tournament, the **Official round
+start times** section lists its six printed stages - Tournament Start, Losers Round 1,
+Winners Round 2, Losers Round 2, Final Four, Bracket Final. Type the local date and
+time each round officially starts, e.g. `3/14 9:00 AM`; the sudden-death time beside
+each row is that start plus the tournament's normal time limit, shown live as you type.
+
+Sudden death after (minutes) is the normal time limit for a round. The APA's published
+limits are prefilled when you pick the game - **8-Ball** sudden death at 3 h 45 m into
+the match, **9-Ball** at 3 h - and a Tournament Director may publish a different time
+for the event; clear the box to turn sudden death off. From the sudden-death time on,
+the APA's rules apply to any of that round's matches still on a table: in 8-Ball each
+remaining individual match starts with a rack worth two team points (then a one-point
+rack if that did not decide the team match), and in 9-Ball every point earned counts
+double (each ball two points, the 9-ball four). Those scoring rules are applied at the
+table - the app publishes the deadline, so the director and the Display board agree on
+when sudden death begins. The Display window shows the same round schedule above Now
+Playing.
+
 ### Playing an elimination bracket (Single/Double/Modified Single Elimination)
 
 The bracket displays as a tree. Single Elimination runs left to right, one column

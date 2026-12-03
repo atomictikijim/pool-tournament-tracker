@@ -19,6 +19,7 @@ public class PoolTournamentDbContext : DbContext
     public DbSet<ChipGameEntry> ChipGameEntries => Set<ChipGameEntry>();
     public DbSet<ChipStartingRule> ChipStartingRules => Set<ChipStartingRule>();
     public DbSet<TournamentPrizePlace> TournamentPrizePlaces => Set<TournamentPrizePlace>();
+    public DbSet<RoundScheduleEntry> RoundScheduleEntries => Set<RoundScheduleEntry>();
 
     public PoolTournamentDbContext(DbContextOptions<PoolTournamentDbContext> options) : base(options)
     {
@@ -42,6 +43,7 @@ public class PoolTournamentDbContext : DbContext
             entity.HasMany(t => t.Tables).WithOne().HasForeignKey(tb => tb.TournamentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(t => t.Matches).WithOne().HasForeignKey(m => m.TournamentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasMany(t => t.PrizePlaces).WithOne().HasForeignKey(p => p.TournamentId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasMany(t => t.RoundSchedule).WithOne().HasForeignKey(r => r.TournamentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(t => t.Bracket).WithOne().HasForeignKey<BracketDetail>(b => b.TournamentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(t => t.RingGame).WithOne().HasForeignKey<RingGameDetail>(r => r.TournamentId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(t => t.ChipGame).WithOne().HasForeignKey<ChipGameDetail>(c => c.TournamentId).OnDelete(DeleteBehavior.Cascade);
@@ -124,6 +126,12 @@ public class PoolTournamentDbContext : DbContext
         modelBuilder.Entity<TournamentPrizePlace>(entity =>
         {
             entity.HasKey(p => p.Id);
+        });
+
+        modelBuilder.Entity<RoundScheduleEntry>(entity =>
+        {
+            entity.HasKey(r => r.Id);
+            entity.Property(r => r.StartsAtLocal).IsRequired();
         });
     }
 }

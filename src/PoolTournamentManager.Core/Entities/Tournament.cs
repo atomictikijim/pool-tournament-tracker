@@ -29,6 +29,21 @@ public class Tournament
     public List<Table> Tables { get; set; } = new();
     public List<Match> Matches { get; set; } = new();
     public List<TournamentPrizePlace> PrizePlaces { get; set; } = new();
+
+    /// <summary>
+    /// Official start time for each published round, for the APA team format that schedules by
+    /// round rather than by individual match (Modified Single Elimination). Empty for every other
+    /// format, which has no round-level start to publish.
+    /// </summary>
+    public List<RoundScheduleEntry> RoundSchedule { get; set; } = new();
+
+    /// <summary>
+    /// The normal time limit for a round, in minutes: how long a round's matches may run before the
+    /// round's sudden-death time (see RoundScheduleService). Null turns the sudden-death deadline
+    /// off. The APA's defaults are 225 minutes (3 h 45 m) for 8-Ball and 180 (3 h) for 9-Ball, and a
+    /// Tournament Director may publish a different limit for the event.
+    /// </summary>
+    public int? SuddenDeathMinutes { get; set; }
     public BracketDetail? Bracket { get; set; }
     public RingGameDetail? RingGame { get; set; }
     public ChipGameDetail? ChipGame { get; set; }

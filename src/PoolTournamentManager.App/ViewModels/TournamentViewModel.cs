@@ -243,6 +243,24 @@ public partial class TournamentViewModel : ObservableObject
     /// <summary>One "Place N: __ %" row per configured payout place.</summary>
     public ObservableCollection<PrizePlaceInputViewModel> NewPrizePlaceInputs { get; } = new();
 
+    /// <summary>
+    /// Official start time per round of the APA team format, one row per printed stage. Only
+    /// Modified Single Elimination is scheduled by round; every other format is match-driven and
+    /// so has no round-level start to publish.
+    /// </summary>
+    public ObservableCollection<RoundScheduleRowViewModel> NewRoundScheduleRows { get; } = new();
+
+    /// <summary>The normal time limit for a round, as typed - saved by RoundScheduleService's
+    /// sudden-death rule. Empty turns sudden death off; the APA's game defaults are prefilled.</summary>
+    [ObservableProperty]
+    private string _suddenDeathLimitText = string.Empty;
+
+    public bool ShowRoundSchedule => NewTournamentFormat == TournamentFormat.ModifiedSingleElimination;
+
+    /// <summary>The APA's sudden-death rule for the game being configured, shown beside the timing
+    /// fields so the director knows what the deadline means for the game they picked.</summary>
+    public string RoundScheduleGuideline => RoundScheduleService.ApaGuideline(NewTournamentGameType);
+
     [ObservableProperty]
     private string? _statusMessage;
 
@@ -304,6 +322,8 @@ public partial class TournamentViewModel : ObservableObject
 
     partial void OnNewTournamentFormatChanged(TournamentFormat value)
     {
+        OnPropertyChanged(nameof(ShowRoundSchedule));
+        RebuildRoundScheduleForm();
         OnPropertyChanged(nameof(IsCreatingRingGame));
         OnPropertyChanged(nameof(IsCreatingChipTournament));
         OnPropertyChanged(nameof(RequiresTableCount));
@@ -316,6 +336,45 @@ public partial class TournamentViewModel : ObservableObject
             UseTeams = false;
         }
         RefreshEntrantCandidateRatings();
+    }
+
+    /// <summary>Prefills the APA's published sudden-death limit for the game when the director leaves
+    /// the limit blank (8-Ball 3 h 45 m, 9-Ball 3 h), and refreshes the rule hint, so a new modified
+    /// tournament starts from the APA schedule while any limit the director typed is left alone.</summary>
+    partial void OnNewTournamentGameTypeChanged(GameType value)
+    {
+        OnPropertyChanged(nameof(RoundScheduleGuideline));
+        if (string.IsNullOrWhiteSpace(SuddenDeathLimitText)
+            && RoundScheduleService.ApaDefaultSuddenDeathMinutes(value) is { } apaDefault)
+        {
+            SuddenDeathLimitText = apaDefault.ToString();
+        }
+    }
+
+    partial void OnSuddenDeathLimitTextChanged(string value) => ApplySuddenDeathLimit();
+
+    /// <summary>Rebuilds the round-schedule rows for the currently-selected format: the six printed
+    /// stages of Modified Single Elimination, or none for a match-driven format.</summary>
+    private void RebuildRoundScheduleForm()
+    {
+        NewRoundScheduleRows.Clear();
+        foreach (var stage in RoundScheduleService.StagesFor(NewTournamentFormat))
+        {
+            NewRoundScheduleRows.Add(new RoundScheduleRowViewModel(stage));
+        }
+
+        ApplySuddenDeathLimit();
+    }
+
+    /// <summary>Pushes the typed normal time limit onto every row so each row's sudden-death preview
+    /// refreshes while the director edits the schedule.</summary>
+    private void ApplySuddenDeathLimit()
+    {
+        var minutes = int.TryParse(SuddenDeathLimitText, out var value) && value > 0 ? value : (int?)null;
+        foreach (var row in NewRoundScheduleRows)
+        {
+            row.SuddenDeathMinutes = minutes;
+        }
     }
 
     partial void OnUseTeamsChanged(bool value)
@@ -1180,6 +1239,19 @@ public partial class TournamentViewModel : ObservableObject
             }
         }
 
+        // Load the saved round schedule after the format/game type assignments above: those fire
+        // the form's defaulting (including the APA limit prefill), so the tournament's own saved
+        // values have to land last to win.
+        SuddenDeathLimitText = tournament.SuddenDeathMinutes?.ToString() ?? string.Empty;
+        RebuildRoundScheduleForm();
+        foreach (var row in NewRoundScheduleRows)
+        {
+            var entry = RoundScheduleService.FindFor(tournament.RoundSchedule, row.Side, row.RoundNumber);
+            row.StartText = entry is null
+                ? string.Empty
+                : entry.StartsAtLocal.ToString("M/d h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+        }
+
         var playerIds = tournament.Entrants.Where(e => e.PlayerId is not null).Select(e => e.PlayerId!.Value).ToHashSet();
         var teamIds = tournament.Entrants.Where(e => e.TeamId is not null).Select(e => e.TeamId!.Value).ToHashSet();
         foreach (var candidate in EntrantCandidates)
@@ -1261,6 +1333,25 @@ public partial class TournamentViewModel : ObservableObject
         {
             StatusMessage = "Enter the number of available tables.";
             return false;
+        }
+
+        if (ShowRoundSchedule)
+        {
+            if (!string.IsNullOrWhiteSpace(SuddenDeathLimitText)
+                && (!int.TryParse(SuddenDeathLimitText, out var suddenDeathMinutes) || suddenDeathMinutes < 1))
+            {
+                StatusMessage = "Sudden death must be a whole number of minutes, or blank to turn it off.";
+                return false;
+            }
+
+            foreach (var row in NewRoundScheduleRows)
+            {
+                if (row.HasStartText && !row.TryGetStartsAt(out _))
+                {
+                    StatusMessage = $"{row.Title}: enter the official start as a local date and time, e.g. 3/14 9:00 AM.";
+                    return false;
+                }
+            }
         }
 
         if (IsCreatingChipTournament)
@@ -1379,6 +1470,30 @@ public partial class TournamentViewModel : ObservableObject
                 tournament.Tables.Add(table);
                 _tournamentRepository.TrackNew(table);
             }
+        }
+
+        tournament.SuddenDeathMinutes = int.TryParse(SuddenDeathLimitText, out var suddenDeathMinutes) && suddenDeathMinutes > 0
+            ? suddenDeathMinutes
+            : null;
+
+        // ClearTournamentContent removed any previous schedule, so every row here is new and has to
+        // be tracked explicitly (see the add-migration skill's change-tracker note).
+        foreach (var row in NewRoundScheduleRows)
+        {
+            if (!row.TryGetStartsAt(out var startsAt))
+            {
+                continue;
+            }
+
+            var scheduleEntry = new RoundScheduleEntry
+            {
+                TournamentId = tournament.Id,
+                Side = row.Side,
+                RoundNumber = row.RoundNumber,
+                StartsAtLocal = startsAt
+            };
+            tournament.RoundSchedule.Add(scheduleEntry);
+            _tournamentRepository.TrackNew(scheduleEntry);
         }
 
         var missingRatingCount = 0;
@@ -1534,6 +1649,12 @@ public partial class TournamentViewModel : ObservableObject
         }
         tournament.Tables.Clear();
 
+        foreach (var scheduleEntry in tournament.RoundSchedule.ToList())
+        {
+            _tournamentRepository.TrackRemoved(scheduleEntry);
+        }
+        tournament.RoundSchedule.Clear();
+
         foreach (var place in tournament.PrizePlaces.ToList())
         {
             _tournamentRepository.TrackRemoved(place);
@@ -1546,6 +1667,8 @@ public partial class TournamentViewModel : ObservableObject
     private void ResetTournamentForm()
     {
         NewTournamentName = string.Empty;
+        SuddenDeathLimitText = string.Empty;
+        RebuildRoundScheduleForm();
         NewEntryFee = 0m;
         NewHostFeePercentage = 0m;
         NewPayoutPlaceCount = 0;

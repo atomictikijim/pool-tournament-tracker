@@ -907,6 +907,38 @@
                         <TextBox Text="{Binding NewTournamentTableCount, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
                     </StackPanel>
 
+                    <!-- Official round schedule for the APA team format: the APA publishes one
+                         start time per printed round (never per match), and that round's normal
+                         time limit gives its sudden-death time (see RoundScheduleService). -->
+                    <StackPanel Visibility="{Binding ShowRoundSchedule, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock Text="Official round start times" FontWeight="SemiBold" Margin="0,6,0,2" />
+                        <TextBlock Text="{Binding RoundScheduleGuideline}" TextWrapping="Wrap" FontSize="11"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+                        <TextBlock Text="Sudden death after (minutes)" />
+                        <TextBox Text="{Binding SuddenDeathLimitText, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
+                        <ItemsControl ItemsSource="{Binding NewRoundScheduleRows}" Margin="0,0,0,2">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="120" />
+                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBlock Grid.Column="0" Text="{Binding Title}" VerticalAlignment="Center" FontSize="11" />
+                                        <TextBox Grid.Column="1" Margin="0,0,8,0"
+                                                 Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Local date and time the round officially starts, e.g. 3/14 9:00 AM" />
+                                        <TextBlock Grid.Column="2" VerticalAlignment="Center" FontSize="11"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   Text="{Binding SuddenDeathDisplay, StringFormat='SD {0}'}"
+                                                   ToolTip="Sudden-death time: the official round start plus the normal time limit" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
                     <!-- Ring-game-only setup: game type, buy-in and money-ball payouts -->
                     <StackPanel Visibility="{Binding IsCreatingRingGame, Converter={StaticResource BoolToVisibilityConverter}}">
                         <TextBlock Text="Game type" />

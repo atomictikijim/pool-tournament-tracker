@@ -39,6 +39,7 @@ public class TournamentRepository : ITournamentRepository
             .AsSplitQuery()
             .Include(t => t.Entrants).ThenInclude(e => e.Player)
             .Include(t => t.Tables)
+            .Include(t => t.RoundSchedule)
             .Include(t => t.Matches).ThenInclude(m => m.Player1Entrant).ThenInclude(e => e!.Player)
             .Include(t => t.Matches).ThenInclude(m => m.Player2Entrant).ThenInclude(e => e!.Player)
             .Include(t => t.Matches).ThenInclude(m => m.Table)

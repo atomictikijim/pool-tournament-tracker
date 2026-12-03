@@ -3,6 +3,26 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — APA rounds start together, so they need one schedule, not one per match
+
+**Issue:** the APA schedules a team tournament by round: every grouping plays its winners round 1
+at the same published time, and the sudden-death mark (3 h 45 m for 8-Ball, 3 h for 9-Ball) is
+measured from the round's start, not from each match. The app only timed individual matches
+(`Match.StartedAtUtc`), so there was nowhere to say when a round officially started, and no way to
+publish the sudden-death time the director needs mid-event in the first place.
+
+**Fix:** `RoundScheduleEntry` stores one official start per printed stage - keyed by the bracket
+side and round number the board already uses, so it survives a bracket regeneration - in local wall
+clock (a published start is a time of day, not a UTC instant), cascade-deleted with its tournament.
+`Tournament.SuddenDeathMinutes` is the round's normal time limit, and
+`RoundScheduleService` prefills the APA's published limit for the game, computes the sudden-death
+time (start + limit) and the round's `RoundTimeStatus` (the mark itself is the deadline, so exactly
+at 3 h 45 m the round is in sudden death). The Tournament Settings form edits both for Modified
+Single Elimination only, and the Display window shows the published schedule read-only - the APA's
+sudden-death *scoring* rules (a two-point rack, doubled points) stay at the table, because a match
+here is recorded as one final score, not per rack.
+
+
 ## 2026-12-03 — A section heading carried off the board by the column close-up
 
 **Issue:** With Unfinished only ticked, the board's "Winners Bracket" heading disappeared while the
