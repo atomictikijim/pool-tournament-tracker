@@ -188,6 +188,18 @@
                 <Border BorderThickness="2" CornerRadius="7" IsHitTestVisible="False"
                         BorderBrush="{DynamicResource AccentPrimaryBrush}"
                         Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}" />
+                <!-- Sudden death: this match is in the live round and still unfinished after the
+                     round's normal time limit ran out. Same chip as the Display board's read-only
+                     box (see BracketTemplates.xaml), so the director sees which tables are under
+                     sudden death without switching screens; pinned above the box's top edge, inside
+                     the row gap, so it cannot cover a name, a score or the Start button. -->
+                <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-18,6,0"
+                        Background="{DynamicResource SuddenDeathBrush}" CornerRadius="7" Padding="6,1"
+                        IsHitTestVisible="False"
+                        Visibility="{Binding IsSuddenDeath, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="Sudden death" FontSize="10" FontWeight="Bold"
+                               Foreground="{DynamicResource SuddenDeathTextBrush}" />
+                </Border>
             </Grid>
         </DataTemplate>
     </Window.Resources>

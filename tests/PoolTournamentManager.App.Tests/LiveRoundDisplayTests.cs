@@ -289,10 +289,11 @@ public class LiveRoundDisplayTests : IDisposable
         Assert.Equal("sudden death in 7:00", vm.LiveRoundWarningText);
         Assert.Equal("0:07:00", vm.LiveRoundCountdown);
         Assert.False(vm.IsLiveRoundSuddenDeath);
+        Assert.All(vm.Bracket.Boxes, box => Assert.False(box.IsSuddenDeath));
     }
 
     [Fact]
-    public async Task PastTheDeadlineTheTournamentTabTurnsTheCountdownRed()
+    public async Task PastTheDeadlineTheTournamentTabTurnsRedAndFlagsTheUnfinishedMatches()
     {
         using var ctx = NewContext();
         var now = new DateTime(2026, 3, 14, 13, 0, 0);
@@ -309,9 +310,23 @@ public class LiveRoundDisplayTests : IDisposable
         Assert.Equal("time limit reached", vm.LiveRoundCountdownCaption);
         Assert.False(vm.IsLiveRoundApproachingSuddenDeath);
 
-        // The sudden-death chips on the boxes remain a Display-only signal (see BracketTemplates.xaml):
-        // the operator's board is left as it was.
-        Assert.All(vm.Bracket.Boxes, box => Assert.False(box.IsSuddenDeath));
+        // The operator's own board carries the same flags as the Display's: exactly the live round's
+        // unfinished matches, and nothing else.
+        var liveNodeIds = state.Rounds
+            .Single(r => r.Side == BracketSide.Winners && r.RoundNumber == 1)
+            .Matches
+            .Select(m => m.NodeId)
+            .OfType<Guid>()
+            .ToHashSet();
+        var flagged = vm.Bracket.Boxes
+            .Where(b => b.IsSuddenDeath)
+            .Select(b => b.Match.NodeId)
+            .OfType<Guid>()
+            .ToHashSet();
+
+        Assert.NotEmpty(flagged);
+        Assert.True(flagged.SetEquals(liveNodeIds),
+            "The operator's board should flag exactly the live round's unfinished matches.");
     }
 
     public void Dispose()

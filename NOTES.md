@@ -3,6 +3,23 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — One live-round clock for both screens, and the flags on both boards
+
+**Issue:** v0.61.3 gave the Tournament tab its own copy of the live-round projections and its own
+`DispatcherTimer`, duplicating `DisplayWindowViewModel` line for line; and the sudden-death flags were
+still Display-only, so the director could see the countdown on the operating screen but not which
+matches were under sudden death.
+
+**Fix:** `LiveRoundMonitor` now owns the single `RoundScheduleService.FindLiveRound` call, the
+one-second clock and every projection (`LiveRoundCountdown`, `IsLiveRoundApproachingSuddenDeath`,
+`LiveRoundWarningText`, ...). Each view model exposes one as `Live` and keeps thin delegating
+properties, so every existing binding and test name (`display.LiveRoundCountdown`, ...) still works;
+the monitor's `PropertyChanged` is forwarded verbatim, because its property names match the view
+models'. `Refresh(tournament, board)` takes the window's own `BracketLayout`, because a rebuild
+replaces the board and the flags must land on the new one - that is also why the operator board was
+never flagged before: `MarkSuddenDeath` was simply never called on it. `EditableBracketBoxTemplate`
+now carries the same chip as `BracketBoxTemplate`. Start/stop still happens on window Loaded/Closed.
+
 ## 2026-12-03 — The live round belongs on the operating screen, not just the Display
 
 **Issue:** the live round, its countdown and the ten-minute warning only existed on the Display

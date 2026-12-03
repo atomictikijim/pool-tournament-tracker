@@ -5,6 +5,17 @@ the top of each section.
 
 ## Current status
 
+v0.61.4: **the Tournament tab flags the live round's unfinished matches too, and both screens share one
+live-round clock.** Once a round's normal time limit ran out, only the Display window's bracket put a
+**Sudden death** chip on the matches still to play, so the director had to look at the second screen to
+know which tables were affected. The operator's own bracket boxes now carry the same chip, pinned
+above the box in the row gap, appearing and clearing with the deadline exactly as the Display's do.
+Underneath, the duplicate is gone: `LiveRoundMonitor` holds the one `FindLiveRound` call, the one
+one-second clock and the projections both view models used to keep twice, and each window hands in its
+own board to be flagged - so the two screens cannot disagree about the round, the countdown or the
+flags. Display behaviour and its tests are unchanged. 425 tests green (211 Core, 14 Data, 200 App),
+build clean with 0 warnings; covered by unit tests and checked in the running app.
+
 v0.61.3: **the live round, its countdown and the ten-minute warning are on the Tournament tab too.**
 The deadline only existed on the Display window - the screen across the room - so the director
 working from the tournament list and bracket had to look at a second monitor to see how long the
