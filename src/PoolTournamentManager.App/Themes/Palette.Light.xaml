@@ -35,6 +35,12 @@
     <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#386890" />
 
+    <!-- Sudden death: the live-round countdown and the flag on matches still unfinished when a
+         round's normal time limit runs out. Deliberately not the scheme accent - it has to read as
+         a warning. The text brush labels the red flag chip. -->
+    <SolidColorBrush x:Key="SuddenDeathBrush" Color="#C62828" />
+    <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#FFFFFF" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#CFE4F7" />
 

@@ -34,6 +34,11 @@
     <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#00243D" />
     <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#7FA8CC" />
 
+    <!-- Sudden death: the live-round countdown and the flag on matches still unfinished when a
+         round's normal time limit runs out. The lighter red keeps it legible on this dark card. -->
+    <SolidColorBrush x:Key="SuddenDeathBrush" Color="#FF6B6B" />
+    <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#1B1B1B" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#2D2D2D" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#38495A" />
 

@@ -3,6 +3,28 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — Which APA round is live is derived from the matches, not stored
+
+**Issue:** the round schedule published one start per printed stage, but nothing said which stage was
+being played, so the Display board could only list the times - it could not count down the deadline
+that matters, or point at the matches sudden death applies to. Storing a "current round" would have
+needed its own control for the director to advance, and would drift the moment a match was reopened or
+a round finished early.
+
+**Fix:** `RoundScheduleService.FindLiveRound` walks the printed stages in sheet order and takes the
+first one whose nodes are not all decided - a round can't start until the one before it has finished,
+which is the rule the APA runs the event by - returning the stage plus the ids of its outstanding
+nodes. A stage the bracket doesn't have is skipped rather than announced as live, and a node whose
+slots both ended in a bye counts as decided (it will never get a match, so it can't hold the round
+open). The Display window's `LiveRoundSummary` adds the published start, the sudden-death time and a
+countdown against an injectable clock, so the countdown is testable without waiting for a real minute
+to pass. Its `DispatcherTimer` is started on window `Loaded` and stopped on `Closed`, because the view
+model is a transient: a timer started in the constructor would outlive a closed Display window and
+keep counting for a board nobody is looking at. The sudden-death flag rides on
+`PositionedMatchViewModel` and is set by `BracketLayout.MarkSuddenDeath` from the Display side only -
+the operator's board shares the box template but never sets the flag, so the same board isn't flagged
+for the director who already called it.
+
 ## 2026-12-03 — WPF screenshots came out blank white until hardware acceleration was off
 
 **Issue:** driving the running app, `CopyFromScreen`, `PrintWindow` and a `CAPTUREBLT` BitBlt all

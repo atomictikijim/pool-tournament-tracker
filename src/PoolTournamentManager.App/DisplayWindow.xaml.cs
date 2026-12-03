@@ -21,6 +21,8 @@ public partial class DisplayWindow : Window
         _viewModel = viewModel;
         DataContext = viewModel;
         SourceInitialized += (_, _) => themeService.ApplyTitleBar(this);
+        Loaded += (_, _) => _viewModel.StartLiveRoundClock();
+        Closed += (_, _) => _viewModel.StopLiveRoundClock();
     }
 
     /// <summary>Arms a trace click: a press on a match box, released without dragging, selects that

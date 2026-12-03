@@ -40,6 +40,12 @@
     <SolidColorBrush x:Key="AccentPrimaryTextBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="AccentSecondaryBrush" Color="#003C79" />
 
+    <!-- Sudden death: the live-round countdown and the flag on matches still unfinished when a
+         round's normal time limit runs out. A deeper red than the TAP accent, which is already red -
+         the warning has to sit apart from the ordinary emphasis colour. -->
+    <SolidColorBrush x:Key="SuddenDeathBrush" Color="#9B1C1C" />
+    <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#FFFFFF" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#F7FAFD" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#F7D5DB" />
 

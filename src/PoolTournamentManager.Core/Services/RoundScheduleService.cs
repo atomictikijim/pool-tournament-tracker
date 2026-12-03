@@ -7,6 +7,9 @@ namespace PoolTournamentManager.Core.Services;
 /// Start" or "Losers Round 1".</summary>
 public sealed record RoundStage(BracketSide Side, int RoundNumber, string Title);
 
+/// <summary>The round a board is up to, and the matches in it that are still outstanding.</summary>
+public sealed record LiveRound(RoundStage Stage, IReadOnlyList<Guid> UnfinishedNodeIds);
+
 /// <summary>
 /// APA team-tournament timing, reduced to the part a tournament manager can actually enforce: a
 /// round is a single scheduled stage (not an individual match), so it has one official start time
@@ -108,6 +111,55 @@ public static class RoundScheduleService
             ? apaDefault.ToString()
             : currentText;
     }
+
+    /// <summary>
+    /// The round a board is up to - the printed stage whose matches have not all finished - together
+    /// with the nodes in it that are still outstanding. The stages are walked in the order the sheet
+    /// runs them, because a round cannot start until the round before it has finished: the first
+    /// stage with a match still to play (or not yet decided) is the one being played now. Returns
+    /// null once every printed stage has played out, and for a bracket with no nodes at all.
+    /// </summary>
+    /// <remarks>
+    /// A printed stage with no nodes (a bracket that was never generated, or a stage this pod does
+    /// not have) is skipped rather than treated as live, so a missing round cannot be announced as
+    /// the one under way.
+    /// </remarks>
+    public static LiveRound? FindLiveRound(BracketDetail? bracket, IReadOnlyList<RoundStage> stages)
+    {
+        if (bracket is null || stages.Count == 0)
+        {
+            return null;
+        }
+
+        foreach (var stage in stages)
+        {
+            var nodes = bracket.Nodes
+                .Where(n => n.Side == stage.Side && n.RoundNumber == stage.RoundNumber)
+                .ToList();
+            if (nodes.Count == 0)
+            {
+                continue;
+            }
+
+            var unfinished = nodes.Where(n => !IsDecided(n)).Select(n => n.Id).ToList();
+            if (unfinished.Count > 0)
+            {
+                return new LiveRound(stage, unfinished);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// True when a node has nothing left to play: its match has been completed, or it never needed a
+    /// match because both slots are settled and at least one is a permanent bye. A node still waiting
+    /// for a player, or holding a scheduled or in-progress match, is not decided.
+    /// </summary>
+    public static bool IsDecided(BracketNode node) =>
+        node.Match is { Status: MatchStatus.Completed }
+        || (node.Match is null && node.Slot1Resolved && node.Slot2Resolved
+            && (node.Slot1IsBye || node.Slot2IsBye));
 
     /// <summary>The published start for one stage, or null when the director hasn't set one.</summary>
     public static RoundScheduleEntry? FindFor(

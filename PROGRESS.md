@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.61: **the Display window names the round that is live and counts down its sudden-death time.**
+Modified Single Elimination is played by round, and the board now works out which printed stage is
+being played from the matches themselves: the first stage with a match still to play (or not yet
+decided), because a round cannot start until the round before it has finished. The Display window
+shows that round above the schedule with its official start, its sudden-death time and a live
+`h:mm:ss` countdown, which turns red the moment the round's normal time limit runs out - and from
+then every match in the round that is still unfinished carries a **Sudden death** flag on its bracket
+box, so a glance at the board shows which tables are under sudden death. The countdown runs on the
+Display window's own one-second clock, started when the window opens and stopped when it closes; the
+round itself is derived, never stored, so starting or finishing a match moves it on with no extra
+button. 419 tests green (211 Core, 14 Data, 194 App), build clean with 0 warnings.
+
 v0.60.1: **picking the APA team format turns sudden death on.** The published limit was only
 prefilled when the *game* changed, so a brand-new 8-Ball tournament created straight into Modified
 Single Elimination carried a blank limit - sudden death silently off - until the director noticed the

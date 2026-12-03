@@ -69,6 +69,22 @@ public sealed class BracketLayout
         }
     }
 
+    /// <summary>
+    /// Flags the matches that are still unfinished when their round's sudden-death time has passed,
+    /// so the board shows which of the live round's boxes are under sudden death. Only the read-only
+    /// Display window sets these (see DisplayWindowViewModel); the operator's board leaves them false.
+    /// An empty set clears every flag - the normal state before a deadline, and for a round that has
+    /// since played out.
+    /// </summary>
+    public void MarkSuddenDeath(IEnumerable<Guid>? nodeIds)
+    {
+        var flagged = nodeIds?.ToHashSet() ?? new HashSet<Guid>();
+        foreach (var box in Boxes)
+        {
+            box.IsSuddenDeath = box.Match.NodeId is { } nodeId && flagged.Contains(nodeId);
+        }
+    }
+
     /// <summary>Which part of the board this layout is showing - see <see cref="ShowSide"/>.</summary>
     public BracketView View { get; private set; } = BracketView.All;
 
@@ -483,6 +499,12 @@ public sealed partial class PositionedMatchViewModel : ObservableObject
     /// accent colour so the origin of the trace is obvious.</summary>
     [ObservableProperty]
     private bool _isSelected;
+
+    /// <summary>True while this match is still unfinished and its round is past its sudden-death
+    /// time, which the box template shows as a "Sudden death" flag (see
+    /// <see cref="BracketLayout.MarkSuddenDeath"/>).</summary>
+    [ObservableProperty]
+    private bool _isSuddenDeath;
 
     public PositionedMatchViewModel(
         MatchRowViewModel match, double x, double y, double width, double height, BracketSide? side = null)

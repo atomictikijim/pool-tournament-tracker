@@ -84,6 +84,59 @@
 
         <StackPanel Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,0,20"
                     Visibility="{Binding HasActiveTournament, Converter={StaticResource BoolToVisibilityConverter}}">
+            <!-- The live round: which printed round the board is up to (the first stage with a match
+                 still to play), counting down to that round's sudden-death time. It turns red the
+                 moment the round's normal time limit runs out, and the board below flags the round's
+                 unfinished matches. Hidden for a format with no round schedule, and once every stage
+                 has played out. -->
+            <Border Visibility="{Binding HasLiveRound, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Margin="0,0,0,16" Padding="16,12" BorderThickness="2" CornerRadius="6"
+                    Background="{DynamicResource CardBackgroundBrush}">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsLiveRoundSuddenDeath}" Value="True">
+                                <Setter Property="BorderBrush" Value="{DynamicResource SuddenDeathBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock Text="LIVE ROUND" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontSize="12" FontWeight="Bold" />
+                        <TextBlock Text="{Binding LiveRoundTitle}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                   FontSize="24" FontWeight="Bold" />
+                        <TextBlock Text="{Binding LiveRoundScheduleLine}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontSize="13" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="20,0,0,0">
+                        <!-- The countdown itself. Foreground comes from the style so the trigger can
+                             turn it red once the deadline has passed. -->
+                        <TextBlock Text="{Binding LiveRoundCountdown}" FontSize="40" FontWeight="Bold"
+                                   HorizontalAlignment="Right">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLiveRoundSuddenDeath}" Value="True">
+                                            <Setter Property="Foreground" Value="{DynamicResource SuddenDeathBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <TextBlock Text="{Binding LiveRoundCountdownCaption}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                   FontSize="13" HorizontalAlignment="Right" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- Official round schedule: the APA publishes a start per printed round, and each
                  round's normal time limit gives its sudden-death time (see RoundScheduleService).
                  Hidden for the formats that have no round-level official start. -->

@@ -1,3 +1,4 @@
+using PoolTournamentManager.Core.Entities;
 using PoolTournamentManager.Core.Enums;
 using PoolTournamentManager.Core.Services;
 using Xunit;
@@ -85,5 +86,133 @@ public class RoundScheduleServiceTests
         Assert.Empty(RoundScheduleService.StagesFor(TournamentFormat.SingleElimination));
         Assert.Empty(RoundScheduleService.StagesFor(TournamentFormat.DoubleElimination));
         Assert.Empty(RoundScheduleService.StagesFor(TournamentFormat.RoundRobin));
+    }
+
+    [Fact]
+    public void FindLiveRound_IsTheFirstPrintedStageWithAMatchStillToPlay()
+    {
+        // Round 1 has played out, so the sheet's next stage - the round-1 losers' round - is the live
+        // one, even though winners round 2 also has a match waiting.
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        var w1 = AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        var l1 = AddNode(bracket, BracketSide.Losers, 1, MatchStatus.Scheduled);
+        AddNode(bracket, BracketSide.Winners, 2, MatchStatus.Scheduled);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.NotNull(live);
+        Assert.Equal("Losers Round 1", live!.Stage.Title);
+        Assert.Equal(new[] { l1.Id }, live.UnfinishedNodeIds);
+        Assert.NotEqual(w1.Id, live.UnfinishedNodeIds.Single());
+    }
+
+    [Fact]
+    public void FindLiveRound_MovesOnOnlyWhenTheRoundBeforeItHasFinished()
+    {
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        AddNode(bracket, BracketSide.Losers, 1, MatchStatus.Completed);
+        AddNode(bracket, BracketSide.Winners, 2, MatchStatus.InProgress);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.Equal("Winners Round 2", live!.Stage.Title);
+    }
+
+    [Fact]
+    public void FindLiveRound_ReturnsOnlyTheMatchesStillOutstandingInThatRound()
+    {
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed, position: 0);
+        var running = AddNode(bracket, BracketSide.Winners, 1, MatchStatus.InProgress, position: 1);
+        var waiting = AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Scheduled, position: 2);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.Equal("Tournament Start", live!.Stage.Title);
+        Assert.True(live.UnfinishedNodeIds.ToHashSet().SetEquals(new[] { running.Id, waiting.Id }));
+    }
+
+    [Fact]
+    public void FindLiveRound_IsNullOnceEveryStageHasPlayedOut()
+    {
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        foreach (var stage in RoundScheduleService.ModifiedSingleEliminationStages)
+        {
+            AddNode(bracket, stage.Side, stage.RoundNumber, MatchStatus.Completed);
+        }
+
+        Assert.Null(RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages));
+    }
+
+    [Fact]
+    public void FindLiveRound_SkipsAStageTheBracketDoesNotHave()
+    {
+        // A pod with no losers round: the next stage that does exist is round 2, not a phantom live
+        // round whose nodes were never generated.
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        AddNode(bracket, BracketSide.Winners, 2, MatchStatus.Scheduled);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.Equal("Winners Round 2", live!.Stage.Title);
+    }
+
+    [Fact]
+    public void FindLiveRound_TreatsAnUnplayedByeAsDecided()
+    {
+        // A node whose two slots ended in a bye never gets a match; it must not hold its round open
+        // as the live round forever.
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        bracket.Nodes.Add(new BracketNode
+        {
+            Side = BracketSide.Winners,
+            RoundNumber = 1,
+            PositionInRound = 1,
+            Slot1EntrantId = Guid.NewGuid(),
+            Slot2IsBye = true
+        });
+        AddNode(bracket, BracketSide.Losers, 1, MatchStatus.Scheduled);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.Equal("Losers Round 1", live!.Stage.Title);
+    }
+
+    [Fact]
+    public void FindLiveRound_NeedsABracket()
+    {
+        Assert.Null(RoundScheduleService.FindLiveRound(
+            null, RoundScheduleService.ModifiedSingleEliminationStages));
+        Assert.Null(RoundScheduleService.FindLiveRound(
+            new BracketDetail(), RoundScheduleService.ModifiedSingleEliminationStages));
+        Assert.Null(RoundScheduleService.FindLiveRound(
+            new BracketDetail(), RoundScheduleService.StagesFor(TournamentFormat.SingleElimination)));
+    }
+
+    private static BracketNode AddNode(
+        BracketDetail bracket, BracketSide side, int roundNumber, MatchStatus status, int position = 0)
+    {
+        var match = new Match { Player1EntrantId = Guid.NewGuid(), Status = status };
+        var node = new BracketNode
+        {
+            Side = side,
+            RoundNumber = roundNumber,
+            PositionInRound = position,
+            Slot1EntrantId = Guid.NewGuid(),
+            Slot2EntrantId = Guid.NewGuid(),
+            MatchId = match.Id,
+            Match = match
+        };
+        bracket.Nodes.Add(node);
+        return node;
     }
 }

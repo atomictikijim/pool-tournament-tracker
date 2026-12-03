@@ -1,0 +1,177 @@
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.EntityFrameworkCore;
+using PoolTournamentManager.App.Services;
+using PoolTournamentManager.App.ViewModels;
+using PoolTournamentManager.Core.Entities;
+using PoolTournamentManager.Core.Enums;
+using PoolTournamentManager.Core.Services;
+using PoolTournamentManager.Data.Persistence;
+
+namespace PoolTournamentManager.App.Tests;
+
+/// <summary>
+/// The Display window calls the round the board is up to live and counts down to that round's
+/// sudden-death time. The round is worked out from the matches (the first printed stage with one
+/// still to play), and once the round's normal time limit has run out the board flags every match in
+/// it that is still unfinished.
+/// </summary>
+public class LiveRoundDisplayTests : IDisposable
+{
+    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ptm-liveround-{Guid.NewGuid():N}.db");
+
+    private PoolTournamentDbContext NewContext()
+    {
+        var options = new DbContextOptionsBuilder<PoolTournamentDbContext>()
+            .UseSqlite($"Data Source={_dbPath}")
+            .Options;
+        return new PoolTournamentDbContext(options);
+    }
+
+    public LiveRoundDisplayTests()
+    {
+        using var ctx = NewContext();
+        ctx.Database.Migrate();
+    }
+
+    private static async Task<(TournamentViewModel tournament, TournamentStateService state)> BuildAsync(
+        PoolTournamentDbContext ctx, TournamentFormat format, int entrants)
+    {
+        var tournamentRepo = new TournamentRepository(ctx);
+        var playerRepo = new PlayerRepository(ctx);
+        var teamRepo = new TeamRepository(ctx);
+        var state = new TournamentStateService(tournamentRepo);
+        var vm = new TournamentViewModel(
+            tournamentRepo, playerRepo, teamRepo,
+            new BracketGenerationService(), new RoundRobinSchedulingService(),
+            new RingGameService(), new ChipGameService(), state);
+
+        for (var i = 1; i <= entrants; i++)
+        {
+            await playerRepo.AddAsync(new Player { FirstName = $"P{i:00}", LastName = "Live" });
+        }
+
+        await vm.InitializeAsync();
+        vm.NewTournamentName = "Live Round Display";
+        vm.NewTournamentFormat = format;
+        vm.NewTournamentTableCount = 4;
+        foreach (var candidate in vm.EntrantCandidates.Take(entrants))
+        {
+            candidate.IsSelected = true;
+        }
+
+        await ((IAsyncRelayCommand)vm.CreateTournamentCommand).ExecuteAsync(null);
+        return (vm, state);
+    }
+
+    private static void PublishRound(
+        Tournament tournament, BracketSide side, int roundNumber, DateTime startsAt, int suddenDeathMinutes)
+    {
+        tournament.SuddenDeathMinutes = suddenDeathMinutes;
+        tournament.RoundSchedule.Add(new RoundScheduleEntry
+        {
+            TournamentId = tournament.Id,
+            Side = side,
+            RoundNumber = roundNumber,
+            StartsAtLocal = startsAt
+        });
+    }
+
+    [Fact]
+    public async Task TheDisplayCountsDownTheLiveRoundsSuddenDeathTime()
+    {
+        using var ctx = NewContext();
+        var (_, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8);
+
+        var tournament = state.ActiveTournament!;
+        PublishRound(tournament, BracketSide.Winners, 1,
+            new DateTime(2026, 3, 14, 9, 0, 0), RoundScheduleService.EightBallSuddenDeathMinutes);
+
+        var now = new DateTime(2026, 3, 14, 9, 30, 0);
+        var display = new DisplayWindowViewModel(state, () => now);
+        state.RebuildRounds();
+
+        Assert.True(display.HasLiveRound);
+        Assert.Equal("Tournament Start", display.LiveRoundTitle);
+        Assert.Contains("9:00 AM", display.LiveRoundScheduleLine);
+        Assert.Contains("12:45 PM", display.LiveRoundScheduleLine);
+        Assert.Equal("3:15:00", display.LiveRoundCountdown);
+        Assert.Equal("until sudden death", display.LiveRoundCountdownCaption);
+        Assert.False(display.IsLiveRoundSuddenDeath);
+        Assert.All(display.Bracket.Boxes, box => Assert.False(box.IsSuddenDeath));
+    }
+
+    [Fact]
+    public async Task PastTheDeadline_TheCountdownTurnsRedAndTheUnfinishedMatchesAreFlagged()
+    {
+        using var ctx = NewContext();
+        var (_, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8);
+
+        var tournament = state.ActiveTournament!;
+        PublishRound(tournament, BracketSide.Winners, 1,
+            new DateTime(2026, 3, 14, 9, 0, 0), RoundScheduleService.EightBallSuddenDeathMinutes);
+
+        var now = new DateTime(2026, 3, 14, 9, 30, 0);
+        var display = new DisplayWindowViewModel(state, () => now);
+        state.RebuildRounds();
+
+        // 12:45 PM has passed and round 1's matches are all still unplayed.
+        now = new DateTime(2026, 3, 14, 13, 0, 0);
+        display.RefreshLiveRound();
+
+        Assert.True(display.IsLiveRoundSuddenDeath);
+        Assert.Equal("SUDDEN DEATH", display.LiveRoundCountdown);
+        Assert.Equal("time limit reached", display.LiveRoundCountdownCaption);
+
+        var liveNodeIds = state.Rounds
+            .Single(r => r.Side == BracketSide.Winners && r.RoundNumber == 1)
+            .Matches
+            .Select(m => m.NodeId)
+            .OfType<Guid>()
+            .ToHashSet();
+        var flagged = display.Bracket.Boxes
+            .Where(b => b.IsSuddenDeath)
+            .Select(b => b.Match.NodeId)
+            .OfType<Guid>()
+            .ToHashSet();
+
+        Assert.NotEmpty(flagged);
+        Assert.True(flagged.SetEquals(liveNodeIds),
+            "Exactly the live round's unfinished matches should carry the sudden-death flag.");
+    }
+
+    [Fact]
+    public async Task AFormatWithNoRoundScheduleHasNoLiveRound()
+    {
+        using var ctx = NewContext();
+        var (_, state) = await BuildAsync(ctx, TournamentFormat.SingleElimination, 4);
+
+        var display = new DisplayWindowViewModel(state);
+
+        Assert.False(display.HasLiveRound);
+        Assert.False(display.IsLiveRoundSuddenDeath);
+        Assert.Equal(string.Empty, display.LiveRoundTitle);
+    }
+
+    [Fact]
+    public void ARoundWithoutAPublishedStartHasNoCountdown()
+    {
+        var summary = new LiveRoundSummary("Winners Round 2", StartsAtLocal: null, SuddenDeathAt: null, Array.Empty<Guid>());
+
+        Assert.Equal("not published", summary.StartDisplay);
+        Assert.Equal("—", summary.CountdownDisplay(new DateTime(2026, 3, 14, 9, 0, 0)));
+        Assert.Equal("no sudden-death time published", summary.CountdownCaption(new DateTime(2026, 3, 14, 9, 0, 0)));
+        Assert.False(summary.IsSuddenDeath(new DateTime(2026, 3, 14, 9, 0, 0)));
+    }
+
+    public void Dispose()
+    {
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        foreach (var path in new[] { _dbPath, _dbPath + "-wal", _dbPath + "-shm" })
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+    }
+}
