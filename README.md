@@ -57,7 +57,8 @@ live results on a second screen.
   timer, and report scores — the bracket, standings, or ledger update immediately.
 - **Unfinished-only view.** A toolbar toggle (on the Tournament tab and the Display
   window) strips every finished match off the bracket, leaving the matches on tables
-  and still to come in the places they occupy on the full board.
+  and still to come, with the rounds that have played out closed up behind them so
+  the board shrinks to what is left.
 - **Winners / losers bracket views.** The same toolbar's **View** picker reads a
   double-elimination bracket one band at a time - the winners side or the losers side
   on its own, slid into the corner with the canvas trimmed to it.

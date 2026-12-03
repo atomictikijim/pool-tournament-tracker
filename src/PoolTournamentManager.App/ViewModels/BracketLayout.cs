@@ -19,6 +19,11 @@ public sealed class BracketLayout
     public double Width { get; set; }
     public double Height { get; set; }
 
+    /// <summary>Horizontal distance between two round columns, as the builder laid the board out -
+    /// what <see cref="HideCompleted"/> needs to tell which column a box stands in and to close the
+    /// ones its filtering empties.</summary>
+    public double ColumnStride { get; set; }
+
     public bool HasContent => Boxes.Count > 0;
 
     /// <summary>
@@ -158,39 +163,137 @@ public sealed class BracketLayout
 
     /// <summary>
     /// Drops every match that has already finished, leaving the ones still to play - in progress or
-    /// not started yet - exactly where they sit on the full bracket, so the board reads as a to-do
-    /// list without losing its shape. A line that touched a finished match goes with it, because a
-    /// connector to a box that is no longer drawn says nothing; the round headings and section labels
-    /// stay, since they are what tells a reader where the remaining boxes sit in the flow.
+    /// not started yet - so the board reads as a to-do list. A line that touched a finished match goes
+    /// with it, because a connector to a box that is no longer drawn says nothing; a round whose
+    /// matches have all finished loses its heading, and the columns after it slide left to close the
+    /// gap, so the board shrinks to what is left rather than keeping the space the played part used to
+    /// fill. The rows are untouched: a match still to play keeps the row it will be played in.
     /// </summary>
     public void HideCompleted()
     {
         CompletedHidden = true;
 
         var finished = Boxes.Where(b => b.Match.IsComplete).ToList();
-        if (finished.Count == 0)
+        if (finished.Count > 0)
         {
+            var finishedNodes = finished
+                .Select(b => b.Match.NodeId)
+                .Where(id => id is not null)
+                .Select(id => id!.Value)
+                .ToHashSet();
+
+            foreach (var box in finished)
+            {
+                Boxes.Remove(box);
+            }
+
+            if (finishedNodes.Count > 0)
+            {
+                Connectors.RemoveAll(c =>
+                    (c.FromNode is { } from && finishedNodes.Contains(from))
+                    || (c.ToNode is { } to && finishedNodes.Contains(to)));
+            }
+        }
+
+        CompactColumns();
+    }
+
+    /// <summary>
+    /// Closes up what <see cref="HideCompleted"/> emptied: the columns a finished round leaves behind
+    /// are pulled out of the board - the columns after them slide left to sit against the ones before,
+    /// the lanes and drop corridors between them shrink with the gaps they live in, and the extent
+    /// follows. A heading goes when no box of its own side is left in its column, so a round that has
+    /// played out does not leave its title over somebody else's matches.
+    /// </summary>
+    private void CompactColumns()
+    {
+        if (Boxes.Count == 0)
+        {
+            Headers.Clear();
+            SectionLabels.Clear();
+            Width = 0;
+            Height = 0;
             return;
         }
 
-        var finishedNodes = finished
-            .Select(b => b.Match.NodeId)
-            .Where(id => id is not null)
-            .Select(id => id!.Value)
+        var stride = ColumnStride;
+        var boxWidth = Boxes[0].Width;
+        if (stride > 0 && boxWidth > 0)
+        {
+            var used = Boxes
+                .Select(b => ColumnOf(b.X, stride))
+                .Distinct()
+                .OrderBy(column => column)
+                .ToList();
+            var position = used
+                .Select((column, index) => (column, index))
+                .ToDictionary(entry => entry.column, entry => entry.index);
+
+            // An anchor at both edges of every surviving column: a box or heading lands on its exact
+            // new left edge, and a lane or corridor in a gap is scaled with that gap.
+            var anchors = new List<(double From, double To)>();
+            foreach (var column in used)
+            {
+                var from = BracketLayoutBuilder.LeftPad + (column * stride);
+                var to = BracketLayoutBuilder.LeftPad + (position[column] * stride);
+                anchors.Add((from, to));
+                anchors.Add((from + boxWidth, to + boxWidth));
+            }
+
+            double MapX(double x)
+            {
+                if (x <= anchors[0].From)
+                {
+                    return x + (anchors[0].To - anchors[0].From);
+                }
+
+                for (var i = 1; i < anchors.Count; i++)
+                {
+                    if (x > anchors[i].From)
+                    {
+                        continue;
+                    }
+
+                    var (from, to) = anchors[i - 1];
+                    var (nextFrom, nextTo) = anchors[i];
+                    var t = nextFrom - from <= 0 ? 0 : (x - from) / (nextFrom - from);
+                    return to + (t * (nextTo - to));
+                }
+
+                var last = anchors[^1];
+                return x + (last.To - last.From);
+            }
+
+            foreach (var box in Boxes)
+            {
+                box.MoveTo(MapX(box.X), box.Y);
+            }
+
+            foreach (var connector in Connectors)
+            {
+                connector.MoveEnds(MapX(connector.X1), MapX(connector.X2));
+            }
+
+            foreach (var header in Headers)
+            {
+                header.MoveTo(MapX(header.X));
+            }
+        }
+
+        var occupied = Boxes
+            .Select(b => (Column: Math.Round(b.X, 3), b.Side))
             .ToHashSet();
+        Headers.RemoveAll(h => !occupied.Contains((Math.Round(h.X, 3), h.Side)));
 
-        foreach (var box in finished)
-        {
-            Boxes.Remove(box);
-        }
+        // A band whose matches have all finished takes its name with it.
+        SectionLabels.RemoveAll(l => l.Side is not null && !Boxes.Any(b => b.Side == l.Side));
 
-        if (finishedNodes.Count > 0)
-        {
-            Connectors.RemoveAll(c =>
-                (c.FromNode is { } from && finishedNodes.Contains(from))
-                || (c.ToNode is { } to && finishedNodes.Contains(to)));
-        }
+        Width = Boxes.Max(b => b.RightX) + BracketLayoutBuilder.LeftPad;
+        Height = Boxes.Max(b => b.Bottom) + BracketLayoutBuilder.TopPad;
     }
+
+    private static int ColumnOf(double x, double stride) =>
+        (int)Math.Round((x - BracketLayoutBuilder.LeftPad) / stride);
 
     /// <summary>Every match from <paramref name="start"/> forwards and backwards along the node
     /// links - the two directions walked separately, never as one undirected component.</summary>
@@ -280,12 +383,19 @@ public sealed partial class PositionedMatchViewModel : ObservableObject
         Side = side;
     }
 
-    /// <summary>Slides the box when a band view trims the board. The canvas bindings are one-way, so a
-    /// new position still repaints.</summary>
+    /// <summary>Slides the box when a view trims or closes up the board. The canvas bindings are
+    /// one-way, so a new position still repaints.</summary>
     internal void Shift(double dx, double dy)
     {
         X -= dx;
         Y -= dy;
+    }
+
+    /// <summary>Puts the box at an absolute position (see <see cref="BracketLayout.HideCompleted"/>).</summary>
+    internal void MoveTo(double x, double y)
+    {
+        X = x;
+        Y = y;
     }
 }
 
@@ -340,6 +450,14 @@ public sealed partial class BracketConnectorViewModel : ObservableObject
         Y1 -= dy;
         Y2 -= dy;
     }
+
+    /// <summary>Moves the segment's two ends along the board's x-axis, for a view that closes up the
+    /// columns between matches.</summary>
+    internal void MoveEnds(double x1, double x2)
+    {
+        X1 = x1;
+        X2 = x2;
+    }
 }
 
 /// <summary>A positioned text label (a round header or a section title).</summary>
@@ -368,5 +486,11 @@ public sealed class BracketLabelViewModel
     {
         X -= dx;
         Y -= dy;
+    }
+
+    /// <summary>Puts the heading at an absolute x (see <see cref="BracketLayout.HideCompleted"/>).</summary>
+    internal void MoveTo(double x)
+    {
+        X = x;
     }
 }

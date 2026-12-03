@@ -321,10 +321,11 @@ single-elimination board has only one band, so the picker does not appear there.
 
 **Unfinished only** (in the bracket toolbar, and in the [Display window](#8-the-display-window) too)
 takes every finished match off the board, leaving just the matches being played now and the ones
-still to come - **in the exact places they hold on the full bracket**, so the view reads as the shape
-of what is left rather than a list. A line that touched a finished match goes with it; the round
-headings stay, as markers of where each remaining box falls in the flow. Untick it for the whole
-bracket again.
+still to come. A round whose matches have all finished loses its place entirely: its heading goes and
+the columns after it slide up against the ones before, so the board **shrinks to what is left** rather
+than keeping the space the played part used to fill - every line still lands on the box it joins, and
+a match still to play keeps the row it will be played in. Works inside a band view too, so a losers
+bracket can be read as just its remaining matches. Untick it for the whole bracket again.
 
 The bracket draws winners progression **solid** and every place-through line **dashed** - a loser
 falling into the consolation bracket, and a consolation winner's hand-off into the semifinals or

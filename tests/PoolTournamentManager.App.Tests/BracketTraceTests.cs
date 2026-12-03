@@ -77,7 +77,7 @@ public class BracketTraceTests
     }
 
     [Fact]
-    public void HidingFinishedMatches_LeavesTheOnesStillToPlayWhereTheySit()
+    public void HidingFinishedMatches_ClosesUpTheColumnsThatAreDone()
     {
         // The 8-entrant double-elimination shape, part-played: round 1 and the first losers round are
         // done, the winners semis are on the tables now, and everything after them is still to come.
@@ -112,7 +112,7 @@ public class BracketTraceTests
         var places = layout.Boxes
             .Where(b => b.Match.NodeId is not null)
             .ToDictionary(b => b.Match.NodeId!.Value, b => (b.X, b.Y));
-        var headingCount = layout.Headers.Count;
+        var width = layout.Width;
         var labelCount = layout.SectionLabels.Count;
 
         layout.HideCompleted();
@@ -126,15 +126,24 @@ public class BracketTraceTests
         }
 
         // Everything still to play - the semis on the tables now and every match after them - is
-        // still there, in exactly the place it holds on the full bracket.
+        // still there, in the row it will be played in, and the columns close up behind it: the board
+        // shrinks to what is left instead of keeping the space the played part used to fill.
         Assert.Equal(8, layout.Boxes.Count);
         foreach (var box in layout.Boxes)
         {
             Assert.False(box.Match.IsComplete);
-            var (x, y) = places[box.Match.NodeId!.Value];
-            Assert.Equal(x, box.X, precision: 3);
-            Assert.Equal(y, box.Y, precision: 3);
+            Assert.Equal(places[box.Match.NodeId!.Value].Y, box.Y, precision: 3);
         }
+
+        var columns = layout.Boxes.Select(b => b.X).Distinct().OrderBy(x => x).ToList();
+        Assert.Equal(BracketLayoutBuilder.LeftPad, columns[0], precision: 3);
+        for (var i = 1; i < columns.Count; i++)
+        {
+            Assert.Equal(layout.ColumnStride, columns[i] - columns[i - 1], precision: 3);
+        }
+
+        Assert.True(layout.Width < width, "the board should shrink once a whole column is done");
+        Assert.All(layout.Connectors, c => Assert.InRange(Math.Min(c.X1, c.X2), 0, layout.Width));
 
         // In progress counts as still to play, not as finished.
         Assert.Contains(layout.Boxes, b => b.Match.IsInProgress);
@@ -145,10 +154,16 @@ public class BracketTraceTests
             (c.FromNode is { } from && finished.Contains(from))
             || (c.ToNode is { } to && finished.Contains(to)));
 
-        // The headings stay, so the remaining boxes still read in the flow they belong to.
-        Assert.Equal(headingCount, layout.Headers.Count);
+        // A heading survives only over a column that still has a match of its own side in it, so the
+        // finished opening round's title is gone and the rest still read in the flow they belong to.
+        Assert.DoesNotContain(layout.Headers, h => h.Text == "Tournament Start");
+        foreach (var header in layout.Headers)
+        {
+            Assert.Contains(layout.Boxes, b => Math.Abs(b.X - header.X) < 0.01 && b.Side == header.Side);
+        }
+
+        // Both bands still have matches, so both keep their names.
         Assert.Equal(labelCount, layout.SectionLabels.Count);
-        Assert.Contains(layout.Headers, h => h.Text == "Tournament Start");
     }
 
     private static PositionedMatchViewModel Box(BracketLayout layout, Guid node) =>

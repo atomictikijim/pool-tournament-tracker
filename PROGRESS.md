@@ -5,6 +5,24 @@ the top of each section.
 
 ## Current status
 
+v0.58 complete: **the to-play and band views shrink to what is left.** The unfinished-only view no
+longer keeps the space of a round it has emptied: `BracketLayout.CompactColumns` (run at the end of
+`HideCompleted`) drops the heading of a round whose matches have all finished, slides the remaining
+columns up against the ones before, scales the lanes and drop corridors with the gaps they live in,
+and trims the canvas - so a 32-entrant board late in the day is a few columns wide instead of the
+full board with holes in it. Rows are untouched: a match still to play keeps the row it will be
+played in. The same pass runs inside the winners/losers band views, which is how they stay tight when
+the unfinished toggle is on as well.
+
+The x-mapping is piecewise linear over anchors at both edges of every surviving column, so boxes and
+headings land exactly on their new left edge while anything in the gap between two columns
+(lane runs, drop corridors) is interpolated. A heading survives only over a column that still holds a
+match of its own side, and a band with nothing left takes its section name with it. The layout now
+carries the builder's `ColumnStride` so the filter and the builder agree on where the columns are.
+`HidingFinishedMatches_ClosesUpTheColumnsThatAreDone` checks the whole thing on a part-played
+8-entrant board: Y untouched, columns consecutive from the left margin, width shrunk, every segment
+inside the canvas, no heading left over an empty column. 386 tests green, build clean with 0 warnings.
+
 v0.57.1: **the "Losers Bracket" heading moved over the band it names.** It sat at the board's left
 margin, which since v0.55.7 is under the tournament-start column rather than over the losers first
 round, so the band's own name appeared to label the winners side. It is now anchored to the losers

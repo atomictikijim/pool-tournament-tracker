@@ -220,6 +220,7 @@ public static class BracketLayoutBuilder
         var maxBottom = layout.Boxes.Count > 0 ? layout.Boxes.Max(b => b.Bottom) : bandTop + m.BoxHeight;
         layout.Width = maxRight + LeftPad;
         layout.Height = maxBottom + TopPad;
+        layout.ColumnStride = m.ColumnStride;
         return layout;
     }
 
