@@ -200,6 +200,53 @@ public static class RoundScheduleService
             .ToList();
     }
 
+    /// <summary>
+    /// Moves every round after <paramref name="movedStage"/> that already has a published start by
+    /// the same amount the moved round just shifted, so a sheet laid out with fixed gaps between its
+    /// rounds keeps them: pushing Losers Round 2 back an hour pushes Final Four and the Bracket Final
+    /// back an hour too. Without this the Display would keep announcing the sudden-death times the
+    /// later rounds used to run to, and the rooms would be told two different deadlines. Only stages
+    /// after the moved one are touched, and a later round with no published start stays unscheduled -
+    /// moving a time isn't an invitation to invent one. Returns the entries that moved.
+    /// </summary>
+    public static IReadOnlyList<RoundScheduleEntry> ShiftLaterStarts(
+        IEnumerable<RoundScheduleEntry>? schedule, IReadOnlyList<RoundStage> stages, RoundStage movedStage, TimeSpan shift)
+    {
+        if (schedule is null || shift == TimeSpan.Zero || stages.Count == 0)
+        {
+            return Array.Empty<RoundScheduleEntry>();
+        }
+
+        var movedIndex = -1;
+        for (var i = 0; i < stages.Count; i++)
+        {
+            if (stages[i] == movedStage)
+            {
+                movedIndex = i;
+                break;
+            }
+        }
+
+        if (movedIndex < 0)
+        {
+            return Array.Empty<RoundScheduleEntry>();
+        }
+
+        var shifted = new List<RoundScheduleEntry>();
+        for (var i = movedIndex + 1; i < stages.Count; i++)
+        {
+            if (FindFor(schedule, stages[i].Side, stages[i].RoundNumber) is not { } entry)
+            {
+                continue;
+            }
+
+            entry.StartsAtLocal = entry.StartsAtLocal.Add(shift);
+            shifted.Add(entry);
+        }
+
+        return shifted;
+    }
+
     private static List<BracketNode> NodesFor(BracketDetail bracket, RoundStage stage) =>
         bracket.Nodes
             .Where(n => n.Side == stage.Side && n.RoundNumber == stage.RoundNumber)

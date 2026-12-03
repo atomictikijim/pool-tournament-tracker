@@ -5,6 +5,21 @@ the top of each section.
 
 ## Current status
 
+v0.64: **a round start that moves takes the later rounds with it.** A start saved from the schedule
+boxes was a change to that one round, so pushing Losers Round 2 back an hour left Final Four and the
+Bracket Final reading the times they used to start - and the Display went on announcing sudden-death
+times the sheet no longer ran to. A save that moves an existing start now shifts every later printed
+round that already has one by the same amount (`RoundScheduleService.ShiftLaterStarts`): a round with
+no start yet stays unscheduled, and earlier rounds are untouched, so typing a start for the first
+time still schedules just that round. The status line reports the follow-on ("Losers Round 2 now
+starts 3/14 4:00 PM - 2 later rounds moved with it."), and `TournamentStateService.RoundScheduleChanged`
+re-reads the Display's schedule strip on the save, since a start is not part of the round list it
+already watches. 438 tests green (217 Core, 14 Data, 207 App), build clean with 0 warnings; checked
+in the running app on an isolated copy of the data (three starts published through the UPCOMING ROUND
+STARTS rows, then Losers Round 2 moved from 3:00 PM to 4:00 PM - Final Four and the Bracket Final
+followed to 6:00 PM and 8:00 PM). Bundled with this release: the five live-switch walkthrough
+screenshots from the previous check and this one's before/after pair under `screenshots/live-switch/`.
+
 v0.63: **the live round follows the matches on the tables, and every round still ahead has its
 start on the Tournament tab.** The live round used to be the first printed stage with a match still
 to play, so starting a Winners Round 2 match while Losers Round 1 was live (none of its matches on a

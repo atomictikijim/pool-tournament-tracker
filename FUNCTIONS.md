@@ -243,6 +243,14 @@ round that never had a published start gets one. Clear the box and save to withd
 published start, which puts the panel back to "not published" with no sudden-death time.
 Text that isn't a date/time is rejected in red beside the box and nothing is saved.
 
+**Moving a start takes the later rounds with it.** When a start that is already published is changed
+on either of these boxes, every later printed round that already has a start moves by the same
+amount, so the gaps you laid out between rounds are kept: pushing Losers Round 2
+back an hour pushes Final Four and the Bracket Final back an hour too, and the Display's schedule
+strip shows the new times as soon as you save. A later round with no start yet stays unscheduled, and
+rounds before the one you moved are left exactly where they were. The status line says what followed
+along, e.g. "Losers Round 2 now starts 3/14 4:00 PM - 2 later rounds moved with it."
+
 Underneath the live panel, **UPCOMING ROUND STARTS** lists every printed round still ahead of the
 live one that has matches left to play, in sheet order. Each row carries its own box and **Save**,
 so the whole printed schedule can be typed in before its rounds arrive - a start published there is

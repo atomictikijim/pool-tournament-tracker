@@ -554,6 +554,67 @@ public class LiveRoundDisplayTests : IDisposable
     }
 
     /// <summary>
+    /// Moving one round's published start takes the rounds after it with it, so a sheet laid out with
+    /// fixed gaps between rounds keeps them - and the Display stops announcing the sudden-death times
+    /// the later rounds used to run to.
+    /// </summary>
+    [Fact]
+    public async Task MovingOneRoundsStartTakesTheLaterRoundsWithIt()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 9, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+        foreach (var (title, typed) in new[]
+                 {
+                     ("Losers Round 2", "3/14/2026 3:00 PM"),
+                     ("Final Four", "3/14/2026 5:00 PM"),
+                     ("Bracket Final", "3/14/2026 7:00 PM")
+                 })
+        {
+            var row = vm.UpcomingRoundStarts.Single(r => r.Title == title);
+            row.StartText = typed;
+            await row.SaveCommand.ExecuteAsync(null);
+            Assert.Equal(string.Empty, row.Error);
+        }
+
+        // The Display window's strip knows the evening as it was published.
+        var display = new DisplayWindowViewModel(state, () => now);
+        Assert.Contains("5:00 PM", display.RoundSchedule.Single(r => r.Title == "Final Four").StartDisplay);
+
+        // Losers Round 2 slips an hour: the two rounds after it move with it, by the same hour.
+        var losersRound2 = vm.UpcomingRoundStarts.Single(r => r.Title == "Losers Round 2");
+        losersRound2.StartText = "3/14/2026 4:00 PM";
+        await losersRound2.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(string.Empty, losersRound2.Error);
+        Assert.Contains("4:00 PM", losersRound2.StartText);
+        Assert.Contains("6:00 PM", vm.UpcomingRoundStarts.Single(r => r.Title == "Final Four").StartText);
+        Assert.Contains("8:00 PM", vm.UpcomingRoundStarts.Single(r => r.Title == "Bracket Final").StartText);
+        Assert.Contains("2 later rounds moved with it", vm.StatusMessage);
+
+        // The live round is the Tournament Start, three rounds earlier, so its own panel is untouched.
+        Assert.Equal(string.Empty, vm.LiveRoundStartText);
+        Assert.Null(RoundScheduleService.FindFor(tournament.RoundSchedule, BracketSide.Losers, 1));
+
+        // The Display re-read the sheet on the save, so its sudden-death times are the moved ones.
+        var finalFour = display.RoundSchedule.Single(r => r.Title == "Final Four");
+        Assert.Contains("6:00 PM", finalFour.StartDisplay);
+        Assert.Contains("9:45 PM", finalFour.SuddenDeathDisplay);
+
+        // Persisted, not just moved in memory.
+        using var reread = NewContext();
+        var saved = reread.RoundScheduleEntries.ToList();
+        Assert.Equal(new DateTime(2026, 3, 14, 16, 0, 0),
+            saved.Single(e => e.Side == BracketSide.Losers && e.RoundNumber == 2).StartsAtLocal);
+        Assert.Equal(new DateTime(2026, 3, 14, 18, 0, 0),
+            saved.Single(e => e.Side == BracketSide.Final && e.RoundNumber == 1).StartsAtLocal);
+        Assert.Equal(new DateTime(2026, 3, 14, 20, 0, 0),
+            saved.Single(e => e.Side == BracketSide.Final && e.RoundNumber == 2).StartsAtLocal);
+    }
+
+    /// <summary>
     /// Plays the live stage's own matches - and only its own, the way a director works a printed
     /// round - until the live round moves on. Later stages are deliberately left alone: finishing
     /// one of their matches early would skip the stage past without it ever being live.

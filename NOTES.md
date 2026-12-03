@@ -3,6 +3,25 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — A moved round start drags the later rounds along
+
+**Issue:** the schedule boxes each edited one stage, so moving a round's published start left every
+later round on its old time. A sheet laid out with fixed gaps between rounds then contradicted
+itself: the Display kept announcing the sudden-death times the later rounds used to run to, which is
+exactly the number the room is playing to.
+
+**Fix:** `RoundScheduleService.ShiftLaterStarts` moves every stage after the edited one that already
+has a `RoundScheduleEntry` by the delta, and `PublishStartAsync` - the single save behind both the
+live box and the upcoming rows - calls it before the one `SaveChangesAsync`. Two deliberate limits:
+only later stages move (earlier rounds have already been played to their own times), and a later
+stage with no published start stays unscheduled, so typing a first start schedules one round rather
+than back-filling the evening. A first-time start has no previous value, so there is nothing to
+shift. The Display needed one more thing: its strip is rebuilt from the tournament's schedule only
+when `ActiveTournament`/`Rounds` change, and a start is neither, so `TournamentStateService` now
+raises `RoundScheduleChanged` and `DisplayWindowViewModel` rebuilds on it - otherwise the corrected
+times waited for the next match to start. Rebinding the whole `Rounds` collection instead would have
+thrown away any score the director was part-way through typing.
+
 ## 2026-12-03 — A round start is editable from the board, not just the settings form
 
 **Issue:** the round schedule could only be set on the Tournament Settings form, whose Save path

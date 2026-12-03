@@ -907,6 +907,7 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         var entry = RoundScheduleService.FindFor(tournament.RoundSchedule, stage.Side, stage.RoundNumber);
+        var previousStart = entry?.StartsAtLocal;
 
         if (startsAt is null)
         {
@@ -915,6 +916,7 @@ public partial class TournamentViewModel : ObservableObject
                 tournament.RoundSchedule.Remove(entry);
                 _tournamentRepository.TrackRemoved(entry);
                 await _tournamentRepository.SaveChangesAsync();
+                State.NotifyRoundScheduleChanged();
             }
 
             StatusMessage = $"{stage.Title} has no published start.";
@@ -934,8 +936,26 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         entry.StartsAtLocal = startsAt.Value;
+
+        // A start that moves takes the rounds after it with it, keeping the sheet's spacing: pushing
+        // one round back an hour is a decision about the evening, not just that round. Without the
+        // shift the later rounds would keep their old times, and the Display would announce
+        // sudden-death times the sheet no longer runs to. A first-time start has nothing to move.
+        var shifted = previousStart is { } previous && previous != startsAt.Value
+            ? RoundScheduleService.ShiftLaterStarts(
+                tournament.RoundSchedule,
+                RoundScheduleService.StagesFor(tournament.Format),
+                stage,
+                startsAt.Value - previous)
+            : Array.Empty<RoundScheduleEntry>();
+
         await _tournamentRepository.SaveChangesAsync();
-        StatusMessage = $"{stage.Title} now starts {PublishedStartText(tournament, stage)}.";
+        var published = PublishedStartText(tournament, stage);
+        StatusMessage = shifted.Count == 0
+            ? $"{stage.Title} now starts {published}."
+            : $"{stage.Title} now starts {published} - "
+              + (shifted.Count == 1 ? "1 later round" : $"{shifted.Count} later rounds") + " moved with it.";
+        State.NotifyRoundScheduleChanged();
         return null;
     }
 

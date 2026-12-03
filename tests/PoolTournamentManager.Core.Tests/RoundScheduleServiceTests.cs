@@ -263,6 +263,55 @@ public class RoundScheduleServiceTests
             RoundScheduleService.ModifiedSingleEliminationStages[0]));
     }
 
+    [Fact]
+    public void ShiftLaterStarts_MovesOnlyTheScheduledRoundsAfterTheOneThatMoved()
+    {
+        var stages = RoundScheduleService.ModifiedSingleEliminationStages;
+        var schedule = new List<RoundScheduleEntry>
+        {
+            Entry(stages[0], new DateTime(2026, 3, 14, 9, 0, 0)),   // Tournament Start
+            Entry(stages[2], new DateTime(2026, 3, 14, 15, 0, 0)),  // Winners Round 2, just moved to 3 PM
+            Entry(stages[4], new DateTime(2026, 3, 14, 17, 0, 0)),  // Final Four
+            Entry(stages[5], new DateTime(2026, 3, 14, 19, 0, 0))   // Bracket Final
+        };
+
+        var shifted = RoundScheduleService.ShiftLaterStarts(
+            schedule, stages, stages[2], TimeSpan.FromHours(1));
+
+        // The rounds after the one that moved follow it; an earlier round stays where it was.
+        Assert.Equal(2, shifted.Count);
+        Assert.Equal(new DateTime(2026, 3, 14, 9, 0, 0), schedule[0].StartsAtLocal);
+        Assert.Equal(new DateTime(2026, 3, 14, 18, 0, 0), schedule[2].StartsAtLocal);
+        Assert.Equal(new DateTime(2026, 3, 14, 20, 0, 0), schedule[3].StartsAtLocal);
+
+        // A round with no published start stays unscheduled: moving a time does not invent one.
+        Assert.Null(RoundScheduleService.FindFor(schedule, BracketSide.Losers, 1));
+    }
+
+    [Fact]
+    public void ShiftLaterStarts_DoesNothingForAStageThatIsNotOnTheSheet()
+    {
+        var stages = RoundScheduleService.ModifiedSingleEliminationStages;
+        var entry = Entry(stages[5], new DateTime(2026, 3, 14, 19, 0, 0));
+        var schedule = new List<RoundScheduleEntry> { entry };
+
+        Assert.Empty(RoundScheduleService.ShiftLaterStarts(
+            schedule, stages, new RoundStage(BracketSide.Winners, 9, "Not a printed round"), TimeSpan.FromHours(1)));
+        Assert.Equal(new DateTime(2026, 3, 14, 19, 0, 0), entry.StartsAtLocal);
+
+        // No shift at all leaves everything exactly where it is.
+        Assert.Empty(RoundScheduleService.ShiftLaterStarts(
+            schedule, stages, stages[0], TimeSpan.Zero));
+        Assert.Equal(new DateTime(2026, 3, 14, 19, 0, 0), entry.StartsAtLocal);
+    }
+
+    private static RoundScheduleEntry Entry(RoundStage stage, DateTime startsAt) => new()
+    {
+        Side = stage.Side,
+        RoundNumber = stage.RoundNumber,
+        StartsAtLocal = startsAt
+    };
+
     private static BracketNode AddNode(
         BracketDetail bracket, BracketSide side, int roundNumber, MatchStatus status, int position = 0)
     {

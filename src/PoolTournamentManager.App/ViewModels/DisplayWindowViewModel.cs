@@ -41,6 +41,9 @@ public partial class DisplayWindowViewModel : ObservableObject
         Live = new LiveRoundMonitor(_now);
         Live.PropertyChanged += (_, e) => OnPropertyChanged(e.PropertyName);
         State.PropertyChanged += OnStateChanged;
+        // A published start is not part of State.Rounds, so a moved round has to ask for the re-read
+        // explicitly; otherwise this window keeps announcing the old sudden-death times.
+        State.RoundScheduleChanged += (_, _) => RebuildBracket();
         RebuildBracket();
     }
 

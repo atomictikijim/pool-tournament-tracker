@@ -116,6 +116,16 @@ public partial class TournamentStateService : ObservableObject
 
     private readonly DispatcherTimer _matchTickTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
+    /// <summary>
+    /// Raised when a round's published start changes. The schedule is a separate list on the
+    /// tournament rather than part of <see cref="Rounds"/>, so nothing else tells the read-only
+    /// Display window to re-read it - without this it would keep announcing the times a moved round
+    /// used to run to until some match happened to start or finish.
+    /// </summary>
+    public event EventHandler? RoundScheduleChanged;
+
+    public void NotifyRoundScheduleChanged() => RoundScheduleChanged?.Invoke(this, EventArgs.Empty);
+
     public TournamentStateService(ITournamentRepository tournamentRepository)
     {
         _tournamentRepository = tournamentRepository;
