@@ -141,6 +141,63 @@ public class LiveRoundDisplayTests : IDisposable
     }
 
     [Fact]
+    public async Task TheLastTenMinutesBeforeSuddenDeathShowAWarningBanner()
+    {
+        using var ctx = NewContext();
+        var (_, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8);
+
+        var now = new DateTime(2026, 3, 14, 13, 0, 0);
+        var tournament = state.ActiveTournament!;
+        // The limit is 225 minutes: a start 200 minutes ago leaves 25 minutes to sudden death.
+        PublishRound(tournament, BracketSide.Winners, 1,
+            now.AddMinutes(-200), RoundScheduleService.EightBallSuddenDeathMinutes);
+
+        var display = new DisplayWindowViewModel(state, () => now);
+        state.RebuildRounds();
+
+        Assert.False(display.IsLiveRoundApproachingSuddenDeath);
+        Assert.Equal(string.Empty, display.LiveRoundWarningText);
+
+        // Seven minutes to sudden death: inside the ten-minute warning window.
+        tournament.RoundSchedule.Single().StartsAtLocal = now.AddMinutes(-218);
+        display.RefreshLiveRound();
+
+        Assert.True(display.IsLiveRoundApproachingSuddenDeath);
+        Assert.Equal("sudden death in 7:00", display.LiveRoundWarningText);
+        Assert.False(display.IsLiveRoundSuddenDeath);
+
+        // At the deadline the banner yields to the red sudden-death state.
+        now = now.AddMinutes(8);
+        display.RefreshLiveRound();
+
+        Assert.False(display.IsLiveRoundApproachingSuddenDeath);
+        Assert.Equal(string.Empty, display.LiveRoundWarningText);
+        Assert.True(display.IsLiveRoundSuddenDeath);
+    }
+
+    [Fact]
+    public void TheWarningWindowIsTheLastTenMinutesOfTheRoundsLimit()
+    {
+        var suddenDeath = new DateTime(2026, 3, 14, 12, 45, 0);
+        var summary = new LiveRoundSummary(
+            "Tournament Start", suddenDeath.AddMinutes(-225), suddenDeath, Array.Empty<Guid>());
+
+        Assert.False(summary.IsApproachingSuddenDeath(suddenDeath.AddMinutes(-10).AddSeconds(-1)));
+        Assert.True(summary.IsApproachingSuddenDeath(suddenDeath.AddMinutes(-10)));
+        Assert.Equal("sudden death in 10:00", summary.WarningText(suddenDeath.AddMinutes(-10)));
+        Assert.Equal("sudden death in 1:00", summary.WarningText(suddenDeath.AddMinutes(-1)));
+
+        Assert.False(summary.IsApproachingSuddenDeath(suddenDeath));
+        Assert.Equal(string.Empty, summary.WarningText(suddenDeath));
+
+        // A limit shorter than the warning window must not warn before the round has begun.
+        var shortLimit = new LiveRoundSummary(
+            "Tournament Start", suddenDeath.AddMinutes(-5), suddenDeath, Array.Empty<Guid>());
+        Assert.True(shortLimit.IsWaitingForStart(suddenDeath.AddMinutes(-10)));
+        Assert.False(shortLimit.IsApproachingSuddenDeath(suddenDeath.AddMinutes(-10)));
+    }
+
+    [Fact]
     public async Task PastTheDeadline_TheCountdownTurnsRedAndTheUnfinishedMatchesAreFlagged()
     {
         using var ctx = NewContext();

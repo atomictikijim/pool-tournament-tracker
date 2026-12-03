@@ -41,6 +41,11 @@
     <SolidColorBrush x:Key="SuddenDeathBrush" Color="#C62828" />
     <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#FFFFFF" />
 
+    <!-- The ten-minute warning before sudden death: amber, so it reads as "get ready" rather than
+         the red "it has started", and stays clear of the APA blue. -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#FFFFFF" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#FFFFFF" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#CFE3F3" />
 

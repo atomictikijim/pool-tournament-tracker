@@ -753,8 +753,11 @@ needed:
   hasn't begun, so its time limit isn't running and there is nothing to count down yet. When the countdown reaches
   zero the panel and the countdown turn red, and every match in that round that is still
   unfinished gets a **Sudden death** flag pinned above its box on the bracket, so the
-  room can see which tables are playing under sudden death. Hidden for the formats that
-  have no round schedule, and once every stage has played out.
+  room can see which tables are playing under sudden death. In the last ten minutes before
+  the deadline an amber **10-MINUTE WARNING** strip appears under the panel with the
+  minutes remaining ("sudden death in 9:42"), giving the room time to finish; it disappears
+  at zero, when the panel itself turns red. Hidden for the formats that have no round
+  schedule, and once every stage has played out.
 - A "Now Playing" board showing which match is on which table. Each card carries the
   match's bracket number ("Match 12") above the players in Modified Single Elimination,
   so a match can be called by number and table together; formats with no numbered board

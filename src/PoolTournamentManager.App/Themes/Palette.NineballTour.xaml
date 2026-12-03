@@ -40,6 +40,11 @@
     <SolidColorBrush x:Key="SuddenDeathBrush" Color="#FF6B6B" />
     <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#1B1B1B" />
 
+    <!-- The ten-minute warning before sudden death: amber, so it reads as "get ready" rather than
+         the red "it has started", and stays clear of the tour yellow. -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#1B1B1B" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#242424" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#4A4013" />
 

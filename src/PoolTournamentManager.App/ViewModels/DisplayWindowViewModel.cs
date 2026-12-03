@@ -305,6 +305,14 @@ public partial class DisplayWindowViewModel : ObservableObject
     /// waiting for the start rather than counting down a time limit that has not begun.</summary>
     public bool IsLiveRoundWaiting => LiveRound?.IsWaitingForStart(_now()) ?? false;
 
+    /// <summary>True during the last ten minutes before sudden death, which shows the warning
+    /// banner under the live-round panel.</summary>
+    public bool IsLiveRoundApproachingSuddenDeath =>
+        LiveRound?.IsApproachingSuddenDeath(_now()) ?? false;
+
+    /// <summary>"sudden death in 9:42" while the warning banner is showing, empty otherwise.</summary>
+    public string LiveRoundWarningText => LiveRound?.WarningText(_now()) ?? string.Empty;
+
     /// <summary>Re-reads the live round and its countdown against the current clock. Called by every
     /// board rebuild, by the once-a-second tick, and by tests that move the clock forward.</summary>
     public void RefreshLiveRound() => RefreshLiveRound(_now());
@@ -322,6 +330,8 @@ public partial class DisplayWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(LiveRoundCountdownCaption));
         OnPropertyChanged(nameof(IsLiveRoundSuddenDeath));
         OnPropertyChanged(nameof(IsLiveRoundWaiting));
+        OnPropertyChanged(nameof(IsLiveRoundApproachingSuddenDeath));
+        OnPropertyChanged(nameof(LiveRoundWarningText));
     }
 
     private LiveRoundSummary? BuildLiveRound()
@@ -369,6 +379,8 @@ public partial class DisplayWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(LiveRoundCountdownCaption));
         OnPropertyChanged(nameof(IsLiveRoundSuddenDeath));
         OnPropertyChanged(nameof(IsLiveRoundWaiting));
+        OnPropertyChanged(nameof(IsLiveRoundApproachingSuddenDeath));
+        OnPropertyChanged(nameof(LiveRoundWarningText));
     }
 
     public IEnumerable<TableAssignmentRow> TableAssignments =>

@@ -144,6 +144,24 @@
                 </Grid>
             </Border>
 
+            <!-- The last ten minutes before sudden death: a warning strip under the live-round panel,
+                 counting the remaining minutes down. It hides at the deadline, where the panel above
+                 turns red instead. -->
+            <Border Visibility="{Binding IsLiveRoundApproachingSuddenDeath, Converter={StaticResource BoolToVisibilityConverter}}"
+                    Background="{DynamicResource WarningBrush}" CornerRadius="5" Padding="14,8" Margin="0,-8,0,16">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="10-MINUTE WARNING" FontWeight="Bold" FontSize="15"
+                               Foreground="{DynamicResource WarningTextBrush}" />
+                    <TextBlock Grid.Column="1" Text="{Binding LiveRoundWarningText}" FontWeight="SemiBold"
+                               FontSize="15" HorizontalAlignment="Right"
+                               Foreground="{DynamicResource WarningTextBrush}" />
+                </Grid>
+            </Border>
+
             <!-- Official round schedule: the APA publishes a start per printed round, and each
                  round's normal time limit gives its sudden-death time (see RoundScheduleService).
                  Hidden for the formats that have no round-level official start. -->

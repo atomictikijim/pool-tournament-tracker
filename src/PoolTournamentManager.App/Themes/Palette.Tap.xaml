@@ -46,6 +46,11 @@
     <SolidColorBrush x:Key="SuddenDeathBrush" Color="#9B1C1C" />
     <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#FFFFFF" />
 
+    <!-- The ten-minute warning before sudden death: amber, so it reads as "get ready" rather than
+         the red "it has started". -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#B45309" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#FFFFFF" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#F7FAFD" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#F7D5DB" />
 

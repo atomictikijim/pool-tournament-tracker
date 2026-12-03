@@ -11,12 +11,40 @@ namespace PoolTournamentManager.App.ViewModels;
 public sealed record LiveRoundSummary(
     string Title, DateTime? StartsAtLocal, DateTime? SuddenDeathAt, IReadOnlyList<Guid> UnfinishedNodeIds)
 {
+    /// <summary>How close to sudden death the board starts warning that it is coming.</summary>
+    public static readonly TimeSpan WarningWindow = TimeSpan.FromMinutes(10);
+
     public string StartDisplay => StartsAtLocal?.ToString("M/d h:mm tt") ?? "not published";
 
     public string SuddenDeathDisplay => SuddenDeathAt?.ToString("M/d h:mm tt") ?? "—";
 
     /// <summary>True from the round's sudden-death time on - what turns the countdown red.</summary>
     public bool IsSuddenDeath(DateTime now) => SuddenDeathAt is { } suddenDeath && now >= suddenDeath;
+
+    /// <summary>
+    /// True during the last ten minutes of the round's normal time limit - the warning window that
+    /// tells the room sudden death is about to start. It never shows before the official start (a
+    /// round with a limit shorter than ten minutes would otherwise warn before it had begun) and
+    /// stops at the deadline, where the countdown itself turns red instead.
+    /// </summary>
+    public bool IsApproachingSuddenDeath(DateTime now) =>
+        !IsWaitingForStart(now)
+        && SuddenDeathAt is { } suddenDeath
+        && now >= suddenDeath - WarningWindow
+        && now < suddenDeath;
+
+    /// <summary>The warning banner's countdown, e.g. "sudden death in 9:42". Empty outside the
+    /// warning window, so the banner has nothing to say when it is hidden.</summary>
+    public string WarningText(DateTime now)
+    {
+        if (SuddenDeathAt is not { } suddenDeath || !IsApproachingSuddenDeath(now))
+        {
+            return string.Empty;
+        }
+
+        var seconds = Math.Max(0, (long)(suddenDeath - now).TotalSeconds);
+        return $"sudden death in {seconds / 60}:{seconds % 60:00}";
+    }
 
     /// <summary>
     /// True while the round's official start is still in the future. The round has been published

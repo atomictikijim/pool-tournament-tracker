@@ -41,6 +41,11 @@
     <SolidColorBrush x:Key="SuddenDeathBrush" Color="#FF8A8A" />
     <SolidColorBrush x:Key="SuddenDeathTextBrush" Color="#2B0A10" />
 
+    <!-- The ten-minute warning before sudden death: amber on this navy card, so it reads as
+         "get ready" rather than the red "it has started". -->
+    <SolidColorBrush x:Key="WarningBrush" Color="#FBBF24" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#2B0A10" />
+
     <SolidColorBrush x:Key="ControlBackgroundBrush" Color="#162E4D" />
     <SolidColorBrush x:Key="SelectionBackgroundBrush" Color="#294B7A" />
 

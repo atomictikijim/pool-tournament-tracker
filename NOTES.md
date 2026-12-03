@@ -3,6 +3,21 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — Warning before sudden death is a window, not a one-off announcement
+
+**Issue:** the Display counted down to sudden death but gave the room no cue to wrap up, so the
+first thing anyone noticed was the panel turning red.
+
+**Fix:** `LiveRoundSummary.WarningWindow` (ten minutes) and `IsApproachingSuddenDeath(now)` define the
+banner's window: from ten minutes before the round's sudden-death time, and only once the round has
+officially started, so a limit shorter than ten minutes can't warn while the round is still waiting
+for its start. It ends at the deadline, where `IsSuddenDeath` takes over and the panel goes red -
+the banner and the red countdown are never on screen together. `WarningText` reuses the countdown's
+whole-second arithmetic ("sudden death in 9:42") and the one-second tick notifies it, so the banner
+counts down rather than showing a stale "10 minutes". The amber `WarningBrush`/`WarningTextBrush`
+are defined in every palette; the palette test only enforces key parity, so the amber was chosen to
+clear each scheme's card colour by eye rather than measured the way the bracket dim opacities are.
+
 ## 2026-12-03 — A published round before its start is waiting, not counting down
 
 **Issue:** the live-round panel counted from the published start plus the normal time limit whether

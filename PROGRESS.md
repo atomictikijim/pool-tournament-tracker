@@ -5,6 +5,15 @@ the top of each section.
 
 ## Current status
 
+v0.61.2: **a ten-minute warning banner runs before sudden death.** The live-round panel alone left
+the room to notice the deadline only once it had passed. Through the last ten minutes of the round's
+normal time limit, an amber strip under the panel now reads **10-MINUTE WARNING** with a live
+"sudden death in 9:42" on the right. It never appears before the round's official start - so a limit
+shorter than ten minutes cannot warn early - and it hands over to the red SUDDEN DEATH panel at
+zero. Warning and warning-text brushes added to all eight palettes, so the banner themes with the
+rest of the window. 423 tests green (211 Core, 14 Data, 198 App), build clean with 0 warnings;
+covered by unit tests, not yet viewed in the running app.
+
 v0.61.1: **a round that has not started yet reads as waiting, not counting down.** The Display's
 live-round panel computed its countdown from the published start plus the normal time limit, so a
 round scheduled for later in the day opened on a countdown (5:10:43 and falling) to a deadline that
