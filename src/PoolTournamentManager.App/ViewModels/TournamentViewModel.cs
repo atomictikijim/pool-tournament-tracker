@@ -580,6 +580,32 @@ public partial class TournamentViewModel : ObservableObject
 
     partial void OnHideCompletedMatchesChanged(bool value) => RebuildBracket();
 
+    /// <summary>
+    /// The band views this board offers: a two-band (double-elimination) board can be read as the whole
+    /// bracket, its winners side or its losers side; a one-band board only as the whole thing.
+    /// </summary>
+    public IReadOnlyList<BracketViewOption> BracketViewOptions { get; private set; } = BracketViewOption.SingleBand;
+
+    /// <summary>True when there is a band to choose between - the picker is hidden otherwise.</summary>
+    public bool ShowBracketViewPicker => BracketViewOptions.Count > 1;
+
+    private BracketViewOption? _selectedBracketView = BracketViewOption.SingleBand[0];
+
+    /// <summary>
+    /// Which part of the board is on screen. Mirrors DisplayWindowViewModel.SelectedBracketView.
+    /// </summary>
+    public BracketViewOption? SelectedBracketView
+    {
+        get => _selectedBracketView;
+        set
+        {
+            if (SetProperty(ref _selectedBracketView, value))
+            {
+                RebuildBracket();
+            }
+        }
+    }
+
     private void OnStateChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(TournamentStateService.ActiveTournament)
@@ -620,6 +646,23 @@ public partial class TournamentViewModel : ObservableObject
                 EditableRowGap)
             : new BracketLayout();
 
+        BracketViewOptions = State.Rounds.Any(r => r.Side == BracketSide.Losers)
+            ? BracketViewOption.TwoBands
+            : BracketViewOption.SingleBand;
+
+        // A band that no longer exists - a double-elimination board swapped for a single-elimination
+        // one - falls back to the whole bracket. Set through the field so it doesn't rebuild twice.
+        if (SelectedBracketView is null || !BracketViewOptions.Contains(SelectedBracketView))
+        {
+            _selectedBracketView = BracketViewOptions[0];
+            OnPropertyChanged(nameof(SelectedBracketView));
+        }
+
+        if (SelectedBracketView?.View is { } view)
+        {
+            Bracket.ShowSide(view);
+        }
+
         if (HideCompletedMatches)
         {
             Bracket.HideCompleted();
@@ -634,6 +677,8 @@ public partial class TournamentViewModel : ObservableObject
         OnPropertyChanged(nameof(IsEliminationBracket));
         OnPropertyChanged(nameof(ShowFlatRounds));
         OnPropertyChanged(nameof(ShowZoomControls));
+        OnPropertyChanged(nameof(BracketViewOptions));
+        OnPropertyChanged(nameof(ShowBracketViewPicker));
     }
 
     public async Task InitializeAsync()

@@ -406,6 +406,16 @@
                              ring/chip boards, which have no scaled canvas. -->
                         <StackPanel Orientation="Horizontal" Margin="16,0,0,0"
                                     Visibility="{Binding ShowZoomControls, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <!-- Which part of the board is on screen. A double-elimination board is two bands -
+                                 winners above, losers below - and each is worth reading on its own; a one-band board
+                                 has nothing to choose, so the picker hides. -->
+                            <StackPanel Orientation="Horizontal" Margin="0,0,14,0"
+                                        Visibility="{Binding ShowBracketViewPicker, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Text="View:" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="Bold" />
+                                <ComboBox Width="150" ItemsSource="{Binding BracketViewOptions}" DisplayMemberPath="Label"
+                                          SelectedItem="{Binding SelectedBracketView}"
+                                          ToolTip="Show the whole bracket, or just its winners or losers side" />
+                            </StackPanel>
                             <TextBlock Text="Zoom:" VerticalAlignment="Center" Margin="0,0,6,0" FontWeight="Bold" />
                             <Button Content="-" Command="{Binding ZoomBracketOutCommand}" Padding="0" Width="26" />
                             <TextBlock Text="{Binding BracketZoomDisplay}" VerticalAlignment="Center" Width="48"

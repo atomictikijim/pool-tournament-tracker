@@ -32,8 +32,12 @@ public static class BracketLayoutBuilder
     private const double MaxDropLaneStep = 10; // widest spacing between them, clear of the elbow riser
     private const double LaneBase = 54;     // first lane of a fan of hand-offs, in the far half of the gap
     private const double MaxLaneStep = 12;  // widest spacing between those lanes (a fan spreads to fit)
-    private const double LeftPad = 24;   // room left of column 1 for a drop to come in at its edge
-    private const double TopPad = 10;
+    /// <summary>Room left of column 1 for a drop to come in at its edge - also the margin a band view
+    /// slides the band it keeps back to.</summary>
+    public const double LeftPad = 24;
+
+    /// <summary>Room above the top heading.</summary>
+    public const double TopPad = 10;
 
     private readonly record struct Metrics(double BoxWidth, double BoxHeight, double RowGap)
     {
@@ -123,8 +127,9 @@ public static class BracketLayoutBuilder
             var centerY = winnersFinal?.CenterY ?? bandTop + m.BoxHeight / 2;
             var y = centerY - m.BoxHeight / 2;
 
-            layout.Headers.Add(new BracketLabelViewModel(round.Title, x, headerY, m.BoxWidth));
-            var box = new PositionedMatchViewModel(round.Matches[0], x, y, m.BoxWidth, m.BoxHeight);
+            layout.Headers.Add(new BracketLabelViewModel(round.Title, x, headerY, m.BoxWidth, round.Side));
+            var box = new PositionedMatchViewModel(
+                round.Matches[0], x, y, m.BoxWidth, m.BoxHeight, round.Side);
             layout.Boxes.Add(box);
             Remember(byNode, nodeSide, box, round.Side);
 
@@ -194,12 +199,12 @@ public static class BracketLayoutBuilder
             {
                 layout.SectionLabels.Add(new BracketLabelViewModel("Winners Bracket",
                     LeftPad + (winnersHeadingColumn * m.ColumnStride), TopPad,
-                    (winnersColumnsSpanned - winnersHeadingColumn) * m.ColumnStride));
+                    (winnersColumnsSpanned - winnersHeadingColumn) * m.ColumnStride, BracketSide.Winners));
             }
             if (losers.Count > 0)
             {
                 layout.SectionLabels.Add(new BracketLabelViewModel("Losers Bracket",
-                    LeftPad, losersLabelY, (losersColumns[^1] + 1) * m.ColumnStride));
+                    LeftPad, losersLabelY, (losersColumns[^1] + 1) * m.ColumnStride, BracketSide.Losers));
             }
         }
 
@@ -245,7 +250,7 @@ public static class BracketLayoutBuilder
         {
             var round = sideRounds[roundIndex];
             var x = LeftPad + columns[roundIndex] * m.ColumnStride;
-            layout.Headers.Add(new BracketLabelViewModel(round.Title, x, headerY, m.BoxWidth));
+            layout.Headers.Add(new BracketLabelViewModel(round.Title, x, headerY, m.BoxWidth, round.Side));
 
             var column = new List<PositionedMatchViewModel>();
             var count = round.Matches.Count;
@@ -284,7 +289,8 @@ public static class BracketLayoutBuilder
                 }
 
                 var y = centerY - m.BoxHeight / 2;
-                var box = new PositionedMatchViewModel(round.Matches[i], x, y, m.BoxWidth, m.BoxHeight);
+                var box = new PositionedMatchViewModel(
+                    round.Matches[i], x, y, m.BoxWidth, m.BoxHeight, round.Side);
                 boxes[Key(round, i)] = box;
                 column.Add(box);
                 layout.Boxes.Add(box);
@@ -636,7 +642,7 @@ public static class BracketLayoutBuilder
     private static double ColumnOf(PositionedMatchViewModel box, Metrics m) => (box.X - LeftPad) / m.ColumnStride;
 
     private static PositionedMatchViewModel Shift(PositionedMatchViewModel box, double down) =>
-        new(box.Match, box.X, box.Y + down, box.Width, box.Height);
+        new(box.Match, box.X, box.Y + down, box.Width, box.Height, box.Side);
 
     private static List<PositionedMatchViewModel> ColumnBoxes(
         Dictionary<string, PositionedMatchViewModel> boxes, RoundGroupViewModel round) =>

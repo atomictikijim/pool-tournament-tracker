@@ -5,6 +5,28 @@ the top of each section.
 
 ## Current status
 
+v0.57 complete: **band views - the bracket read one side at a time.** The bracket toolbar's new
+**View** picker (Tournament tab and Display window) offers *Whole bracket*, *Winners bracket* and
+*Losers bracket* on a double-elimination board. The unfinished-only toggle from v0.56 sits beside it
+and stacks with it.
+
+A band view is a filter over the finished layout, like the to-play view: `BracketLayout.ShowSide`
+drops the other band's boxes, its round headings and every line that touched them, then slides what
+is left into the top-left corner and shrinks the canvas to it. That last part matters - the losers
+band sits below the whole winners side and a column or so in, so without the slide the view opened on
+empty canvas with the band a scroll away (which is exactly what the first attempt did). The Grand
+Final is excluded from both bands: it is where the two meet, it sits level with the winners final
+rather than in either band's rows, and sliding a losers view to its own top pushed it off the canvas.
+The picker only appears when there is a band to choose - a single-elimination board has one.
+
+Boxes and headings now carry a `BracketSide`, which is what the filter keys off; `LeftPad`/`TopPad`
+became public so the slide and the extent maths agree with the builder. Tests:
+`BracketViewTests` covers the losers band (kept, slid to the corner, headings follow, no dangling
+lines), the winners band, the whole-bracket view being a no-op, and the two filters stacking. Verified
+on the 32-entrant `Double Elim 32` board through the harness (whole 62 boxes 3232x2784 / winners 31
+boxes 1592x1406 / losers 30 boxes 2576x1320, all starting at 24,42) and in the running app on the
+`test live` board. 386 tests green (188 Core, 14 Data, 184 App), build clean with 0 warnings.
+
 v0.56 complete: **an unfinished-only view of the bracket.** A checkbox in the bracket toolbar (and in
 the Display window's) hides every match that has already finished, leaving the ones being played now
 and the ones still to come - the to-play view a room actually needs once the first rounds are in the

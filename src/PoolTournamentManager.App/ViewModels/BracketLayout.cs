@@ -1,4 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using PoolTournamentManager.App.Services;
+using PoolTournamentManager.Core.Enums;
 
 namespace PoolTournamentManager.App.ViewModels;
 
@@ -61,6 +63,94 @@ public sealed class BracketLayout
                      && path.Contains(to));
         }
     }
+
+    /// <summary>Which part of the board this layout is showing - see <see cref="ShowSide"/>.</summary>
+    public BracketView View { get; private set; } = BracketView.All;
+
+    /// <summary>
+    /// Keeps one band of a two-band bracket - the winners side or the losers side - and drops the other
+    /// band's boxes, its round headings and every line that touched them (the Grand Final, where the
+    /// two bands meet, is neither band's and stays in the whole-bracket view). What is left then slides into the top-left
+    /// corner and the canvas shrinks to it: the point of a band view is to read that band on its own,
+    /// and the losers band sits below the whole winners one, so otherwise the view opens on empty
+    /// canvas with the band a scroll away.
+    /// </summary>
+    public void ShowSide(BracketView view)
+    {
+        View = view;
+        if (view == BracketView.All)
+        {
+            return;
+        }
+
+        var offSideNodes = Boxes
+            .Where(b => !KeepsSide(b.Side, view))
+            .Select(b => b.Match.NodeId)
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .ToHashSet();
+
+        Boxes.RemoveAll(b => !KeepsSide(b.Side, view));
+
+        if (offSideNodes.Count > 0)
+        {
+            Connectors.RemoveAll(c =>
+                (c.FromNode is { } from && offSideNodes.Contains(from))
+                || (c.ToNode is { } to && offSideNodes.Contains(to)));
+        }
+
+        Headers.RemoveAll(h => !KeepsSide(h.Side, view));
+
+        // No section label survives: the picker already says which band this is, and a heading for the
+        // band that went would sit over nothing while this band's columns carry their own round titles.
+        SectionLabels.Clear();
+
+        if (Boxes.Count == 0)
+        {
+            Width = 0;
+            Height = 0;
+            return;
+        }
+
+        // Slide the band into the top-left corner it is read from: the losers band sits below the
+        // whole winners one and a column or so in, so without this the view opens on empty canvas and
+        // the band is a scroll away.
+        var dx = Boxes.Min(b => b.X) - BracketLayoutBuilder.LeftPad;
+        var dy = Math.Min(Headers.Count > 0 ? Headers.Min(h => h.Y) : double.MaxValue, Boxes.Min(b => b.Y))
+                 - BracketLayoutBuilder.TopPad;
+
+        foreach (var box in Boxes)
+        {
+            box.Shift(dx, dy);
+        }
+
+        foreach (var connector in Connectors)
+        {
+            connector.Shift(dx, dy);
+        }
+
+        foreach (var header in Headers)
+        {
+            header.Shift(dx, dy);
+        }
+
+        Width = Boxes.Max(b => b.RightX) + BracketLayoutBuilder.LeftPad;
+        Height = Boxes.Max(b => b.Bottom) + BracketLayoutBuilder.TopPad;
+    }
+
+    /// <summary>
+    /// Whether a box or heading belongs to the band a view shows. A side's Bracket Final is a
+    /// winners-side match, and a single-elimination round carries no side at all - that board is the
+    /// winners side already. The Grand Final is in neither band: it is where the two meet, it sits
+    /// level with the winners final rather than in either band's rows, and during a band view it would
+    /// be pushed off the canvas by the slide - so it stays in the whole-bracket view.
+    /// </summary>
+    private static bool KeepsSide(BracketSide? side, BracketView view) => view switch
+    {
+        BracketView.Winners => side is null or BracketSide.Winners or BracketSide.Final,
+        BracketView.Losers => side is BracketSide.Losers,
+        _ => true
+    };
 
     /// <summary>True once <see cref="HideCompleted"/> has been applied - the board is then the
     /// to-play view rather than the whole bracket.</summary>
@@ -156,10 +246,14 @@ public sealed class BracketLayout
 public sealed partial class PositionedMatchViewModel : ObservableObject
 {
     public MatchRowViewModel Match { get; }
-    public double X { get; }
-    public double Y { get; }
+    public double X { get; private set; }
+    public double Y { get; private set; }
     public double Width { get; }
     public double Height { get; }
+
+    /// <summary>The band of a two-band bracket this match belongs to (null for the opening rounds of
+    /// single elimination, which are not on a side yet). A band view keeps the matches on its side.</summary>
+    public BracketSide? Side { get; }
 
     public double CenterY => Y + Height / 2;
     public double CenterX => X + Width / 2;
@@ -175,13 +269,23 @@ public sealed partial class PositionedMatchViewModel : ObservableObject
     [ObservableProperty]
     private bool _isSelected;
 
-    public PositionedMatchViewModel(MatchRowViewModel match, double x, double y, double width, double height)
+    public PositionedMatchViewModel(
+        MatchRowViewModel match, double x, double y, double width, double height, BracketSide? side = null)
     {
         Match = match;
         X = x;
         Y = y;
         Width = width;
         Height = height;
+        Side = side;
+    }
+
+    /// <summary>Slides the box when a band view trims the board. The canvas bindings are one-way, so a
+    /// new position still repaints.</summary>
+    internal void Shift(double dx, double dy)
+    {
+        X -= dx;
+        Y -= dy;
     }
 }
 
@@ -193,10 +297,10 @@ public sealed partial class PositionedMatchViewModel : ObservableObject
 /// </summary>
 public sealed partial class BracketConnectorViewModel : ObservableObject
 {
-    public double X1 { get; }
-    public double Y1 { get; }
-    public double X2 { get; }
-    public double Y2 { get; }
+    public double X1 { get; private set; }
+    public double Y1 { get; private set; }
+    public double X2 { get; private set; }
+    public double Y2 { get; private set; }
 
     public bool IsDashed { get; }
 
@@ -227,21 +331,42 @@ public sealed partial class BracketConnectorViewModel : ObservableObject
         FromNode = fromNode;
         ToNode = toNode;
     }
+
+    /// <summary>Slides the segment with the boxes when a band view trims the board.</summary>
+    internal void Shift(double dx, double dy)
+    {
+        X1 -= dx;
+        X2 -= dx;
+        Y1 -= dy;
+        Y2 -= dy;
+    }
 }
 
 /// <summary>A positioned text label (a round header or a section title).</summary>
 public sealed class BracketLabelViewModel
 {
     public string Text { get; }
-    public double X { get; }
-    public double Y { get; }
+    public double X { get; private set; }
+    public double Y { get; private set; }
     public double Width { get; }
 
-    public BracketLabelViewModel(string text, double x, double y, double width)
+    /// <summary>The band this heading belongs to (null when it belongs to no particular side), so a
+    /// band view can take the other band's headings with it.</summary>
+    public BracketSide? Side { get; }
+
+    public BracketLabelViewModel(string text, double x, double y, double width, BracketSide? side = null)
     {
         Text = text;
         X = x;
         Y = y;
         Width = width;
+        Side = side;
+    }
+
+    /// <summary>Slides the heading with its column when a band view trims the board.</summary>
+    internal void Shift(double dx, double dy)
+    {
+        X -= dx;
+        Y -= dy;
     }
 }

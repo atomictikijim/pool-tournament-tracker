@@ -58,6 +58,9 @@ live results on a second screen.
 - **Unfinished-only view.** A toolbar toggle (on the Tournament tab and the Display
   window) strips every finished match off the bracket, leaving the matches on tables
   and still to come in the places they occupy on the full board.
+- **Winners / losers bracket views.** The same toolbar's **View** picker reads a
+  double-elimination bracket one band at a time - the winners side or the losers side
+  on its own, slid into the corner with the canvas trimmed to it.
 - **Correct a finished match.** Every completed match box has a **Reopen** button: fix
   the score and click Finish again, and the bracket re-advances from the corrected
   winner. Any later match that depended on the old result is cleared and re-created as

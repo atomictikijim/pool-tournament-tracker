@@ -311,6 +311,14 @@ same system also shows next to their name - in this bracket view and on the
 [Display window](#8-the-display-window). Random-draw and Team tournaments show no rating, since
 none was used to seed them.
 
+**The View picker** next to it (Tournament tab and [Display window](#8-the-display-window) alike) reads
+a double-elimination board one band at a time: **Whole bracket**, **Winners bracket** or **Losers
+bracket**. A band view is that band alone - its boxes, its round headings and the lines between them -
+slid into the top-left corner with the canvas trimmed to it, so a 32-entrant losers bracket fills the
+screen instead of opening below the winners side. The Grand Final belongs to neither band (it is where
+the two meet, level with the winners final), so it stays in the whole-bracket view. A
+single-elimination board has only one band, so the picker does not appear there.
+
 **Unfinished only** (in the bracket toolbar, and in the [Display window](#8-the-display-window) too)
 takes every finished match off the board, leaving just the matches being played now and the ones
 still to come - **in the exact places they hold on the full bracket**, so the view reads as the shape
