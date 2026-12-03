@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.60.1: **picking the APA team format turns sudden death on.** The published limit was only
+prefilled when the *game* changed, so a brand-new 8-Ball tournament created straight into Modified
+Single Elimination carried a blank limit - sudden death silently off - until the director noticed the
+field. The format picker now prefills it too, and a limit that still reads another game's APA default
+is swapped when the game changes (a custom limit is kept); 10-Ball, which the APA publishes no limit
+for, is left alone. The round-status helper (`RoundTimeStatus`/`StatusAt`) was never consumed by the
+UI, so it was replaced by the tested `PrefillSuddenDeathText` rather than left as dead API. Checked in
+the running app: 8-Ball + Modified Single Elimination shows 225 in the box with all six stages listed,
+starts of 9:00 AM and 1:00 PM preview their sudden death at 12:45 PM and 4:45 PM, and the Display
+window's Round Schedule strip shows the same two times. 408 tests green (204 Core, 14 Data, 190 App),
+build clean with 0 warnings.
+
 v0.60: **APA team tournaments can be scheduled by round, with a sudden-death time.** A team
 tournament is run by round, not by match, so Modified Single Elimination now publishes an official
 start time for each of its six printed stages (Tournament Start, Losers Round 1, Winners Round 2,

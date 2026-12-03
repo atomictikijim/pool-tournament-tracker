@@ -323,6 +323,11 @@ public partial class TournamentViewModel : ObservableObject
     partial void OnNewTournamentFormatChanged(TournamentFormat value)
     {
         OnPropertyChanged(nameof(ShowRoundSchedule));
+
+        // Picking the APA team format must not leave sudden death silently off for the default
+        // 8-Ball tournament: prefill the published limit before the rows are built, so they carry
+        // the sudden-death time straight away (a custom limit is kept).
+        SuddenDeathLimitText = RoundScheduleService.PrefillSuddenDeathText(SuddenDeathLimitText, NewTournamentGameType) ?? string.Empty;
         RebuildRoundScheduleForm();
         OnPropertyChanged(nameof(IsCreatingRingGame));
         OnPropertyChanged(nameof(IsCreatingChipTournament));
@@ -344,11 +349,7 @@ public partial class TournamentViewModel : ObservableObject
     partial void OnNewTournamentGameTypeChanged(GameType value)
     {
         OnPropertyChanged(nameof(RoundScheduleGuideline));
-        if (string.IsNullOrWhiteSpace(SuddenDeathLimitText)
-            && RoundScheduleService.ApaDefaultSuddenDeathMinutes(value) is { } apaDefault)
-        {
-            SuddenDeathLimitText = apaDefault.ToString();
-        }
+        SuddenDeathLimitText = RoundScheduleService.PrefillSuddenDeathText(SuddenDeathLimitText, value) ?? string.Empty;
     }
 
     partial void OnSuddenDeathLimitTextChanged(string value) => ApplySuddenDeathLimit();

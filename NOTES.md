@@ -3,6 +3,23 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — WPF screenshots came out blank white until hardware acceleration was off
+
+**Issue:** driving the running app, `CopyFromScreen`, `PrintWindow` and a `CAPTUREBLT` BitBlt all
+returned the window frame and title bar but a blank white client area, while UI Automation showed the
+full tree laid out correctly (tabs at their real rectangles, header buttons, the tab page). The content
+was there and interactive - only the pixels were missing - because WPF composes its content through
+Direct3D and this desktop's screen capture does not pick that surface up.
+
+**Fix:** for the capture session only, set
+`HKCU\Software\Microsoft\Avalon.Graphics\DisableHWAcceleration = 1` (DWORD) and restart the app; the
+screenshots then show the real UI. Remove the value afterwards so the app goes back to hardware
+acceleration. Taken with the `run-app` skill's DPI-aware pin/capture routine, this got the round
+schedule panel and the Display window's Round Schedule strip verified visually. General lesson: a
+blank capture of a WPF window is not evidence of a blank UI - check the automation tree before
+chasing a rendering bug.
+
+
 ## 2026-12-03 — APA rounds start together, so they need one schedule, not one per match
 
 **Issue:** the APA schedules a team tournament by round: every grouping plays its winners round 1
@@ -16,8 +33,9 @@ side and round number the board already uses, so it survives a bracket regenerat
 clock (a published start is a time of day, not a UTC instant), cascade-deleted with its tournament.
 `Tournament.SuddenDeathMinutes` is the round's normal time limit, and
 `RoundScheduleService` prefills the APA's published limit for the game, computes the sudden-death
-time (start + limit) and the round's `RoundTimeStatus` (the mark itself is the deadline, so exactly
-at 3 h 45 m the round is in sudden death). The Tournament Settings form edits both for Modified
+time (start + limit). Picking the team format or the game prefills the limit from the APA's
+published default, so a new 8-Ball tournament can't sit silently with sudden death off; a custom
+limit is kept. The Tournament Settings form edits both for Modified
 Single Elimination only, and the Display window shows the published schedule read-only - the APA's
 sudden-death *scoring* rules (a two-point rack, doubled points) stay at the table, because a match
 here is recorded as one final score, not per rack.

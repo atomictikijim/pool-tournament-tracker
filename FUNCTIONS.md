@@ -290,7 +290,7 @@ time each round officially starts, e.g. `3/14 9:00 AM`; the sudden-death time be
 each row is that start plus the tournament's normal time limit, shown live as you type.
 
 Sudden death after (minutes) is the normal time limit for a round. The APA's published
-limits are prefilled when you pick the game - **8-Ball** sudden death at 3 h 45 m into
+limits are prefilled as soon as you pick the format and again when you change the game - **8-Ball** sudden death at 3 h 45 m into
 the match, **9-Ball** at 3 h - and a Tournament Director may publish a different time
 for the event; clear the box to turn sudden death off. From the sudden-death time on,
 the APA's rules apply to any of that round's matches still on a table: in 8-Ball each

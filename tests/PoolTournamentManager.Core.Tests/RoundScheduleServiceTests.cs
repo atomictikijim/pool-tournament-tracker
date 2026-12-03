@@ -38,36 +38,26 @@ public class RoundScheduleServiceTests
         Assert.Null(RoundScheduleService.SuddenDeathAt(new DateTime(2026, 3, 14, 9, 0, 0), 0));
     }
 
-    [Fact]
-    public void StatusAt_IsNotScheduledUntilTheRoundHasAnOfficialStart()
+    [Theory]
+    [InlineData(null, GameType.EightBall, "225")]
+    [InlineData(null, GameType.NineBall, "180")]
+    [InlineData("", GameType.EightBall, "225")]
+    [InlineData("180", GameType.EightBall, "225")]
+    [InlineData("225", GameType.NineBall, "180")]
+    public void PrefillSuddenDeathText_StartsFromTheGamesPublishedLimit(string? current, GameType gameType, string expected)
     {
-        Assert.Equal(
-            RoundTimeStatus.NotScheduled,
-            RoundScheduleService.StatusAt(null, 225, new DateTime(2026, 3, 14, 12, 0, 0)));
+        Assert.Equal(expected, RoundScheduleService.PrefillSuddenDeathText(current, gameType));
     }
 
-    [Fact]
-    public void StatusAt_StaysInsideTheTimeLimitUntilTheMarkAndSwitchesAtIt()
+    [Theory]
+    [InlineData("150", GameType.EightBall, "150")]
+    [InlineData("240", GameType.NineBall, "240")]
+    [InlineData("90", GameType.TenBall, "90")]
+    [InlineData(null, GameType.TenBall, "")]
+    public void PrefillSuddenDeathText_KeepsACustomLimitAndLeavesGamesWithoutADefaultAlone(
+        string? current, GameType gameType, string expected)
     {
-        var start = new DateTime(2026, 3, 14, 9, 0, 0);
-
-        Assert.Equal(
-            RoundTimeStatus.WithinTimeLimit,
-            RoundScheduleService.StatusAt(start, 225, start.AddMinutes(224)));
-        // The APA mark itself is the deadline: at exactly 3 h 45 m the round is in sudden death.
-        Assert.Equal(
-            RoundTimeStatus.SuddenDeath,
-            RoundScheduleService.StatusAt(start, 225, start.AddMinutes(225)));
-    }
-
-    [Fact]
-    public void StatusAt_NeverGoesToSuddenDeathWithoutATimeLimit()
-    {
-        var start = new DateTime(2026, 3, 14, 9, 0, 0);
-
-        Assert.Equal(
-            RoundTimeStatus.WithinTimeLimit,
-            RoundScheduleService.StatusAt(start, null, start.AddDays(2)));
+        Assert.Equal(expected, RoundScheduleService.PrefillSuddenDeathText(current, gameType));
     }
 
     [Fact]

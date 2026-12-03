@@ -3,20 +3,6 @@ using PoolTournamentManager.Core.Enums;
 
 namespace PoolTournamentManager.Core.Services;
 
-/// <summary>Where a published round sits relative to its official sudden-death time.</summary>
-public enum RoundTimeStatus
-{
-    /// <summary>No official start has been published for this round.</summary>
-    NotScheduled,
-
-    /// <summary>The round has started (or is due to) and is still inside its normal time limit.</summary>
-    WithinTimeLimit,
-
-    /// <summary>The round's normal time limit is up: APA sudden death applies to any of its matches
-    /// still on a table.</summary>
-    SuddenDeath
-}
-
 /// <summary>One published stage of a printed board - e.g. modified single elimination's "Tournament
 /// Start" or "Losers Round 1".</summary>
 public sealed record RoundStage(BracketSide Side, int RoundNumber, string Title);
@@ -102,20 +88,25 @@ public static class RoundScheduleService
             : null;
 
     /// <summary>
-    /// Where the round stands at <paramref name="nowLocal"/>. A round is in sudden death from its
-    /// sudden-death time onwards - the deadline is inclusive, because the APA mark is the moment
-    /// the next rack must be struck by.
+    /// The limit text to show for a game, so picking a format or game never silently leaves sudden
+    /// death off: a custom limit the director typed is kept, but a blank box or a limit that still
+    /// reads another game's APA default is swapped for this game's published default (8-Ball 225,
+    /// 9-Ball 180). A 10-Ball has no published default, so whatever is there stays. A limit that
+    /// happens to match another game's default is treated as not yet customised.
     /// </summary>
-    public static RoundTimeStatus StatusAt(DateTime? startsAtLocal, int? suddenDeathMinutes, DateTime nowLocal)
+    public static string PrefillSuddenDeathText(string? currentText, GameType gameType)
     {
-        if (startsAtLocal is null)
+        if (ApaDefaultSuddenDeathMinutes(gameType) is not { } apaDefault)
         {
-            return RoundTimeStatus.NotScheduled;
+            return currentText ?? string.Empty;
         }
 
-        return SuddenDeathAt(startsAtLocal, suddenDeathMinutes) is { } suddenDeath && nowLocal >= suddenDeath
-            ? RoundTimeStatus.SuddenDeath
-            : RoundTimeStatus.WithinTimeLimit;
+        var readsAnApaDefault = int.TryParse(currentText, out var current)
+            && (current == EightBallSuddenDeathMinutes || current == NineBallSuddenDeathMinutes);
+
+        return string.IsNullOrWhiteSpace(currentText) || readsAnApaDefault
+            ? apaDefault.ToString()
+            : currentText;
     }
 
     /// <summary>The published start for one stage, or null when the director hasn't set one.</summary>
