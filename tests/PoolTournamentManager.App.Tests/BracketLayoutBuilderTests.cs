@@ -27,10 +27,16 @@ public class BracketLayoutBuilderTests
     private static List<PositionedMatchViewModel> Boxes(BracketLayout layout, params Guid[] nodes) =>
         nodes.Select(n => Box(layout, n)).ToList();
 
-    /// <summary>A drop line is drawn falling into the box it feeds: a stub down into its top edge.</summary>
-    private static void AssertEntersTop(BracketLayout layout, PositionedMatchViewModel box) =>
+    /// <summary>A loss leaves the box it was lost in through its underside - not its right edge, which
+    /// is where a winner goes.</summary>
+    private static void AssertLeavesBottom(BracketLayout layout, PositionedMatchViewModel box) =>
         Assert.Contains(layout.Connectors, c =>
-            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == box.Y && c.Y1 < box.Y);
+            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y1 == box.Bottom && c.Y2 > box.Bottom);
+
+    /// <summary>...and joins the box it drops into at that box's left edge.</summary>
+    private static void AssertEntersLeft(BracketLayout layout, PositionedMatchViewModel box) =>
+        Assert.Contains(layout.Connectors, c =>
+            c.Y1 == box.CenterY && c.Y2 == box.CenterY && c.X2 == box.X && c.X1 < box.X);
 
     /// <summary>A link from below (the losers hand-off) arrives at the box's underside.</summary>
     private static void AssertEntersBottom(BracketLayout layout, PositionedMatchViewModel box) =>
@@ -160,8 +166,8 @@ public class BracketLayoutBuilderTests
         {
             var from = Box(layout, source);
             var to = Box(layout, target);
-            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
-            AssertEntersTop(layout, to);
+            AssertLeavesBottom(layout, from);
+            AssertEntersLeft(layout, to);
         }
 
         // The band keeps its shape when it is dropped below the winners one, so a consolation box is
@@ -174,7 +180,7 @@ public class BracketLayoutBuilderTests
         // The later drop (semis -> LB round 2) lands in its own box the same way.
         foreach (var target in new[] { lb2[0], lb2[1] })
         {
-            AssertEntersTop(layout, Box(layout, target));
+            AssertEntersLeft(layout, Box(layout, target));
         }
 
         // The losers champion hands off into the Grand Final, which is the rightmost column and sits
@@ -191,19 +197,21 @@ public class BracketLayoutBuilderTests
         // progression is solid, and every loser's path - the drops and the consolation hand-off - is
         // dashed.
         var roundOne = Box(layout, wb1[0]);
-        var roundOneExits = layout.Connectors
-            .Where(c => c.X1 == roundOne.RightX && c.Y1 == roundOne.CenterY)
-            .ToList();
-        Assert.Contains(roundOneExits, c => !c.IsDashed); // the winner moving on
-        Assert.Contains(roundOneExits, c => c.IsDashed);  // the loser dropping
+        var winnerExit = Assert.Single(
+            layout.Connectors.Where(c => c.X1 == roundOne.RightX && c.Y1 == roundOne.CenterY));
+        Assert.False(winnerExit.IsDashed, "A winner moving on leaves the right edge with a solid line.");
+        var lossExit = Assert.Single(
+            layout.Connectors.Where(c => c.X1 == roundOne.CenterX && c.Y1 == roundOne.Bottom));
+        Assert.True(lossExit.IsDashed, "A loser leaves the underside with a dashed line.");
         Assert.All(
             layout.Connectors.Where(c => c.X1 == losersFinal.RightX && c.Y1 == losersFinal.CenterY),
             c => Assert.True(c.IsDashed, "A consolation hand-off is a loser's path, so it is dashed."));
 
         // The drop's own run down its lane is dashed too, not just its first stub.
-        var dropStub = roundOneExits.Single(c => c.IsDashed);
+        var dropRun = layout.Connectors.First(c =>
+            c.Y1 == lossExit.Y2 && c.Y2 == lossExit.Y2 && c.X1 == roundOne.CenterX && c.X2 != roundOne.CenterX);
         Assert.All(
-            layout.Connectors.Where(c => c.X1 == dropStub.X2 && c.X2 == dropStub.X2),
+            layout.Connectors.Where(c => c.X1 == dropRun.X2 && c.X2 == dropRun.X2),
             c => Assert.True(c.IsDashed, "Every segment of a drop line is dashed."));
     }
 
@@ -322,14 +330,14 @@ public class BracketLayoutBuilderTests
         foreach (var (source, target) in new[] { (wr1[0], lb1[0]), (wr1[1], lb1[0]), (wr1[2], lb1[1]), (wr1[3], lb1[1]) })
         {
             var from = Box(layout, source);
-            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
-            AssertEntersTop(layout, Box(layout, target));
+            AssertLeavesBottom(layout, from);
+            AssertEntersLeft(layout, Box(layout, target));
         }
         foreach (var (source, target) in new[] { (wr2[0], lb2[0]), (wr2[1], lb2[1]) })
         {
             var from = Box(layout, source);
-            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY);
-            AssertEntersTop(layout, Box(layout, target));
+            AssertLeavesBottom(layout, from);
+            AssertEntersLeft(layout, Box(layout, target));
         }
 
         // ...and the consolation winner's hand-off into the semifinal is drawn too, instead of being

@@ -291,7 +291,10 @@ round 2, where the winners bracket proper starts. From there the winners bracket
 band: every round one column further right, ending at the winners final. The Losers bracket hangs underneath
 as a second band, headed **Losers Bracket**, and each of its rounds sits under the winners
 round that feeds it - so a loser's fall is a short drop down the gap beside the match they
-lost, not a long diagonal across the board - then climbs back right to its own final. In
+lost, not a long diagonal across the board - then climbs back right to its own final. The two
+kinds of line leave a box by different sides, so they can be told apart at a glance: a player who
+**won** leaves the right edge of the box they played in, while a player who **lost** leaves the
+bottom edge and joins their next match at its left edge. In
 Double Elimination the Losers-side champion is then handed across into the **Grand Final**
 in the far-right column, level with the winners final; if the losers' champion wins it, the
 reset rematch appears in the next column to its right. In Modified Single Elimination a

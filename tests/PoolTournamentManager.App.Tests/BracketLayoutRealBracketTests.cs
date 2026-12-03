@@ -109,8 +109,8 @@ public class BracketLayoutRealBracketTests : IDisposable
             .Where(m => m.NodeId is not null)
             .ToDictionary(m => m.NodeId!.Value);
 
-        // Every match whose loser plays on has that hand-off drawn: the line falls into the top of
-        // the box the loser drops into.
+        // Every match whose loser plays on has that loss drawn: the line leaves the underside of the
+        // box it was lost in and joins the box the loser drops into at that box's left edge.
         foreach (var row in rowsByNode.Values.Where(r => r.LoserFeedsNodeId is { }))
         {
             var targetId = row.LoserFeedsNodeId!.Value;
@@ -121,7 +121,7 @@ public class BracketLayoutRealBracketTests : IDisposable
 
             var target = boxesByNode[targetId];
             Assert.Contains(layout.Connectors, c =>
-                c.X1 == target.CenterX && c.X2 == target.CenterX && c.Y2 == target.Y && c.Y1 < target.Y);
+                c.Y1 == target.CenterY && c.Y2 == target.CenterY && c.X2 == target.X && c.X1 < target.X);
         }
 
         // The losers bracket is the bottom half of the board, not a separate section: every one of its
@@ -237,15 +237,18 @@ public class BracketLayoutRealBracketTests : IDisposable
             .ToList();
         Assert.Equal(8, drops.Count);
 
-        // Follow each line back from where it enters its consolation box: the stub into the box's top,
-        // then the run it came down - which is the lane that box owns.
+        // Follow each drop back from the box it was lost in: the stub out of its underside, then the
+        // horizontal run out to the lane that box owns. Both drops into one consolation box share that
+        // lane, so there is one lane per box fed.
         var laneByTarget = new Dictionary<Guid, double>();
-        foreach (var targetId in drops.Select(d => d.LoserFeedsNodeId!.Value).Distinct())
+        foreach (var row in drops)
         {
-            var to = boxesByNode[targetId];
-            var entry = layout.Connectors.First(c => c.X1 == to.CenterX && c.X2 == to.CenterX && c.Y2 == to.Y);
-            var across = layout.Connectors.First(c => c.Y1 == entry.Y1 && c.Y2 == entry.Y1 && c.X2 == to.CenterX);
-            laneByTarget[targetId] = across.X1;
+            var from = boxesByNode[row.NodeId!.Value];
+            var stub = layout.Connectors.First(c =>
+                c.X1 == from.CenterX && c.X2 == from.CenterX && c.Y1 == from.Bottom);
+            var across = layout.Connectors.First(c =>
+                c.Y1 == stub.Y2 && c.Y2 == stub.Y2 && c.X1 == from.CenterX && c.X2 != from.CenterX);
+            laneByTarget[row.LoserFeedsNodeId!.Value] = across.X2;
         }
 
         Assert.Equal(4, laneByTarget.Count);
@@ -256,12 +259,13 @@ public class BracketLayoutRealBracketTests : IDisposable
             var from = boxesByNode[row.NodeId!.Value];
             var lane = laneByTarget[row.LoserFeedsNodeId!.Value];
 
-            // Each drop runs in the lane of the box it fills, in the near half of the gap so it stays
-            // in front of the round's elbow riser rather than crossing it.
+            // Each drop leaves the underside of the box it was lost in and runs down its own lane, in
+            // the near half of the gap so it stays in front of the round's elbow riser.
             Assert.True(lane > from.RightX, "A drop should run in the column gap, not through its box.");
             Assert.True(lane < from.RightX + 48, "A drop lane should hold its own side of the elbow riser.");
-            Assert.Contains(layout.Connectors, c => c.X1 == from.RightX && c.Y1 == from.CenterY && c.X2 == lane);
-            Assert.Contains(layout.Connectors, c => c.X1 == lane && c.X2 == lane && c.Y1 == from.CenterY);
+            Assert.Contains(layout.Connectors, c =>
+                c.X1 == from.CenterX && c.X2 == from.CenterX && c.Y1 == from.Bottom);
+            Assert.Contains(layout.Connectors, c => c.X1 == lane && c.X2 == lane && c.Y1 > from.Bottom);
         }
     }
 
@@ -307,7 +311,8 @@ public class BracketLayoutRealBracketTests : IDisposable
         // The links the lane rules govern: everything that crosses sides, i.e. every drop into the
         // consolation bracket and every consolation hand-off - with the lane it runs in, read back
         // from the box it fills, and the column that lane sits beside.
-        var links = new List<(PositionedMatchViewModel From, PositionedMatchViewModel To, bool SameColumn, double Gap, double Lane)>();
+        var links = new List<(PositionedMatchViewModel From, PositionedMatchViewModel To, bool SameColumn, bool Below,
+            double Gap, double Lane)>();
         foreach (var row in rowsByNode.Values)
         {
             foreach (var targetId in new[] { row.WinnerFeedsNodeId, row.LoserFeedsNodeId })
@@ -324,38 +329,51 @@ public class BracketLayoutRealBracketTests : IDisposable
                     && c.X2 == target.X && c.Y2 == target.CenterY);
                 if (straight) continue;
 
-                // Columns more than one apart hop across the corridor, so their lane sits beside the
-                // target's column; anything nearer runs in the gap it shares with its target.
+                // A drop owns a lane in the gap beside the box it was lost in; a hand-off whose target
+                // is more than one column away owns one beside the target's column.
                 var sameColumn = Math.Abs(from.X - target.X) < 0.001;
                 var columnsApart = Math.Abs(columns.IndexOf(target.X) - columns.IndexOf(from.X));
-                var laneGap = columnsApart > 1 ? target.RightX : from.RightX;
-
                 var below = target.CenterY >= from.CenterY;
-                links.Add((from, target, sameColumn, laneGap, LaneOf(layout, target, below)));
+                var laneGap = below || columnsApart <= 1 ? from.RightX : target.RightX;
+
+                links.Add((from, target, sameColumn, below, laneGap, LaneOf(layout, from, target, below)));
             }
         }
         Assert.NotEmpty(links);
 
-        foreach (var (from, to, sameColumn, laneGap, lane) in links)
+        foreach (var (from, to, sameColumn, below, laneGap, lane) in links)
         {
             // A drop runs in front of the elbow riser in the middle of the gap; a hand-off beyond it.
             var offset = lane - laneGap;
-            if (sameColumn)
+            if (below)
             {
-                Assert.InRange(offset, 1, gap / 2 - 1);
+                Assert.InRange(offset, 1, (gap / 2) - 1);
             }
             else
             {
                 Assert.InRange(offset, gap / 2, gap - 1);
             }
 
-            // Unbroken from the box it left: out into a lane of its own, down or up it, then in above
-            // (or below) the box it fills. Columns more than one apart hop across the clear corridor
-            // between the bands, still in a lane of their own on each side.
             var sourceLane = from.RightX + offset;
-            Assert.Contains(layout.Connectors, c =>
-                c.X1 == from.RightX && c.Y1 == from.CenterY && c.Y1 == c.Y2 && c.X2 == sourceLane);
-            Assert.Contains(layout.Connectors, c => c.X1 == sourceLane && c.X2 == sourceLane && c.Y1 == from.CenterY);
+
+            if (below)
+            {
+                // A loss leaves the underside of the box it was lost in, not its right edge: down, out
+                // into the lane it owns, then down that lane.
+                Assert.Contains(layout.Connectors, c =>
+                    c.X1 == from.CenterX && c.X2 == from.CenterX && c.Y1 == from.Bottom && c.Y2 > from.Bottom);
+                Assert.Contains(layout.Connectors, c =>
+                    c.X1 == from.CenterX && c.Y1 == c.Y2 && c.Y1 < from.Bottom + 40 && c.X2 == sourceLane);
+                Assert.Contains(layout.Connectors, c => c.X1 == sourceLane && c.X2 == sourceLane && c.Y1 < c.Y2);
+            }
+            else
+            {
+                // A win that climbs: out of the right edge, up a lane of its own, then in below the box
+                // it fills.
+                Assert.Contains(layout.Connectors, c =>
+                    c.X1 == from.RightX && c.Y1 == from.CenterY && c.Y1 == c.Y2 && c.X2 == sourceLane);
+                Assert.Contains(layout.Connectors, c => c.X1 == sourceLane && c.X2 == sourceLane && c.Y1 == from.CenterY);
+            }
 
             if (Math.Abs(sourceLane - lane) > 0.001)
             {
@@ -363,9 +381,18 @@ public class BracketLayoutRealBracketTests : IDisposable
                     c.X1 == sourceLane && c.X2 == lane && c.Y1 == c.Y2);
             }
 
-            Assert.Contains(layout.Connectors, c => c.X1 == lane && c.X2 == lane);
-            Assert.Contains(layout.Connectors, c =>
-                c.Y1 == c.Y2 && c.X2 == to.CenterX && c.X1 != to.CenterX && Math.Min(c.X1, c.X2) <= lane && Math.Max(c.X1, c.X2) >= lane);
+            if (below)
+            {
+                // ...and in at the left edge of the box it fills, never over its top.
+                Assert.Contains(layout.Connectors, c =>
+                    c.Y1 == c.Y2 && c.Y2 == to.CenterY && c.X2 == to.X && c.X1 < to.X);
+            }
+            else
+            {
+                Assert.Contains(layout.Connectors, c =>
+                    c.Y1 == c.Y2 && c.X2 == to.CenterX && c.X1 != to.CenterX
+                    && Math.Min(c.X1, c.X2) <= lane && Math.Max(c.X1, c.X2) >= lane);
+            }
         }
 
         foreach (var fan in links.GroupBy(l => (l.Gap, l.SameColumn)))
@@ -384,8 +411,8 @@ public class BracketLayoutRealBracketTests : IDisposable
         // The two families keep to their own strips of the same gap rather than interleaving.
         foreach (var gapFan in links.GroupBy(l => l.Gap))
         {
-            var drops = gapFan.Where(l => l.SameColumn).Select(l => l.Lane).ToList();
-            var handOffs = gapFan.Where(l => !l.SameColumn).Select(l => l.Lane).ToList();
+            var drops = gapFan.Where(l => l.Below).Select(l => l.Lane).ToList();
+            var handOffs = gapFan.Where(l => !l.Below).Select(l => l.Lane).ToList();
             if (drops.Count > 0 && handOffs.Count > 0)
             {
                 Assert.True(drops.Max() < handOffs.Min(),
@@ -406,17 +433,28 @@ public class BracketLayoutRealBracketTests : IDisposable
         }
     }
 
-    /// <summary>The x of the lane a box's feed runs down, read back from where it enters the box.</summary>
-    private static double LaneOf(BracketLayout layout, PositionedMatchViewModel box, bool entersTop)
+    /// <summary>The x of the lane a feed runs down, read back from the box it left.</summary>
+    private static double LaneOf(
+        BracketLayout layout, PositionedMatchViewModel from, PositionedMatchViewModel box, bool below)
     {
-        var edge = entersTop ? box.Y : box.Bottom;
+        if (below)
+        {
+            // A loss: the horizontal run out of the underside stub ends at the lane the drop owns.
+            var stub = layout.Connectors.First(c =>
+                c.X1 == from.CenterX && c.X2 == from.CenterX && c.Y1 == from.Bottom);
+            var across = layout.Connectors.First(c =>
+                c.Y1 == stub.Y2 && c.Y2 == stub.Y2 && c.X1 == from.CenterX && c.X2 != from.CenterX);
+            return across.X2;
+        }
+
+        // A win that climbs into the box's underside: the run below it came up the target's lane.
         var entry = layout.Connectors.FirstOrDefault(c =>
-            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == edge && c.Y1 != edge);
+            c.X1 == box.CenterX && c.X2 == box.CenterX && c.Y2 == box.Bottom && c.Y1 != box.Bottom);
         Assert.NotNull(entry);
 
-        var across = layout.Connectors.First(c =>
+        var up = layout.Connectors.First(c =>
             c.Y1 == entry!.Y1 && c.Y2 == entry.Y1 && c.X2 == box.CenterX && c.X1 != box.CenterX);
-        return across.X1;
+        return up.X1;
     }
 
     [Theory]

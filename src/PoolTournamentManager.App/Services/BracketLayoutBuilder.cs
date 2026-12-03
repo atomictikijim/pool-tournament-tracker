@@ -32,7 +32,7 @@ public static class BracketLayoutBuilder
     private const double MaxDropLaneStep = 10; // widest spacing between them, clear of the elbow riser
     private const double LaneBase = 54;     // first lane of a fan of hand-offs, in the far half of the gap
     private const double MaxLaneStep = 12;  // widest spacing between those lanes (a fan spreads to fit)
-    private const double LeftPad = 10;
+    private const double LeftPad = 24;   // room left of column 1 for a drop to come in at its edge
     private const double TopPad = 10;
 
     private readonly record struct Metrics(double BoxWidth, double BoxHeight, double RowGap)
@@ -506,11 +506,11 @@ public static class BracketLayoutBuilder
     }
 
     /// <summary>
-    /// Joins two boxes that live on different lines of the board: out of the feeder's right edge,
-    /// along a lane in the column gap, across at the target's own row gap, then into the target's top
-    /// (or into its underside, when the target sits higher up the canvas, as the losers hand-off into
-    /// a semifinal does). A drop is therefore drawn falling into the box it feeds, the way a printed
-    /// board shows it, and both legs run where there is no box.
+    /// Joins two boxes that live on different lines of the board.
+    ///
+    /// A win and a loss leave a box by different sides, which is what makes the two flows legible at a
+    /// glance: a winner moving on leaves the right edge, and a player who lost leaves the underside of
+    /// the box they lost in and joins their next match at that box's left edge.
     ///
     /// <paramref name="lane"/> is what keeps a fan of links readable: every box a fan feeds gets a
     /// lane of its own, so four round-1 losers falling into four consolation boxes are four parallel
@@ -527,42 +527,83 @@ public static class BracketLayoutBuilder
     {
         var offset = Math.Max(6, m.RowGap / 2);
         var below = to.CenterY >= from.CenterY;
-        var rowGapY = below ? to.Y - offset : to.Bottom + offset;
-        var entryY = below ? to.Y : to.Bottom;
-        var sameColumn = SameColumn(from, to, m);
 
-        // A drop into a box below its own column runs up the near half of the gap, in front of the
-        // elbow riser; a losers hand-off into the next column runs up the far half, so the two kinds
-        // never share a strip. Within its half a fan spreads to fit, so four lanes sit 10px apart and
-        // a bigger fan tightens only as much as it must - always one line per box fed.
-        var (familyBase, familyLimit, familyMaxStep) = sameColumn
-            ? (DropLaneBase, ColumnGap / 2 - 8, MaxDropLaneStep)
+        // Both kinds of link run in a lane of their own in the column gap beside the box they left,
+        // but in separate halves of it: drops in the near half, in front of that column's elbow riser;
+        // hand-offs in the far half, beyond it. Within its half a fan spreads to fit, so four lanes
+        // sit 10px apart and a bigger fan tightens only as much as it must - always one line per box
+        // fed.
+        var (familyBase, familyLimit, familyMaxStep) = below
+            ? (DropLaneBase, (ColumnGap / 2) - 8, MaxDropLaneStep)
             : (LaneBase, ColumnGap - 6, MaxLaneStep);
         var laneStep = Math.Min(familyMaxStep, (familyLimit - familyBase) / Math.Max(1, laneCount - 1));
         var laneOffset = familyBase + lane * laneStep;
+        var laneX = from.RightX + laneOffset;
 
         // Every segment of a loser's path is dashed, so at a glance the solid lines are the winners
         // moving on and the dashed ones are places being carried through the consolation bracket.
-        if (sameColumn || Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 1.001)
+        if (below)
         {
-            var laneX = from.RightX + laneOffset;
-            AddSegment(layout, from, to, from.RightX, from.CenterY, laneX, from.CenterY, isDashed: true);
-            AddSegment(layout, from, to, laneX, from.CenterY, laneX, rowGapY, isDashed: true);
-            AddSegment(layout, from, to, laneX, rowGapY, to.CenterX, rowGapY, isDashed: true);
-            AddSegment(layout, from, to, to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true);
+            // A loss: out of the underside of the box it was lost in, down a lane of its own beside
+            // that column, then - for a box more than one column away - across the clear corridor
+            // between the bands, before hooking in at the left edge of the box it fills. Each drop
+            // keeps its own lane the whole way, so no two runs share a rail.
+            var dropLeaveY = from.Bottom + offset;
+            var dropRowGapY = to.Y - offset;               // the empty row gap just above the box it fills
+            var dropArrivalX = Math.Max(4, to.X - offset);
+            var dropFar = Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) > 1.001;
+            var dropToLaneX = dropFar ? to.RightX + laneOffset : laneX;
+
+            AddSegment(layout, from, to, from.CenterX, from.Bottom, from.CenterX, dropLeaveY, isDashed: true);
+            AddSegment(layout, from, to, from.CenterX, dropLeaveY, laneX, dropLeaveY, isDashed: true);
+
+            if (dropFar)
+            {
+                AddSegment(layout, from, to, laneX, dropLeaveY, laneX, corridorY, isDashed: true);
+                AddSegment(layout, from, to, laneX, corridorY, dropToLaneX, corridorY, isDashed: true);
+                AddSegment(layout, from, to, dropToLaneX, corridorY, dropToLaneX, dropRowGapY, isDashed: true);
+            }
+            else
+            {
+                AddSegment(layout, from, to, laneX, dropLeaveY, laneX, dropRowGapY, isDashed: true);
+            }
+
+            if (Math.Abs(dropToLaneX - dropArrivalX) > 0.01)
+            {
+                AddSegment(layout, from, to, dropToLaneX, dropRowGapY, dropArrivalX, dropRowGapY, isDashed: true);
+            }
+
+            AddSegment(layout, from, to, dropArrivalX, dropRowGapY, dropArrivalX, to.CenterY, isDashed: true);
+            AddSegment(layout, from, to, dropArrivalX, to.CenterY, to.X, to.CenterY, isDashed: true);
             return;
         }
 
-        // Columns further apart: hop across the clear corridor between the bands in the same lane, so
-        // the link still never crosses a match box.
-        var fromLane = from.RightX + laneOffset;
-        var toLane = to.RightX + laneOffset;
-        AddSegment(layout, from, to, from.RightX, from.CenterY, fromLane, from.CenterY, isDashed: true);
-        AddSegment(layout, from, to, fromLane, from.CenterY, fromLane, corridorY, isDashed: true);
-        AddSegment(layout, from, to, fromLane, corridorY, toLane, corridorY, isDashed: true);
-        AddSegment(layout, from, to, toLane, corridorY, toLane, rowGapY, isDashed: true);
-        AddSegment(layout, from, to, toLane, rowGapY, to.CenterX, rowGapY, isDashed: true);
-        AddSegment(layout, from, to, to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true);
+        // A win that climbs into a box higher up the board - the losers hand-off into a semifinal: out
+        // of the right edge, up a lane beyond the riser, then into the target's underside. When the
+        // target is more than one column away the climb goes up to the clear corridor between the
+        // bands and crosses there, so it never runs under a row of boxes.
+        var rowGapY = to.Bottom + offset;
+        var farTarget = Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) > 1.001;
+        var toLaneX = farTarget ? to.RightX + laneOffset : laneX;
+
+        AddSegment(layout, from, to, from.RightX, from.CenterY, laneX, from.CenterY, isDashed: true);
+        if (farTarget)
+        {
+            AddSegment(layout, from, to, laneX, from.CenterY, laneX, corridorY, isDashed: true);
+            AddSegment(layout, from, to, laneX, corridorY, toLaneX, corridorY, isDashed: true);
+            AddSegment(layout, from, to, toLaneX, corridorY, toLaneX, rowGapY, isDashed: true);
+        }
+        else
+        {
+            AddSegment(layout, from, to, laneX, from.CenterY, laneX, rowGapY, isDashed: true);
+        }
+
+        if (Math.Abs(toLaneX - to.CenterX) > 0.01)
+        {
+            AddSegment(layout, from, to, toLaneX, rowGapY, to.CenterX, rowGapY, isDashed: true);
+        }
+
+        AddSegment(layout, from, to, to.CenterX, rowGapY, to.CenterX, to.Bottom, isDashed: true);
     }
 
     private static bool SameColumn(PositionedMatchViewModel from, PositionedMatchViewModel to, Metrics m) =>

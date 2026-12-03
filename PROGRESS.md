@@ -5,6 +5,30 @@ the top of each section.
 
 ## Current status
 
+v0.55.6 complete: **a loss leaves a box from its underside, a win from its right edge.** Until now
+every connector left a box from the middle of its right edge, so a drop into the losers bracket and
+a winner moving on started from the same point and the two flows were only distinguishable by dash
+pattern (and, with the trace dimmed, not even that). They now leave by different sides: a win keeps
+its right-edge exit and arrives at the next box's left edge, while a loss leaves the **bottom centre**
+of the box it was lost in and joins the box the loser drops into at that box's **left edge**.
+
+The drop had to be re-routed to get there, and re-routed so it never crosses a box: out of the
+underside into the row gap, across to a lane of its own beside that column, down it, then - for a
+box more than one column away - across the clear corridor between the bands before hooking in over
+the target's own row gap and down its left side. Each drop keeps its own lane the whole way, so four
+round-1 losers are still four parallel runs rather than one rail with taps; the first version of
+this shared a single arrival lane down the left of the losers band and read as a border, which is
+why the hop above the target's row replaced it. The left padding also grew from 10 to 24px so the
+first column has room for that arrival strip instead of drawing it along the canvas edge.
+
+The lane guard was restated around the new geometry rather than loosened: drops keep to the near
+half of the column gap (in front of the elbow riser) and hand-offs to the far half, one lane per box
+fed, nested top to bottom, and every feeder's line must still be unbroken from the box it left - now
+from its underside instead of its right edge. The geometry tests read the lane back from where the
+line left the source box, and `AssertEntersTop` became `AssertLeavesBottom` + `AssertEntersLeft`.
+Checked on the offscreen harness at 8 and 16 entrants for both formats. 379 tests green (188 Core,
+14 Data, 177 App), build clean with 0 warnings.
+
 v0.55.5 complete: **round 1 is the tournament start, not a winners round.** On the two-band boards the
 opening column was headed "WB Round 1" (Double Elimination) or "Winners Round 1" (Modified Single
 Elimination) and sat under the **Winners Bracket** heading, which read as though everyone in it were
