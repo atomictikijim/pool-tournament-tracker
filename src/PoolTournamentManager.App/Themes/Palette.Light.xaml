@@ -12,11 +12,12 @@
     -->
 
         <!-- Click-to-trace dimming, per palette: the boxes off a traced path fade to
-         BracketDimOpacity and their connectors to BracketDimLineOpacity. A dark palette pulls the
-         text towards a dark card, so 0.35 keeps the off-path names readable while the path stands
-         out; on a white card the same 0.35 washes dark text up towards white and loses far more
-         contrast, so the light palettes dim less (0.50) and keep their connectors (0.22) a touch
-         more visible as well. -->
+         BracketDimOpacity and their connectors to BracketDimLineOpacity. Dimming pulls text towards
+         the card behind it, so how far a palette can fade depends on how far apart its own text and
+         card colours already are - which is why the values differ per scheme rather than being one
+         shared pair. Each BracketDimOpacity is the smallest dim that still leaves the off-path name
+         at 3:1 against its card; PaletteDictionaryTests computes that blend, so a change to a text or
+         card colour that would spoil it fails the build rather than the board. -->
     <sys:Double x:Key="BracketDimOpacity">0.50</sys:Double>
     <sys:Double x:Key="BracketDimLineOpacity">0.22</sys:Double>
 

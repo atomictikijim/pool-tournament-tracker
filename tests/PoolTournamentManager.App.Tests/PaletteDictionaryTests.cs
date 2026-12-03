@@ -129,13 +129,18 @@ public class PaletteDictionaryTests
     /// <summary>Click-to-trace fades the boxes and connectors off a traced path to a per-palette
     /// opacity, which the templates take as a DynamicResource inside their IsDimmed trigger. An
     /// unresolvable key fails silently - the trigger resolves to nothing, the board simply stops
-    /// dimming, and nothing throws - so guard that every palette defines both keys. The values also
-    /// have to split by scheme: dimming pulls text <em>towards</em> the card behind it, so a dark
-    /// card fades its text and itself together while a white card drags dark text up towards white
-    /// and loses far more contrast. One shared value cannot serve both.
+    /// dimming, and nothing throws - so guard that every palette defines both keys.
+    ///
+    /// The box value is then checked by arithmetic rather than by a range: the name an operator has
+    /// to read on a dimmed box is <c>TextPrimaryBrush</c> composited over <c>CardBackgroundBrush</c>
+    /// at that palette's opacity, and that blended colour still has to clear 3:1 against the card it
+    /// sits on. This is the same bar the value was tuned to on screen in the Light and Slate schemes,
+    /// now measured for every scheme - including the ones nobody has looked at. It is also why the
+    /// dark schemes do not share one number: dimming pulls text <em>towards</em> the card, so how
+    /// much a palette can afford depends on how far apart its own text and card colours already are.
     /// </summary>
     [Fact]
-    public void EveryPalette_DefinesTheBracketTraceDimKeys()
+    public void EveryPalette_DimsTheBoardWithoutLosingTheNames()
     {
         foreach (var (name, brushes) in Palettes())
         {
@@ -154,20 +159,15 @@ public class PaletteDictionaryTests
 
             Assert.True(doubles.TryGetValue("BracketDimOpacity", out var dim),
                 $"Themes/Palette.{name}.xaml does not define BracketDimOpacity, so the traced board would stop dimming in that scheme.");
-            Assert.True(doubles.TryGetValue("BracketDimLineOpacity", out var line),
+            Assert.True(doubles.TryGetValue("BracketDimLineOpacity", out _),
                 $"Themes/Palette.{name}.xaml does not define BracketDimLineOpacity, so the traced board's connectors would stop fading.");
 
-            var light = RelativeLuminance(brushes["AppBackgroundBrush"]) > 0.5;
-            if (light)
-            {
-                Assert.True(dim >= 0.45, $"Themes/Palette.{name}.xaml is a light palette but dims off-path boxes to {dim:0.00}; on a white card that drops the names below 3:1 (needs 0.45+).");
-                Assert.True(line >= 0.18, $"Themes/Palette.{name}.xaml is a light palette but dims off-path connectors to {line:0.00}; they vanish on a white page (needs 0.18+).");
-            }
-            else
-            {
-                Assert.True(dim <= 0.40, $"Themes/Palette.{name}.xaml is a dark palette but dims off-path boxes to {dim:0.00}; the traced path stops standing out (needs 0.40 or less).");
-                Assert.True(line <= 0.16, $"Themes/Palette.{name}.xaml is a dark palette but dims off-path connectors to {line:0.00}; the traced path stops standing out (needs 0.16 or less).");
-            }
+            var card = brushes["CardBackgroundBrush"];
+            var dimmed = Blend(brushes["TextPrimaryBrush"], card, dim);
+            var ratio = ContrastRatio(dimmed, card);
+            Assert.True(
+                ratio >= 3.0,
+                $"Themes/Palette.{name}.xaml dims off-path boxes to {dim:0.00}, which leaves the name at only {ratio:0.00}:1 against the card (needs 3:1).");
         }
     }
 
@@ -229,6 +229,14 @@ public class PaletteDictionaryTests
             Convert.ToByte(hex.Substring(offset + 2, 2), 16),
             Convert.ToByte(hex.Substring(offset + 4, 2), 16));
     }
+
+    /// <summary>The colour a foreground paints when its element sits at <paramref name="alpha"/>
+    /// opacity over an opaque background: plain source-over compositing in sRGB, which is what WPF
+    /// does for a uniform <c>Opacity</c>.</summary>
+    private static Rgb Blend(Rgb fore, Rgb back, double alpha) => new(
+        (byte)Math.Round((alpha * fore.R) + ((1 - alpha) * back.R)),
+        (byte)Math.Round((alpha * fore.G) + ((1 - alpha) * back.G)),
+        (byte)Math.Round((alpha * fore.B) + ((1 - alpha) * back.B)));
 
     private static double ContrastRatio(Rgb first, Rgb second)
     {

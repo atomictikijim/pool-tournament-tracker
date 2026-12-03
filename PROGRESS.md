@@ -5,6 +5,38 @@ the top of each section.
 
 ## Current status
 
+v0.55.3 complete: **the trace dim is checked by arithmetic instead of by a range.** The v0.55.2 guard
+asserted "light schemes dim at 0.45+, dark schemes at 0.40 or less" - bounds that said nothing about
+whether the name on a dimmed box can actually be read. It now computes the thing that matters: the
+off-path name is `TextPrimaryBrush` composited over `CardBackgroundBrush` at that palette's own
+`BracketDimOpacity` (plain source-over in sRGB, which is what a uniform `Opacity` does), and that
+blended colour has to clear 3:1 against the card.
+
+Running the arithmetic showed the ranges had been hiding real failures at 0.35: BCA measured only
+2.10:1, USA Pool League 2.81, Dark 2.74 and Slate 2.70 - all below the bar the on-screen tuning had
+been assumed to meet - and APA sat exactly on it at 3.00. Each palette's value is now the smallest dim
+that clears 3:1 with a little headroom (target 3.10), which means the dark schemes no longer share one
+number either: how far a scheme can fade depends on how far apart its own text and card colours
+already are.
+
+| scheme | was | now | computed |
+| --- | --- | --- | --- |
+| Slate | 0.35 | 0.40 | 2.70 -> 3.11 |
+| Dark | 0.35 | 0.40 | 2.74 -> 3.16 |
+| USA Pool League | 0.35 | 0.39 | 2.81 -> 3.16 |
+| Nineball Tour | 0.35 | 0.36 | 3.09 -> 3.18 |
+| BCA Classic | 0.35 | 0.56 | 2.10 -> 3.13 |
+| Light | 0.50 | 0.50 | 3.31 |
+| APA League | 0.50 | 0.51 | 3.00 -> 3.11 |
+| TAP League | 0.50 | 0.50 | 3.26 |
+
+All eight were then measured in the running app on the DE board, each with the scheme confirmed by a
+header-colour probe rather than assumed: Slate 3.10:1, Dark 3.11, USA Pool League 3.11, Nineball Tour
+3.07, BCA Classic 3.20, Light 3.32, APA League 3.14, TAP League 3.32. The guard was checked in both
+directions: Slate at 0.30 fails with "leaves the name at only 2.36:1 against the card (needs 3:1)",
+and at 0.40 it passes. Connector values are unchanged and still only have their keys guarded. 376
+tests green (188 Core, 14 Data, 174 App), build clean with 0 warnings.
+
 v0.55.2 complete: **the trace dim is per palette, so the Light scheme reads as well as Slate.** The
 single 0.35 from v0.55.1 is right for a dark card and wrong for a white one, and the reason is the
 direction of the blend: dimming pulls text *towards* the card behind it, so on a dark card the text
