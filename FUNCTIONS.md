@@ -282,11 +282,20 @@ between two of those sizes, the extra entrants — always the lowest seeds — g
 ### Playing an elimination bracket (Single/Double/Modified Single Elimination)
 
 The bracket displays as a tree. Single Elimination runs left to right, one column
-per round. Double Elimination and Modified Single Elimination use a **centre-out**
-layout: the first round sits in the middle column, the Winners side progresses
-rightward to the final match, and the Losers side progresses leftward — so the two
-halves fan out from the opening round. In Double Elimination the Losers-side champion
-is then routed back along a lane under the bracket into the Grand Final on the right.
+per round.
+
+Double Elimination and Modified Single Elimination draw **one board in two bands**, both
+read left to right. The Winners bracket is the top band: round 1 on the left, every round
+one column further right, ending at the winners final. The Losers bracket hangs underneath
+as a second band, headed **Losers Bracket**, and each of its rounds sits under the winners
+round that feeds it - so a loser's fall is a short drop down the gap beside the match they
+lost, not a long diagonal across the board - then climbs back right to its own final. In
+Double Elimination the Losers-side champion is then handed across into the **Grand Final**
+in the far-right column, level with the winners final; if the losers' champion wins it, the
+reset rematch appears in the next column to its right. In Modified Single Elimination a
+pod's Final Four and Bracket Final simply continue the winners columns, level with the round
+their players come from.
+
 Each match box shows both entrants (with their seed number, if seeded) and a score
 field for each. If the
 tournament was seeded by a rating (see [Section 4](#4-creating-a-tournament-tournament-settings-tab)), each entrant's rating for that
