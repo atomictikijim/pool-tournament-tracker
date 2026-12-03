@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.55.1 complete: **the trace dim is lighter, so the rest of the board stays readable.** Off-path
+match boxes fade to 0.35 instead of 0.25, in the shared `BracketBoxTemplate` (both boards) and in
+the operator's `EditableBracketBoxTemplate`. At 0.25 the names on the other matches were too faint
+to read, so a director could not work them while one match was traced; 0.35 keeps them plainly
+legible while the path still reads at a glance. The connectors keep their 0.12 ghost - the text is
+what has to stay readable, and leaving the lines fainter keeps the traced route the strong line.
+
+Checked in the running app on the DE Reopen board at 1400x900, same region before and after: the
+traced match's off-path sibling lifts from peak luminance 68 to 105, while the clicked box's
+on-path rows are byte-identical (peak 169 both ways), so only the off-path boxes changed. 375 tests
+green (188 Core, 14 Data, 173 App), build clean with 0 warnings.
+
 v0.55 complete: **the bracket is traceable by click.** Clicking a match on either board (the
 operator tab or the Display window) rings it and dims everything off its path, leaving lit the two
 matches that fed it, the winner's route on towards the final, and the loser's dashed drop through
