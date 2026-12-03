@@ -5,6 +5,28 @@ the top of each section.
 
 ## Current status
 
+v0.55.7 complete: **the losers bracket starts under the winners side, not under the tournament start.**
+LB Round 1 receives the tournament start's losers, so it used to be laid out in that same column - a
+box of the losers bracket sitting under a round that belongs to neither side. It is round 2 of the
+event, though, so the band now starts one column right: LB Round 1 lines up under the winners side's
+first round ("WB Round 2" / "Winners Round 2"), and every later losers round is a column further right
+from there, since the columns still have to increase strictly.
+
+The band can now run a column past the winners final, so the Grand Final is placed one column right of
+whichever band runs furthest instead of one past the winners columns - it stays the last match on the
+board, and the hand-off out of the losers final still climbs rightwards into it rather than reaching
+back left. That meant working the losers columns out before the grand final is placed; both bands are
+now measured first, and the drop-source map they need is already available at that point.
+
+`LosersRoundOne_LinesUpUnderTheWinnersSidesFirstRound` is a theory over both formats: the losers
+side's first round sits exactly one column right of the Tournament Start header and in the same column
+as the winners side's first round. The older "the grand final is the rightmost column" assertion in
+the DE layout test still holds unchanged, and the lane guards still hold because a drop is now routed
+to a target one column right of its source, which the same corridor-and-hook path already covered.
+Checked in the offscreen harness at 8 and 16 entrants for both formats, where the band's columns land
+under the winners side's first round, the winners final and the later losers rounds in turn. 381 tests
+green (188 Core, 14 Data, 179 App), build clean with 0 warnings.
+
 v0.55.6 complete: **a loss leaves a box from its underside, a win from its right edge.** Until now
 every connector left a box from the middle of its right edge, so a drop into the losers bracket and
 a winner moving on started from the same point and the two flows were only distinguishable by dash
