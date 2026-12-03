@@ -552,10 +552,11 @@
                                          Settings form, which only accepts a tournament that has not
                                          started yet. Saved straight to that round's own schedule entry;
                                          blank clears it, so the countdown goes back to "not published". -->
-                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
                                         <TextBlock Text="Round start:" VerticalAlignment="Center" FontSize="12"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,6,0" />
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,8,0" />
                                         <TextBox Width="140" VerticalAlignment="Center" FontSize="12" Padding="4,2"
+                                                 Margin="0,0,10,0"
                                                  Text="{Binding LiveRoundStartText, UpdateSourceTrigger=PropertyChanged}"
                                                  ToolTip="Official start of the live round, e.g. 3/14 9:00 AM. Leave blank to clear it.">
                                             <TextBox.InputBindings>
@@ -563,7 +564,7 @@
                                             </TextBox.InputBindings>
                                         </TextBox>
                                         <Button Content="Save" Command="{Binding SaveLiveRoundStartCommand}"
-                                                Padding="8,2" Margin="6,0,0,0"
+                                                Padding="10,2" VerticalAlignment="Center"
                                                 ToolTip="Publish this start for the round that is live now" />
                                         <TextBlock Text="{Binding LiveRoundStartError}" VerticalAlignment="Center"
                                                    FontSize="11" Margin="8,0,0,0" TextWrapping="Wrap"

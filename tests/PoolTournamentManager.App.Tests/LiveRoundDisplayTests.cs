@@ -405,6 +405,104 @@ public class LiveRoundDisplayTests : IDisposable
         Assert.Empty(reread.RoundScheduleEntries);
     }
 
+    /// <summary>
+    /// The panel's Round start box publishes onto whichever stage is live, so it has to keep working
+    /// as the tournament advances through all six printed stages - not just the opening one. Each
+    /// stage gets its own start, typed and saved through the panel, then checked against that stage's
+    /// own schedule entry, and the whole ladder is played out with real reported results.
+    /// </summary>
+    [Fact]
+    public async Task TheRoundStartCanBePublishedForEveryStageAsTheTournamentAdvances()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 9, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+        var published = new List<(string Title, DateTime StartsAt)>();
+
+        for (var guard = 0; guard < 40 && vm.Live.HasLiveRound; guard++)
+        {
+            var stage = vm.Live.LiveStage!;
+
+            // Moving to a stage with no published start clears the box, so the previous round's
+            // start cannot be saved onto this one by accident.
+            if (published.Count > 0)
+            {
+                Assert.Equal(string.Empty, vm.LiveRoundStartText);
+            }
+
+            var startsAt = now.AddHours(published.Count + 1);
+            var typed = startsAt.ToString("M/d/yyyy h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+
+            vm.LiveRoundStartText = typed;
+            await ((IAsyncRelayCommand)vm.SaveLiveRoundStartCommand).ExecuteAsync(null);
+
+            Assert.Equal(string.Empty, vm.LiveRoundStartError);
+            var entry = RoundScheduleService.FindFor(tournament.RoundSchedule, stage.Side, stage.RoundNumber);
+            Assert.NotNull(entry);
+            Assert.Equal(startsAt, entry!.StartsAtLocal);
+
+            // The panel now shows the start it just published for this stage.
+            Assert.Equal(stage.Title, vm.LiveRoundTitle);
+            Assert.Contains(
+                startsAt.ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture),
+                vm.LiveRoundScheduleLine);
+            // ...and its sudden-death time is that start plus the round's normal limit.
+            Assert.Contains(
+                startsAt.AddMinutes(RoundScheduleService.EightBallSuddenDeathMinutes)
+                    .ToString("h:mm tt", System.Globalization.CultureInfo.CurrentCulture),
+                vm.LiveRoundScheduleLine);
+
+            published.Add((stage.Title, startsAt));
+
+            await PlayCurrentStageAsync(vm, stage);
+        }
+
+        // Every printed stage was live in turn, in the printed order.
+        var stages = RoundScheduleService.StagesFor(TournamentFormat.ModifiedSingleElimination);
+        Assert.Equal(stages.Select(s => s.Title), published.Select(p => p.Title));
+        Assert.False(vm.Live.HasLiveRound);
+
+        // One persisted entry per stage, each holding the start typed for that stage.
+        using var reread = NewContext();
+        var saved = reread.RoundScheduleEntries.Select(e => e.StartsAtLocal).OrderBy(d => d).ToList();
+        Assert.Equal(published.Select(p => p.StartsAt).OrderBy(d => d).ToList(), saved);
+    }
+
+    /// <summary>
+    /// Plays the live stage's own matches - and only its own, the way a director works a printed
+    /// round - until the live round moves on. Later stages are deliberately left alone: finishing
+    /// one of their matches early would skip the stage past without it ever being live.
+    /// </summary>
+    private static async Task PlayCurrentStageAsync(TournamentViewModel vm, RoundStage stage)
+    {
+        for (var guard = 0; guard < 100; guard++)
+        {
+            if (vm.Live.LiveStage?.Title != stage.Title)
+            {
+                return;
+            }
+
+            var row = vm.State.Rounds
+                .Where(r => r.Side == stage.Side && r.RoundNumber == stage.RoundNumber)
+                .SelectMany(r => r.Matches)
+                .FirstOrDefault(m => m.IsStartable);
+            if (row is null)
+            {
+                Assert.Fail($"{stage.Title} is still live but none of its matches can be started.");
+            }
+
+            row.Match!.TableId ??= vm.State.ActiveTournament!.Tables[0].Id;
+            await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(row);
+            row.Match.Player1Score = 5;
+            row.Match.Player2Score = 1;
+            await ((IAsyncRelayCommand)vm.FinishMatchCommand).ExecuteAsync(row);
+        }
+
+        Assert.Fail($"{stage.Title} did not play out within 100 matches.");
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

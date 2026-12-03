@@ -5,6 +5,15 @@ the top of each section.
 
 ## Current status
 
+v0.62.1: **the live-round panel's Round start row breathes.** The box and Save button sat hard against each
+other with the pointer resting on the button in every screenshot, so the S read as clipped; the row
+now has a gap either side of the box and a wider button, and the walkthrough screenshots were
+taken with the pointer parked away from it. Nothing about what the button does changed. Bundled with
+this release: the six-stage walkthrough test (each printed stage made live in turn, its start
+published through the panel and checked against that stage's own entry) and the 18 screenshots it
+produced under `screenshots/round-starts/`. 429 tests green (211 Core, 14 Data, 204 App), build
+clean with 0 warnings.
+
 v0.62: **the live round's start can be published from the Tournament tab, mid-tournament.** The
 only way to give a round its official start was the Tournament Settings form, which edits a
 tournament only while it is still Not Started - so once play began, a start that was missing, wrong
