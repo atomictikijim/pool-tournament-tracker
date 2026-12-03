@@ -5,6 +5,24 @@ the top of each section.
 
 ## Current status
 
+v0.54.8 complete: **the dashes are now fitted to the segment, and the final styling is in.** Two
+things landed together, because they are the same decision seen at two scales:
+
+- The projector dash is `10 6` with `StrokeDashCap="Round"` (15px on, 9px off at 100%). Rendered
+alongside the previous `8 5` at the real 25% fit on a 32-entrant board, its gaps survive being seen
+from across a room, where the finer pattern read as a textured line. Round caps stop each dash
+thinning out as the board shrinks.
+- The dash array is no longer a fixed `StrokeDashArray` in the Style. `BracketDashConverter` fits it
+to the segment, because any stub shorter than one coarse dash - the 11px drop into a box's top, the
+10px step out of a box into its lane - was covered end to end and drew as a solid tick. Those now
+get one dash and a gap proportioned to their own length, so they start solid and end in a visible
+hole at the box. Long runs keep the coarse pattern.
+
+Checked on the fitted DE16 (50%) and DE32 (25%) boards plus a 4x and 8x crop of a drop entering a
+losers box, where the stub now reads dash-then-gap instead of one solid nub. Build clean with 0
+warnings, 366 tests green (188 Core, 14 Data, 164 App) - six of them new in
+`BracketDashConverterTests`.
+
 v0.54.7 complete: **the dashed loser lines hold up at 25% fit.** The first pattern (6px on, 4.5px off)
 read as dashes at 50% but dissolved into a solid hairline when a 32-entrant board was fitted to 25%,
 because the whole board scales with the zoom. The dash is now 12px on / 7.5px off at 100% (an `8 5`

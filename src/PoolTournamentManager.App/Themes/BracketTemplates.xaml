@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:converters="clr-namespace:PoolTournamentManager.App.Converters">
 
     <!--
     Shared bracket-tree building blocks used by both the read-only Display window and the
@@ -14,6 +15,9 @@
          keys declared only by the parent, so a StaticResource here must resolve against this
          file's own dictionary. -->
     <BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+
+    <!-- Fits a dashed connector's dash pattern to its own length; solid lines get no pattern. -->
+    <converters:BracketDashConverter x:Key="BracketDashConverter" />
 
     <!-- One read-only player line: seed, name, rating (for the tournament's chosen "Seed by
          rating" system, blank when none was used), score. -->
@@ -114,26 +118,18 @@
     <!-- Connector line segment (absolute coordinates on the canvas). Winners progression is solid;
          a loser's path - the drop into the consolation bracket and the consolation winner's hand-off -
          is dashed, so a board scaled down to fit a screen still reads as two flows instead of one
-         field of identical lines. The defaults live in the Style (never as local values on the Line)
-         so the DataTrigger can win - see NOTES.md precedence traps. -->
+         field of identical lines. The dash array comes from BracketDashConverter rather than a fixed
+         Style value, so it can be fitted to the segment: the coarse projector dash on the long runs,
+         and a single dash-plus-gap on the stubs that are shorter than that dash. Round caps keep each
+         dash from thinning out as the board is scaled down. -->
     <DataTemplate x:Key="BracketConnectorTemplate">
-        <Line X1="{Binding X1}" Y1="{Binding Y1}" X2="{Binding X2}" Y2="{Binding Y2}">
+        <Line X1="{Binding X1}" Y1="{Binding Y1}" X2="{Binding X2}" Y2="{Binding Y2}"
+              StrokeDashArray="{Binding Converter={StaticResource BracketDashConverter}}">
             <Line.Style>
                 <Style TargetType="Line">
                     <Setter Property="Stroke" Value="{DynamicResource TextSecondaryBrush}" />
                     <Setter Property="StrokeThickness" Value="1.5" />
-                    <Setter Property="StrokeDashCap" Value="Flat" />
-                    <Style.Triggers>
-                        <DataTrigger Binding="{Binding IsDashed}" Value="True">
-                            <!-- Dash lengths are multiples of StrokeThickness, so these are ~12px on
-                                 and ~7.5px off at 100%. That is deliberately coarse: the whole board
-                                 scales with the window's Fit, and at 25% (a 32-entrant board) a finer
-                                 pattern blurs into a solid hairline - this one still leaves ~3px of
-                                 dash and ~2px of gap on screen. -->
-                            <Setter Property="StrokeDashArray" Value="8 5" />
-                            <Setter Property="StrokeThickness" Value="1.5" />
-                        </DataTrigger>
-                    </Style.Triggers>
+                    <Setter Property="StrokeDashCap" Value="Round" />
                 </Style>
             </Line.Style>
         </Line>

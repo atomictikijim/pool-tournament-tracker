@@ -1020,12 +1020,29 @@ so a routing change that lets two boxes share a lane fails the build.
 quarter of a stroke long on a 2px line - and on a board scaled down to 25% the whole pattern
 disappears into a grey haze.
 
-**Fix:** `BracketConnectorTemplate` uses `8 5` on a 1.5px stroke, i.e. ~12px on and ~7.5px off at
-100% - deliberately coarse, because the board scales with the window's Fit and at 25% (a
+**Fix:** `BracketDashConverter` gives a long dashed run `10 6` on a 1.5px stroke - 15px on and 9px
+off at 100% - deliberately coarse, because the board scales with the window's Fit and at 25% (a
 32-entrant board) anything finer blurs into a solid hairline. Pick the dash pattern from the
 thickness, then check it *at the smallest zoom Fit reaches for the biggest board*, not at 100%.
-Keep the dashed stroke the same weight as the solid one: a heavier dashed stroke was tried and it
-made the loser paths shout louder than the winners' progression.
+Dash caps are `Round`, which keeps each dash from thinning out as the board shrinks. Keep the
+dashed stroke the same weight as the solid one: a heavier dashed stroke was tried and it made the
+loser paths shout louder than the winners' progression.
+
+## 2026-12-03 — A dash longer than its own segment draws solid
+
+**Issue:** With one coarse dash pattern, every dashed stub shorter than a dash - the 11px drop
+into the top of a box (half the display's 22px row gap), the 10px step out of a box into its drop
+lane - was covered end to end by a single dash, so it drew as a solid tick. That undid the point of
+the two line styles exactly where a reader checks whether a line is a drop.
+
+**Fix:** The dash array is fitted to the segment (`BracketDashConverter`): the coarse projector
+dash on the long runs, and on anything shorter than one dash-plus-gap a pattern that is one dash
+then a gap sized to the remaining length (~55/45), so the stub starts solid and ends in a hole at
+the box. Two consequences worth remembering: a fixed `StrokeDashArray` in a Style can't do this
+(it has no idea how long the line is), and splitting the stub into two drawn pieces instead would
+have quietly broken the tests that read the connector list as an unbroken route into each box.
+The gap must stay wider than the stroke, because `StrokeDashCap="Round"` grows a dash by half a
+stroke at each end and eats that much out of the gap.
 
 <!--
 Entry format:

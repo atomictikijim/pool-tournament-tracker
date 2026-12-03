@@ -57,6 +57,12 @@ public sealed class BracketConnectorViewModel
 
     public bool IsDashed { get; }
 
+    /// <summary>
+    /// Length of the segment in pixels. A dashed segment's dash pattern is fitted to this, because a
+    /// stub into the top of a box is shorter than one coarse dash and would otherwise draw solid.
+    /// </summary>
+    public double Length => Math.Sqrt(((X2 - X1) * (X2 - X1)) + ((Y2 - Y1) * (Y2 - Y1)));
+
     public BracketConnectorViewModel(double x1, double y1, double x2, double y2, bool isDashed = false)
     {
         X1 = x1;
