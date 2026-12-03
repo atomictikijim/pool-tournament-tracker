@@ -5,6 +5,16 @@ the top of each section.
 
 ## Current status
 
+v0.59.2: **the closed-up board keeps each band's name.** With **Unfinished only** ticked, the
+"Winners Bracket" / "Losers Bracket" heading vanished once the round it hangs over had finished - the
+close-up mapped the heading's old left edge through the column gaps, anything left of the first
+surviving column takes that column's whole shift, and a heading two columns back landed at a negative
+x and was clipped away. A section heading now moves onto the first surviving column at or after its
+own, so it keeps labelling its band however much of that band has played out. Checked in the running
+app on the live 32-entrant `test live` board, where the heading returns over WB Round 3 with the
+opening two rounds in the books, and in both bands' views. 388 tests green (188 Core, 14 Data,
+186 App), build clean with 0 warnings.
+
 v0.59.1: **the Release workflow builds again.** Every tag from v0.55.4 on ran green through build and
 tests and then failed at "Check the installer version matches the tag", so no release was published for
 any of them. The cause was drift, not the workflow: the app version is bumped in the .csproj and the

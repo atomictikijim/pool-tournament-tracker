@@ -186,6 +186,59 @@ public class BracketTraceTests
         Assert.Equal(labelCount, layout.SectionLabels.Count);
     }
 
+    [Fact]
+    public void SectionLabels_FollowTheirBandsWhenTheColumnsUnderThemCloseUp()
+    {
+        // The same 8-entrant shape, played further: the opening round, the winners semis and the first
+        // losers round are all in the books. That empties the columns the "Winners Bracket" and
+        // "Losers Bracket" labels hang over - the case that used to carry both labels off the board,
+        // because a label left of the first surviving column took that column's whole shift.
+        var wb1 = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var wb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var wb3 = Guid.NewGuid();
+        var lb1 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb3 = Guid.NewGuid();
+        var lb4 = Guid.NewGuid();
+        var gf = Guid.NewGuid();
+
+        var rounds = new List<RoundGroupViewModel>
+        {
+            Round(1, "Tournament Start", BracketSide.Winners,
+                Enumerable.Range(0, 4)
+                    .Select(i => Played(wb1[i], MatchStatus.Completed, wb2[i / 2], lb1[i / 2])).ToArray()),
+            Round(2, "WB Semifinals", BracketSide.Winners,
+                Enumerable.Range(0, 2)
+                    .Select(i => Played(wb2[i], MatchStatus.Completed, wb3, lb2[i])).ToArray()),
+            Round(3, "WB Final", BracketSide.Winners, Played(wb3, MatchStatus.Scheduled, gf, lb4)),
+            Round(1, "LB Round 1", BracketSide.Losers,
+                Played(lb1[0], MatchStatus.Completed, lb2[0]), Played(lb1[1], MatchStatus.Completed, lb2[1])),
+            Round(2, "LB Round 2", BracketSide.Losers,
+                Played(lb2[0], MatchStatus.Scheduled, lb3), Played(lb2[1], MatchStatus.Scheduled, lb3)),
+            Round(3, "LB Semifinal", BracketSide.Losers, Played(lb3, MatchStatus.Scheduled, lb4)),
+            Round(4, "LB Final", BracketSide.Losers, Played(lb4, MatchStatus.Scheduled, gf)),
+            Round(1, "Grand Final", BracketSide.GrandFinal, Played(gf, MatchStatus.Scheduled)),
+        };
+
+        var layout = BracketLayoutBuilder.Build(rounds);
+        var winnersLabel = layout.SectionLabels.Single(l => l.Side == BracketSide.Winners);
+        var losersLabel = layout.SectionLabels.Single(l => l.Side == BracketSide.Losers);
+
+        layout.HideCompleted();
+
+        // Each name still labels its own band: it sits over that band's first surviving column, and
+        // every label stays on the board.
+        var winnersLeft = layout.Boxes
+            .Where(b => b.Side is BracketSide.Winners or BracketSide.Final or BracketSide.GrandFinal)
+            .Min(b => b.X);
+        var losersLeft = layout.Boxes.Where(b => b.Side == BracketSide.Losers).Min(b => b.X);
+
+        Assert.Equal(winnersLeft, winnersLabel.X, precision: 3);
+        Assert.Equal(losersLeft, losersLabel.X, precision: 3);
+        Assert.All(layout.SectionLabels, l =>
+            Assert.InRange(l.X, BracketLayoutBuilder.LeftPad, layout.Width));
+    }
+
     private static PositionedMatchViewModel Box(BracketLayout layout, Guid node) =>
         layout.Boxes.Single(b => b.Match.NodeId == node);
 

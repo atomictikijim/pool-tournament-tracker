@@ -3,6 +3,24 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — A section heading carried off the board by the column close-up
+
+**Issue:** With Unfinished only ticked, the board's "Winners Bracket" heading disappeared while the
+winners side itself was still on it (WB Round 3 onwards). `HideCompleted`'s close-up mapped every
+section heading's old left edge through the same gap map the boxes use, and that map treats anything
+left of the first surviving column as shifted by that column's *whole* move - so the heading anchored
+at column 1, with columns 1 and 2 played out and column 3 the first one left, went to
+`24 + 336 - (24 + 3 * 336)` = -648 and was clipped off the canvas. The round headings never showed
+it because an emptied column takes its heading with it; only the section names outlive the column
+they were anchored to.
+
+**Fix:** a section heading is snapped with its column instead of mapped through the gaps: it moves
+onto the first surviving column at or after its own left edge - exact for a column that survived, the
+next one along for a column the close-up removed - so the winners name stays over the winners band
+and the losers name over the losers band. `SectionLabels_FollowTheirBandsWhenTheColumnsUnderThemCloseUp`
+covers the case where both bands have lost their first columns. Checked in the running app on the live
+`test live` board, where the heading comes back over WB Round 3.
+
 ## 2026-12-02 — A bowtie bracket can't draw drop lines, so the board became two bands
 
 **Issue:** the bracket canvas laid the losers bracket out as columns to the *left* of the central

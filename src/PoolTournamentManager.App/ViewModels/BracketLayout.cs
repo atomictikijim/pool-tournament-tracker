@@ -369,9 +369,27 @@ public sealed class BracketLayout
             header.MoveTo(MapX(header.X), MapY(header.Y));
         }
 
+        // A section label rides with the band it names, but the column it hangs over may be one the
+        // close-up removes (a round that has played out). Mapping that left edge through the gaps
+        // carries the label off the board - everything left of the first surviving column takes that
+        // column's whole shift - so a label whose column is gone moves onto the first column at or
+        // after it instead.
+        double ColumnX(double x)
+        {
+            foreach (var (from, to) in anchors)
+            {
+                if (from >= x - 0.001)
+                {
+                    return to;
+                }
+            }
+
+            return MapX(x);
+        }
+
         foreach (var label in SectionLabels)
         {
-            label.MoveTo(MapX(label.X), MapY(label.Y));
+            label.MoveTo(ColumnX(label.X), MapY(label.Y));
         }
 
         var occupied = Boxes
