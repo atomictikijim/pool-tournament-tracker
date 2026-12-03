@@ -578,6 +578,21 @@ public partial class TournamentViewModel : ObservableObject
         }
     }
 
+    private Guid? _tracedNodeId;
+
+    /// <summary>
+    /// Traces one match's path on the operator's board - the matches that fed it, the winner's
+    /// progression and the loser's drop - and dims everything else; the same match again clears it,
+    /// and a null node (a click on empty canvas) clears it too. The Display window does the same, on
+    /// its own copy of the board.
+    /// </summary>
+    public void SelectMatch(Guid? nodeId)
+    {
+        _tracedNodeId = nodeId is not null && nodeId == _tracedNodeId ? null : nodeId;
+        Bracket.Trace(_tracedNodeId);
+        _tracedNodeId = Bracket.TracedNodeId;
+    }
+
     private void RebuildBracket()
     {
         var format = State.ActiveTournament?.Format;
@@ -593,6 +608,11 @@ public partial class TournamentViewModel : ObservableObject
                     : EditableBoxHeight,
                 EditableRowGap)
             : new BracketLayout();
+
+        // A rebuild carries no trace of the old board, so put back whichever match was being traced -
+        // Trace drops it by itself if that match is no longer there.
+        Bracket.Trace(_tracedNodeId);
+        _tracedNodeId = Bracket.TracedNodeId;
 
         OnPropertyChanged(nameof(Bracket));
         OnPropertyChanged(nameof(IsEliminationBracket));

@@ -8,6 +8,7 @@ namespace PoolTournamentManager.App;
 public partial class DisplayWindow : Window
 {
     private readonly DisplayWindowViewModel _viewModel;
+    private readonly BracketTraceClick _bracketClick = new();
 
     private bool _isFullScreen;
     private WindowState _preFullScreenState;
@@ -21,6 +22,15 @@ public partial class DisplayWindow : Window
         DataContext = viewModel;
         SourceInitialized += (_, _) => themeService.ApplyTitleBar(this);
     }
+
+    /// <summary>Arms a trace click: a press on a match box, released without dragging, selects that
+    /// match's path. Shares the mouse with drag-to-pan, which captures the mouse on the same
+    /// ScrollViewer - hence the preview events.</summary>
+    private void BracketScrollViewer_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        _bracketClick.Press(e.OriginalSource as DependencyObject, e.GetPosition(BracketScrollViewer), BracketScrollViewer);
+
+    private void BracketScrollViewer_OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        _bracketClick.Release(e.GetPosition(BracketScrollViewer), _viewModel.SelectMatch);
 
     /// <summary>F11 toggles full screen; Esc leaves it (but never minimizes an already-windowed
     /// display). Handled at the window level so it works regardless of which control has focus.</summary>

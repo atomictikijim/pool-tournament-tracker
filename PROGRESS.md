@@ -5,6 +5,31 @@ the top of each section.
 
 ## Current status
 
+v0.55 complete: **the bracket is traceable by click.** Clicking a match on either board (the
+operator tab or the Display window) rings it and dims everything off its path, leaving lit the two
+matches that fed it, the winner's route on towards the final, and the loser's dashed drop through
+the consolation bracket. Clicking it again - or the empty canvas - shows the whole board.
+
+The path is **directional**, walked forwards and backwards separately from the clicked match rather
+than as one undirected component: an undirected walk would also light the sibling match that feeds
+the same later round, which is a different entrant's route. Those siblings are checked to stay dim
+(`TracingAFirstRoundMatch_ShowsOnlyItsOwnRun_NotTheWholeBracket`).
+
+Two implementation notes worth keeping: connectors now carry the ids of the two matches they join
+(`AddSegment`), because once a fan of lanes shares a gap the geometry alone cannot say which link a
+line belongs to; and the click is read from the bracket ScrollViewer's *preview* press/release,
+because drag-to-pan captures the mouse on that ScrollViewer and a captured release never reaches
+the box that was pressed. A press in a score box is left to the score box, and a release that has
+travelled more than 4px is treated as a pan, not a click.
+
+Checked: 371 tests green (188 Core, 14 Data, 173 App) - 5 trace tests over the 8-entrant double-
+elimination shape (feeders and both flows lit, siblings dim, segments dimmed exactly when either end
+is off the path, clearing, a stale selection) and 4 click-gesture tests on an STA thread (click
+selects, drag doesn't, a score box keeps its own click, empty canvas clears). Rendered the DE16 and
+DE32 Display windows with a mid-bracket match traced: 19 of 30 boxes and 78 of 109 segments dimmed
+at 16, 48 of 62 boxes and 185 of 227 segments at 32, with the clicked match ringed and both flows
+running clearly. Build clean with 0 warnings.
+
 v0.54.8 complete: **the dashes are now fitted to the segment, and the final styling is in.** Two
 things landed together, because they are the same decision seen at two scales:
 

@@ -134,13 +134,20 @@
         <!-- Live bracket tree (single/double elimination), styled after digitalpool.com: round
              columns left-to-right, each match centred between its two feeders, elbow connectors,
              winner rows highlighted. Four overlaid Canvas layers share one coordinate space. -->
+        <!-- Clicking a match traces its path (see Services/BracketTraceClick); the press/release pair
+             is read here because a drag-to-pan captures the mouse on this ScrollViewer. -->
         <ScrollViewer x:Name="BracketScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                       Visibility="{Binding IsEliminationBracket, Converter={StaticResource BoolToVisibilityConverter}}"
+                      PreviewMouseLeftButtonDown="BracketScrollViewer_OnPreviewMouseLeftButtonDown"
+                      PreviewMouseLeftButtonUp="BracketScrollViewer_OnPreviewMouseLeftButtonUp"
                       services:BracketPanZoom.IsEnabled="True"
                       services:BracketPanZoom.Zoom="{Binding BracketZoom}"
                       services:BracketPanZoom.ZoomInCommand="{Binding ZoomBracketInCommand}"
                       services:BracketPanZoom.ZoomOutCommand="{Binding ZoomBracketOutCommand}">
-            <Grid Width="{Binding Bracket.Width}" Height="{Binding Bracket.Height}" HorizontalAlignment="Left" VerticalAlignment="Top">
+            <!-- Transparent background so a click on the empty canvas between boxes is hit-testable:
+                 that is how a second click clears the traced path. -->
+            <Grid Width="{Binding Bracket.Width}" Height="{Binding Bracket.Height}"
+                  Background="Transparent" HorizontalAlignment="Left" VerticalAlignment="Top">
                 <Grid.LayoutTransform>
                     <ScaleTransform ScaleX="{Binding BracketZoom}" ScaleY="{Binding BracketZoom}" />
                 </Grid.LayoutTransform>

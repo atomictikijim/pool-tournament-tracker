@@ -300,6 +300,17 @@ grand final. That keeps the two flows apart once the whole board is scaled down 
 where all the lines are thin and a solid-only tree turns into one grey field. The
 [Display window](#8-the-display-window) draws the same board the same way.
 
+**Click a match to trace it.** The box you clicked gets an accent ring, and its whole path stays
+lit while the rest of the board fades back: the two matches that fed it, the winner's route on
+towards the final, and the loser's dashed drop through the consolation bracket. That turns a big
+board into one entrant's story - useful when someone asks "how did I get here?" and you would
+otherwise be squinting at a field of identical lines. Click the same match again, or click the
+empty space between boxes, to show the whole bracket again. Two things deliberately don't disturb
+the trace: typing in a score box (that click belongs to the score) and dragging to pan (a drag is
+not a click). The [Display window](#8-the-display-window) offers the same trace, so a match can be
+followed on the projector while you keep working on this tab - the two windows trace
+independently.
+
 To play a match:
 
 1. In the match's box, pick a **table** from the dropdown and click **Start**.
@@ -690,7 +701,10 @@ needed:
   than starting again at the top of the board. Winners progression is drawn solid and
   every loser's path (a drop into the consolation bracket, or a consolation winner's
   hand-off) dashed, so the two flows stay apart even when the board is fitted to the
-  screen.
+  screen. Clicking a match traces it there as well: the match is ringed, the matches that fed
+  it plus its winner's route and its loser's drop stay lit, and everything else fades back -
+  click it again (or click the empty space between boxes) to show the whole board. Handy when
+  someone in the room asks where a player came from.
 - The **Prize Payouts** panel, if the tournament has payouts configured (see
   [Section 6](#6-entry-fees-and-prize-payouts)) — not shown for Ring Game.
 - The **Final Results** column on the right, once the tournament completes — every

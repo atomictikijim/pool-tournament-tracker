@@ -16,6 +16,7 @@ public partial class MainWindow : Window
     private readonly IServiceProvider _serviceProvider;
     private readonly ThemeService _themeService;
     private DisplayWindow? _displayWindow;
+    private readonly BracketTraceClick _bracketClick = new();
 
     public MainWindow(MainWindowViewModel viewModel, IServiceProvider serviceProvider, ThemeService themeService)
     {
@@ -26,6 +27,15 @@ public partial class MainWindow : Window
         DataContext = _viewModel;
         SourceInitialized += (_, _) => _themeService.ApplyTitleBar(this);
     }
+
+    /// <summary>Arms a trace click on the operator's bracket: a press on a match box, released
+    /// without dragging, selects that match's path. Shares the mouse with drag-to-pan, which captures
+    /// the mouse on the same ScrollViewer - hence the preview events.</summary>
+    private void BracketScrollViewer_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e) =>
+        _bracketClick.Press(e.OriginalSource as DependencyObject, e.GetPosition(BracketScrollViewer), BracketScrollViewer);
+
+    private void BracketScrollViewer_OnPreviewMouseLeftButtonUp(object sender, MouseButtonEventArgs e) =>
+        _bracketClick.Release(e.GetPosition(BracketScrollViewer), _viewModel.Tournament.SelectMatch);
 
     private async void MainWindow_OnLoaded(object sender, RoutedEventArgs e)
     {

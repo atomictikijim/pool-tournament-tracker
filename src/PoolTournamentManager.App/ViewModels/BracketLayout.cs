@@ -1,3 +1,5 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace PoolTournamentManager.App.ViewModels;
 
 /// <summary>
@@ -16,10 +18,102 @@ public sealed class BracketLayout
     public double Height { get; set; }
 
     public bool HasContent => Boxes.Count > 0;
+
+    /// <summary>
+    /// The match whose path the board is tracing, or null while it shows the whole bracket. Every
+    /// box and connector carries the matching <c>IsDimmed</c>/<c>IsSelected</c> flags, which the
+    /// templates turn into opacity - so a reader can follow one entrant's route instead of reading a
+    /// field of identical lines.
+    /// </summary>
+    public Guid? TracedNodeId { get; private set; }
+
+    /// <summary>
+    /// Shows one match's path and dims everything off it, or - with null - shows the whole board
+    /// again. The path is directional: everything that fed this match, plus everything its winner and
+    /// its loser go on to feed. It deliberately does not spread sideways to sibling matches that feed
+    /// the same later round, which is what an undirected walk of the bracket graph would do: those are
+    /// other entrant's routes, not this one's.
+    /// </summary>
+    /// <remarks>
+    /// A node id that is no longer on the board (the selection surviving a reload that dropped that
+    /// match) clears the trace rather than dimming the whole thing.
+    /// </remarks>
+    public void Trace(Guid? nodeId)
+    {
+        TracedNodeId = nodeId is { } id && Boxes.Any(b => b.Match.NodeId == id) ? nodeId : null;
+        var path = TracedNodeId is { } traced ? PathFrom(traced) : null;
+
+        foreach (var box in Boxes)
+        {
+            box.IsSelected = path is not null && box.Match.NodeId == TracedNodeId;
+            box.IsDimmed = path is not null
+                && (box.Match.NodeId is not { } node || !path.Contains(node));
+        }
+
+        foreach (var connector in Connectors)
+        {
+            // A segment is on the path when it joins two matches that both are. A segment the builder
+            // could not attribute (no node ids) can't be shown to be part of it, so it dims.
+            connector.IsDimmed = path is not null
+                && !(connector.FromNode is { } from
+                     && connector.ToNode is { } to
+                     && path.Contains(from)
+                     && path.Contains(to));
+        }
+    }
+
+    /// <summary>Every match from <paramref name="start"/> forwards and backwards along the node
+    /// links - the two directions walked separately, never as one undirected component.</summary>
+    private HashSet<Guid> PathFrom(Guid start)
+    {
+        var forward = new Dictionary<Guid, List<Guid>>();
+        var backward = new Dictionary<Guid, List<Guid>>();
+        foreach (var box in Boxes)
+        {
+            if (box.Match.NodeId is not { } from) continue;
+            foreach (var target in new[] { box.Match.WinnerFeedsNodeId, box.Match.LoserFeedsNodeId })
+            {
+                if (target is not { } to) continue;
+                Add(forward, from, to);
+                Add(backward, to, from);
+            }
+        }
+
+        var path = new HashSet<Guid> { start };
+        Walk(start, forward, path);
+        Walk(start, backward, path);
+        return path;
+    }
+
+    private static void Add(Dictionary<Guid, List<Guid>> edges, Guid from, Guid to)
+    {
+        if (!edges.TryGetValue(from, out var list))
+        {
+            edges[from] = list = new List<Guid>();
+        }
+        list.Add(to);
+    }
+
+    private static void Walk(Guid start, Dictionary<Guid, List<Guid>> edges, HashSet<Guid> path)
+    {
+        var queue = new Queue<Guid>();
+        queue.Enqueue(start);
+        while (queue.Count > 0)
+        {
+            if (!edges.TryGetValue(queue.Dequeue(), out var next)) continue;
+            foreach (var node in next)
+            {
+                if (path.Add(node))
+                {
+                    queue.Enqueue(node);
+                }
+            }
+        }
+    }
 }
 
 /// <summary>A match box placed on the bracket canvas.</summary>
-public sealed class PositionedMatchViewModel
+public sealed partial class PositionedMatchViewModel : ObservableObject
 {
     public MatchRowViewModel Match { get; }
     public double X { get; }
@@ -31,6 +125,15 @@ public sealed class PositionedMatchViewModel
     public double CenterX => X + Width / 2;
     public double RightX => X + Width;
     public double Bottom => Y + Height;
+
+    /// <summary>True while a traced path is showing and this box is not on it.</summary>
+    [ObservableProperty]
+    private bool _isDimmed;
+
+    /// <summary>True for the one match the path was traced from, which the canvas rings in the
+    /// accent colour so the origin of the trace is obvious.</summary>
+    [ObservableProperty]
+    private bool _isSelected;
 
     public PositionedMatchViewModel(MatchRowViewModel match, double x, double y, double width, double height)
     {
@@ -48,7 +151,7 @@ public sealed class PositionedMatchViewModel
 /// so the board draws winners progression solid and every place-through line dashed, which is what
 /// keeps the two flows apart once the whole board is fitted to a screen.
 /// </summary>
-public sealed class BracketConnectorViewModel
+public sealed partial class BracketConnectorViewModel : ObservableObject
 {
     public double X1 { get; }
     public double Y1 { get; }
@@ -57,19 +160,32 @@ public sealed class BracketConnectorViewModel
 
     public bool IsDashed { get; }
 
+    /// <summary>The two matches this segment joins. Click-to-trace needs them: once several links
+    /// share a lane, the geometry alone cannot say which one a segment belongs to.</summary>
+    public Guid? FromNode { get; }
+    public Guid? ToNode { get; }
+
+    /// <summary>True while a traced path is showing and this segment is not on it.</summary>
+    [ObservableProperty]
+    private bool _isDimmed;
+
     /// <summary>
     /// Length of the segment in pixels. A dashed segment's dash pattern is fitted to this, because a
     /// stub into the top of a box is shorter than one coarse dash and would otherwise draw solid.
     /// </summary>
     public double Length => Math.Sqrt(((X2 - X1) * (X2 - X1)) + ((Y2 - Y1) * (Y2 - Y1)));
 
-    public BracketConnectorViewModel(double x1, double y1, double x2, double y2, bool isDashed = false)
+    public BracketConnectorViewModel(
+        double x1, double y1, double x2, double y2, bool isDashed = false,
+        Guid? fromNode = null, Guid? toNode = null)
     {
         X1 = x1;
         Y1 = y1;
         X2 = x2;
         Y2 = y2;
         IsDashed = isDashed;
+        FromNode = fromNode;
+        ToNode = toNode;
     }
 }
 

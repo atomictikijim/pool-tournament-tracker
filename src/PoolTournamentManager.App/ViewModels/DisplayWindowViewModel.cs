@@ -81,6 +81,20 @@ public partial class DisplayWindowViewModel : ObservableObject
     /// <summary>The positioned bracket tree for elimination formats (empty otherwise).</summary>
     public BracketLayout Bracket { get; private set; } = new();
 
+    private Guid? _tracedNodeId;
+
+    /// <summary>
+    /// Traces one match's path on the board - the matches that fed it, the winner's progression and
+    /// the loser's drop - and dims everything else; the same match again clears it, and a null node
+    /// (a click on empty canvas) clears it too.
+    /// </summary>
+    public void SelectMatch(Guid? nodeId)
+    {
+        _tracedNodeId = nodeId is not null && nodeId == _tracedNodeId ? null : nodeId;
+        Bracket.Trace(_tracedNodeId);
+        _tracedNodeId = Bracket.TracedNodeId;
+    }
+
     /// <summary>True while a tournament is open. Gates the "Now Playing" section so the Display
     /// window falls back to a clean empty state (just the "No tournament selected" header) when
     /// nothing is selected or the tournament it was showing has just been deleted - otherwise the
@@ -126,6 +140,11 @@ public partial class DisplayWindowViewModel : ObservableObject
                     ? DisplayBoxHeightWithLoserLine
                     : DisplayBoxHeight)
             : new BracketLayout();
+
+        // A rebuild carries no trace of the old board, so put back whichever match was being traced -
+        // Trace drops it by itself if that match is no longer there.
+        Bracket.Trace(_tracedNodeId);
+        _tracedNodeId = Bracket.TracedNodeId;
 
         var gameType = State.ActiveTournament?.GameType;
         IsEightBallGame = gameType == GameType.EightBall;

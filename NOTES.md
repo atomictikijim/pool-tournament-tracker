@@ -1044,6 +1044,33 @@ have quietly broken the tests that read the connector list as an unbroken route 
 The gap must stay wider than the stroke, because `StrokeDashCap="Round"` grows a dash by half a
 stroke at each end and eats that much out of the gap.
 
+## 2026-12-03 — Click-to-trace: read the click in *preview*, and keep connectors tagged
+
+**Issue:** Wiring "click a match to trace its path" to the box template didn't work, and the first
+design had two traps. (1) `BracketPanZoom` captures the mouse on the bracket `ScrollViewer` the
+moment a drag begins - including a drag that starts on a card, which is deliberately allowed - and a
+captured mouse delivers its release to the capturer, not to the box that was pressed, so a
+`MouseLeftButtonUp` handler on the canvas never fires. (2) A connector is just two points: once a
+fan of dashed links shares a gap there is no way to tell from the geometry which link a segment
+belongs to, so "is this line on the traced path?" had no answer.
+
+**Fix:** The press/release pair is read from the `ScrollViewer`'s **preview** events, which run on
+the way down before the capture starts, and the box under the pointer is resolved by walking up to
+the first `FrameworkElement` whose `DataContext` is a `PositionedMatchViewModel`. A press inside a
+`TextBox`/`ComboBox`/`ButtonBase` is dropped (typing a score must not re-trace the board) - reuse
+`BracketPanZoom.IsInteractiveOrigin` rather than duplicating that list - and a release more than 4px
+from the press is a pan, not a click. Connectors gained `FromNode`/`ToNode`, filled by the builder's
+`AddSegment`: a segment is on the path when both ends are, which is exact and needs no geometry
+heuristics. The path itself is walked forwards and backwards **separately**; one undirected walk
+would also light the sibling match that feeds the same later round.
+
+The canvas Grid also needs `Background="Transparent"` for this: an empty-area click is only
+hit-testable through a background, and that click is what clears the trace. The click-gesture tests
+construct real WPF elements (`ScrollViewer`, `ContentPresenter`, `TextBox`), so they run their body
+on an explicit STA thread and rethrow the failure on the test thread with
+`ExceptionDispatchInfo` - a plain `Thread.Join` would swallow an assertion failure and the test
+would pass while proving nothing.
+
 <!--
 Entry format:
 

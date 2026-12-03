@@ -296,15 +296,32 @@ public static class BracketLayoutBuilder
         {
             // Level boxes (a round that receives one player per box) join with one straight line -
             // an elbow here would have a zero-length riser and draw the same segment three times.
-            layout.Connectors.Add(new BracketConnectorViewModel(fromX, fromY, toX, toY));
+            AddSegment(layout, from, to, fromX, fromY, toX, toY);
             return;
         }
 
         // Winners progression: solid, so it reads apart from the dashed place-through lines.
-        layout.Connectors.Add(new BracketConnectorViewModel(fromX, fromY, midX, fromY)); // out of feeder
-        layout.Connectors.Add(new BracketConnectorViewModel(midX, fromY, midX, toY));     // vertical riser
-        layout.Connectors.Add(new BracketConnectorViewModel(midX, toY, toX, toY));        // into target
+        AddSegment(layout, from, to, fromX, fromY, midX, fromY); // out of feeder
+        AddSegment(layout, from, to, midX, fromY, midX, toY);    // vertical riser
+        AddSegment(layout, from, to, midX, toY, toX, toY);       // into target
     }
+
+    /// <summary>
+    /// One straight segment of a connector, tagged with the two matches it joins. Those tags are what
+    /// click-to-trace reads: once a fan of links shares a gap, the geometry alone cannot say which
+    /// link a line belongs to.
+    /// </summary>
+    private static void AddSegment(
+        BracketLayout layout,
+        PositionedMatchViewModel from,
+        PositionedMatchViewModel to,
+        double x1,
+        double y1,
+        double x2,
+        double y2,
+        bool isDashed = false) =>
+        layout.Connectors.Add(new BracketConnectorViewModel(
+            x1, y1, x2, y2, isDashed, from.Match.NodeId, to.Match.NodeId));
 
     /// <summary>
     /// Every box whose loser plays on, keyed by the node that loser drops into. Read from the rows'
@@ -519,10 +536,10 @@ public static class BracketLayoutBuilder
         if (sameColumn || Math.Abs(ColumnOf(to, m) - ColumnOf(from, m)) < 1.001)
         {
             var laneX = from.RightX + laneOffset;
-            layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, laneX, from.CenterY, isDashed: true));
-            layout.Connectors.Add(new BracketConnectorViewModel(laneX, from.CenterY, laneX, rowGapY, isDashed: true));
-            layout.Connectors.Add(new BracketConnectorViewModel(laneX, rowGapY, to.CenterX, rowGapY, isDashed: true));
-            layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true));
+            AddSegment(layout, from, to, from.RightX, from.CenterY, laneX, from.CenterY, isDashed: true);
+            AddSegment(layout, from, to, laneX, from.CenterY, laneX, rowGapY, isDashed: true);
+            AddSegment(layout, from, to, laneX, rowGapY, to.CenterX, rowGapY, isDashed: true);
+            AddSegment(layout, from, to, to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true);
             return;
         }
 
@@ -530,12 +547,12 @@ public static class BracketLayoutBuilder
         // the link still never crosses a match box.
         var fromLane = from.RightX + laneOffset;
         var toLane = to.RightX + laneOffset;
-        layout.Connectors.Add(new BracketConnectorViewModel(from.RightX, from.CenterY, fromLane, from.CenterY, isDashed: true));
-        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, from.CenterY, fromLane, corridorY, isDashed: true));
-        layout.Connectors.Add(new BracketConnectorViewModel(fromLane, corridorY, toLane, corridorY, isDashed: true));
-        layout.Connectors.Add(new BracketConnectorViewModel(toLane, corridorY, toLane, rowGapY, isDashed: true));
-        layout.Connectors.Add(new BracketConnectorViewModel(toLane, rowGapY, to.CenterX, rowGapY, isDashed: true));
-        layout.Connectors.Add(new BracketConnectorViewModel(to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true));
+        AddSegment(layout, from, to, from.RightX, from.CenterY, fromLane, from.CenterY, isDashed: true);
+        AddSegment(layout, from, to, fromLane, from.CenterY, fromLane, corridorY, isDashed: true);
+        AddSegment(layout, from, to, fromLane, corridorY, toLane, corridorY, isDashed: true);
+        AddSegment(layout, from, to, toLane, corridorY, toLane, rowGapY, isDashed: true);
+        AddSegment(layout, from, to, toLane, rowGapY, to.CenterX, rowGapY, isDashed: true);
+        AddSegment(layout, from, to, to.CenterX, rowGapY, to.CenterX, entryY, isDashed: true);
     }
 
     private static bool SameColumn(PositionedMatchViewModel from, PositionedMatchViewModel to, Metrics m) =>

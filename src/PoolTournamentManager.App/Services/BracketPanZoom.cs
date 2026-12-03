@@ -229,7 +229,7 @@ public static class BracketPanZoom
     /// a score box, the table picker, the Report button, or a scrollbar - so the pan must keep its
     /// hands off. Walks the visual tree up to the ScrollViewer, falling back to the logical tree for
     /// non-visual nodes (a TextBlock's Run, for instance).</summary>
-    private static bool IsInteractiveOrigin(DependencyObject? source, ScrollViewer stopAt)
+    internal static bool IsInteractiveOrigin(DependencyObject? source, ScrollViewer stopAt)
     {
         for (var node = source; node is not null && !ReferenceEquals(node, stopAt); node = Parent(node))
         {

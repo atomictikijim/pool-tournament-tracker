@@ -109,10 +109,26 @@
         </Border>
     </DataTemplate>
 
-    <!-- A positioned read-only match box on the bracket canvas. -->
+    <!-- A positioned read-only match box on the bracket canvas. Click-to-trace dims every box that
+         is not on the traced path and rings the one match the path was traced from; the layout owns
+         those flags (BracketLayout.Trace), so the view only decides how strongly to show them. -->
     <DataTemplate x:Key="BracketBoxTemplate">
-        <ContentControl Width="{Binding Width}" Height="{Binding Height}"
-                        Content="{Binding Match}" ContentTemplate="{StaticResource MatchCardTemplate}" />
+        <Grid Width="{Binding Width}" Height="{Binding Height}" Background="Transparent">
+            <Grid.Style>
+                <Style TargetType="Grid">
+                    <Setter Property="Opacity" Value="1" />
+                    <Style.Triggers>
+                        <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                            <Setter Property="Opacity" Value="0.25" />
+                        </DataTrigger>
+                    </Style.Triggers>
+                </Style>
+            </Grid.Style>
+            <ContentControl Content="{Binding Match}" ContentTemplate="{StaticResource MatchCardTemplate}" />
+            <Border BorderThickness="2" CornerRadius="7" IsHitTestVisible="False"
+                    BorderBrush="{DynamicResource AccentPrimaryBrush}"
+                    Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}" />
+        </Grid>
     </DataTemplate>
 
     <!-- Connector line segment (absolute coordinates on the canvas). Winners progression is solid;
@@ -130,6 +146,14 @@
                     <Setter Property="Stroke" Value="{DynamicResource TextSecondaryBrush}" />
                     <Setter Property="StrokeThickness" Value="1.5" />
                     <Setter Property="StrokeDashCap" Value="Round" />
+                    <Setter Property="Opacity" Value="1" />
+                    <Style.Triggers>
+                        <!-- Click-to-trace: a segment off the traced path fades to a ghost of the
+                             line, which is what makes the traced path read as highlighted. -->
+                        <DataTrigger Binding="{Binding IsDimmed}" Value="True">
+                            <Setter Property="Opacity" Value="0.12" />
+                        </DataTrigger>
+                    </Style.Triggers>
                 </Style>
             </Line.Style>
         </Line>
