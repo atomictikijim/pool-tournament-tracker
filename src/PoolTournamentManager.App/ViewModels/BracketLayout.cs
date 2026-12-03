@@ -174,6 +174,12 @@ public sealed class BracketLayout
         CompletedHidden = true;
 
         var finished = Boxes.Where(b => b.Match.IsComplete).ToList();
+        var staying = Boxes.Where(b => !b.Match.IsComplete).ToList();
+
+        // The rows a finished match leaves behind are measured before the boxes go: a stretch of the
+        // board that only finished matches filled is empty afterwards, so it can come out (see Compact).
+        var rowGaps = EmptyBands(finished, staying);
+
         if (finished.Count > 0)
         {
             var finishedNodes = finished
@@ -195,17 +201,76 @@ public sealed class BracketLayout
             }
         }
 
-        CompactColumns();
+        Compact(rowGaps);
     }
 
     /// <summary>
-    /// Closes up what <see cref="HideCompleted"/> emptied: the columns a finished round leaves behind
-    /// are pulled out of the board - the columns after them slide left to sit against the ones before,
-    /// the lanes and drop corridors between them shrink with the gaps they live in, and the extent
-    /// follows. A heading goes when no box of its own side is left in its column, so a round that has
-    /// played out does not leave its title over somebody else's matches.
+    /// The stretches of the board's height that a finished match filled and nothing still on the board
+    /// occupies - each one can come out entirely. A finished box's span is cut down by every surviving
+    /// box it overlaps, so a row that is still played somewhere keeps its height, and the gaps the
+    /// layout puts between rows (the row gap, the space between the two bands) are left alone unless a
+    /// finished match was drawn in them.
     /// </summary>
-    private void CompactColumns()
+    private static List<(double Start, double End)> EmptyBands(
+        List<PositionedMatchViewModel> finished, List<PositionedMatchViewModel> staying)
+    {
+        var bands = new List<(double Start, double End)>();
+        foreach (var box in finished)
+        {
+            var pieces = new List<(double Start, double End)> { (box.Y, box.Bottom) };
+            foreach (var other in staying)
+            {
+                var remaining = new List<(double Start, double End)>();
+                foreach (var (start, end) in pieces)
+                {
+                    if (other.Bottom <= start || other.Y >= end)
+                    {
+                        remaining.Add((start, end));
+                        continue;
+                    }
+
+                    if (other.Y > start)
+                    {
+                        remaining.Add((start, other.Y));
+                    }
+
+                    if (other.Bottom < end)
+                    {
+                        remaining.Add((other.Bottom, end));
+                    }
+                }
+
+                pieces = remaining;
+            }
+
+            bands.AddRange(pieces);
+        }
+
+        bands.Sort((left, right) => left.Start.CompareTo(right.Start));
+        var merged = new List<(double Start, double End)>();
+        foreach (var band in bands)
+        {
+            if (merged.Count > 0 && band.Start <= merged[^1].End + 0.001)
+            {
+                merged[^1] = (merged[^1].Start, Math.Max(merged[^1].End, band.End));
+                continue;
+            }
+
+            merged.Add(band);
+        }
+
+        return merged;
+    }
+
+    /// <summary>
+    /// Closes up what <see cref="HideCompleted"/> emptied. The columns a finished round leaves behind
+    /// are pulled out of the board - the columns after them slide left to sit against the ones before,
+    /// the lanes and drop corridors between them shrink with the gaps they live in - and the rows go
+    /// the same way, so what is left sits in the top-left corner instead of floating partway down a
+    /// board of empty space. A heading goes when no box of its own side is left in its column, so a
+    /// round that has played out does not leave its title over somebody else's matches.
+    /// </summary>
+    private void Compact(List<(double Start, double End)> rowGaps)
     {
         if (Boxes.Count == 0)
         {
@@ -216,8 +281,12 @@ public sealed class BracketLayout
             return;
         }
 
+        // An anchor at both edges of every surviving column: a box or heading lands on its exact new
+        // left edge, and a lane or corridor in a gap is scaled with that gap. Without a column stride
+        // (a layout built by hand) the columns stay where they are and only the rows close up.
         var stride = ColumnStride;
         var boxWidth = Boxes[0].Width;
+        var anchors = new List<(double From, double To)>();
         if (stride > 0 && boxWidth > 0)
         {
             var used = Boxes
@@ -229,9 +298,6 @@ public sealed class BracketLayout
                 .Select((column, index) => (column, index))
                 .ToDictionary(entry => entry.column, entry => entry.index);
 
-            // An anchor at both edges of every surviving column: a box or heading lands on its exact
-            // new left edge, and a lane or corridor in a gap is scaled with that gap.
-            var anchors = new List<(double From, double To)>();
             foreach (var column in used)
             {
                 var from = BracketLayoutBuilder.LeftPad + (column * stride);
@@ -239,45 +305,73 @@ public sealed class BracketLayout
                 anchors.Add((from, to));
                 anchors.Add((from + boxWidth, to + boxWidth));
             }
+        }
 
-            double MapX(double x)
+        double MapX(double x)
+        {
+            if (anchors.Count == 0)
             {
-                if (x <= anchors[0].From)
+                return x;
+            }
+
+            if (x <= anchors[0].From)
+            {
+                return x + (anchors[0].To - anchors[0].From);
+            }
+
+            for (var i = 1; i < anchors.Count; i++)
+            {
+                if (x > anchors[i].From)
                 {
-                    return x + (anchors[0].To - anchors[0].From);
+                    continue;
                 }
 
-                for (var i = 1; i < anchors.Count; i++)
-                {
-                    if (x > anchors[i].From)
-                    {
-                        continue;
-                    }
+                var (from, to) = anchors[i - 1];
+                var (nextFrom, nextTo) = anchors[i];
+                var t = nextFrom - from <= 0 ? 0 : (x - from) / (nextFrom - from);
+                return to + (t * (nextTo - to));
+            }
 
-                    var (from, to) = anchors[i - 1];
-                    var (nextFrom, nextTo) = anchors[i];
-                    var t = nextFrom - from <= 0 ? 0 : (x - from) / (nextFrom - from);
-                    return to + (t * (nextTo - to));
+            var last = anchors[^1];
+            return x + (last.To - last.From);
+        }
+
+        // A row gap is taken out of everything below it, so a segment that crossed one comes out
+        // shorter - and a horizontal run, whose ends shift by the same amount, stays horizontal.
+        double MapY(double y)
+        {
+            var cut = 0.0;
+            foreach (var (start, end) in rowGaps)
+            {
+                if (y <= start)
+                {
+                    break;
                 }
 
-                var last = anchors[^1];
-                return x + (last.To - last.From);
+                cut += Math.Min(y, end) - start;
             }
 
-            foreach (var box in Boxes)
-            {
-                box.MoveTo(MapX(box.X), box.Y);
-            }
+            return y - cut;
+        }
 
-            foreach (var connector in Connectors)
-            {
-                connector.MoveEnds(MapX(connector.X1), MapX(connector.X2));
-            }
+        foreach (var box in Boxes)
+        {
+            box.MoveTo(MapX(box.X), MapY(box.Y));
+        }
 
-            foreach (var header in Headers)
-            {
-                header.MoveTo(MapX(header.X));
-            }
+        foreach (var connector in Connectors)
+        {
+            connector.MoveEnds(MapX(connector.X1), MapX(connector.X2), MapY(connector.Y1), MapY(connector.Y2));
+        }
+
+        foreach (var header in Headers)
+        {
+            header.MoveTo(MapX(header.X), MapY(header.Y));
+        }
+
+        foreach (var label in SectionLabels)
+        {
+            label.MoveTo(MapX(label.X), MapY(label.Y));
         }
 
         var occupied = Boxes
@@ -451,12 +545,14 @@ public sealed partial class BracketConnectorViewModel : ObservableObject
         Y2 -= dy;
     }
 
-    /// <summary>Moves the segment's two ends along the board's x-axis, for a view that closes up the
-    /// columns between matches.</summary>
-    internal void MoveEnds(double x1, double x2)
+    /// <summary>Places the segment's two ends, for a view that closes up the columns and rows between
+    /// matches.</summary>
+    internal void MoveEnds(double x1, double x2, double y1, double y2)
     {
         X1 = x1;
         X2 = x2;
+        Y1 = y1;
+        Y2 = y2;
     }
 }
 
@@ -488,9 +584,10 @@ public sealed class BracketLabelViewModel
         Y -= dy;
     }
 
-    /// <summary>Puts the heading at an absolute x (see <see cref="BracketLayout.HideCompleted"/>).</summary>
-    internal void MoveTo(double x)
+    /// <summary>Puts the heading at an absolute position (see <see cref="BracketLayout.HideCompleted"/>).</summary>
+    internal void MoveTo(double x, double y)
     {
         X = x;
+        Y = y;
     }
 }

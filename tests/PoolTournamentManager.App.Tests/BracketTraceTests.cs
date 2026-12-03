@@ -77,7 +77,7 @@ public class BracketTraceTests
     }
 
     [Fact]
-    public void HidingFinishedMatches_ClosesUpTheColumnsThatAreDone()
+    public void HidingFinishedMatches_ClosesUpTheColumnsAndRowsThatAreDone()
     {
         // The 8-entrant double-elimination shape, part-played: round 1 and the first losers round are
         // done, the winners semis are on the tables now, and everything after them is still to come.
@@ -113,6 +113,7 @@ public class BracketTraceTests
             .Where(b => b.Match.NodeId is not null)
             .ToDictionary(b => b.Match.NodeId!.Value, b => (b.X, b.Y));
         var width = layout.Width;
+        var height = layout.Height;
         var labelCount = layout.SectionLabels.Count;
 
         layout.HideCompleted();
@@ -126,14 +127,11 @@ public class BracketTraceTests
         }
 
         // Everything still to play - the semis on the tables now and every match after them - is
-        // still there, in the row it will be played in, and the columns close up behind it: the board
-        // shrinks to what is left instead of keeping the space the played part used to fill.
+        // still there, and the board closes up behind it on both axes: the played part's columns and
+        // rows come out, so what is left sits in the top-left corner instead of floating in the space
+        // the finished matches used to fill.
         Assert.Equal(8, layout.Boxes.Count);
-        foreach (var box in layout.Boxes)
-        {
-            Assert.False(box.Match.IsComplete);
-            Assert.Equal(places[box.Match.NodeId!.Value].Y, box.Y, precision: 3);
-        }
+        Assert.All(layout.Boxes, b => Assert.False(b.Match.IsComplete));
 
         var columns = layout.Boxes.Select(b => b.X).Distinct().OrderBy(x => x).ToList();
         Assert.Equal(BracketLayoutBuilder.LeftPad, columns[0], precision: 3);
@@ -144,6 +142,28 @@ public class BracketTraceTests
 
         Assert.True(layout.Width < width, "the board should shrink once a whole column is done");
         Assert.All(layout.Connectors, c => Assert.InRange(Math.Min(c.X1, c.X2), 0, layout.Width));
+
+        // The rows come up too: the surviving rows close up to the top of the board, every match keeps
+        // its place in the row order, and no two rows are squashed into one.
+        var remaining = layout.Boxes.Select(b => b.Match.NodeId!.Value).ToHashSet();
+        var rowsBefore = places
+            .Where(p => remaining.Contains(p.Key))
+            .Select(p => p.Value.Y)
+            .Distinct()
+            .OrderBy(y => y)
+            .ToList();
+        var rowsAfter = layout.Boxes.Select(b => Math.Round(b.Y, 3)).Distinct().OrderBy(y => y).ToList();
+        Assert.Equal(rowsBefore.Count, rowsAfter.Count);
+        Assert.Equal(places.Values.Min(p => p.Y), rowsAfter[0], precision: 3);
+        Assert.Equal(rowsBefore.IndexOf(places[layout.Boxes[0].Match.NodeId!.Value].Y), rowsAfter.IndexOf(Math.Round(layout.Boxes[0].Y, 3)));
+        foreach (var box in layout.Boxes)
+        {
+            Assert.Equal(
+                rowsBefore.IndexOf(places[box.Match.NodeId!.Value].Y),
+                rowsAfter.IndexOf(Math.Round(box.Y, 3)));
+        }
+
+        Assert.True(layout.Height < height, "the board should shrink once whole rows are done");
 
         // In progress counts as still to play, not as finished.
         Assert.Contains(layout.Boxes, b => b.Match.IsInProgress);

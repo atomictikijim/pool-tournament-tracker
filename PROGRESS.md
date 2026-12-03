@@ -5,6 +5,22 @@ the top of each section.
 
 ## Current status
 
+v0.59 complete: **the boards close up vertically as well.** v0.58 pulled the finished columns out but
+left the rows those matches filled, so a late-stage board still opened partway down a page of empty
+space. `HideCompleted` now measures those rows before it drops the boxes (`EmptyBands`): each finished
+box's span, minus every surviving box it overlaps, is a stretch the board no longer needs, and the
+merged bands are removed from everything below them by a monotone y-map - boxes, both ends of every
+connector, headings and section labels. Only space a finished match actually filled comes out: the
+layout's own row gap and the gap between the two bands stay, and a row that is still played in one
+column keeps its height, so nothing is squashed and the remaining matches keep their order and their
+spacing. Same pass as the columns, so the to-play view and both band views all end up in the
+top-left corner.
+
+`HidingFinishedMatches_ClosesUpTheColumnsAndRowsThatAreDone` now checks both axes: the topmost
+survivor sits at the board's original top, every match keeps its index in the row order, no two rows
+merge, width and height both shrink, and every segment stays inside the canvas. 386 tests green,
+build clean with 0 warnings.
+
 v0.58 complete: **the to-play and band views shrink to what is left.** The unfinished-only view no
 longer keeps the space of a round it has emptied: `BracketLayout.CompactColumns` (run at the end of
 `HideCompleted`) drops the heading of a round whose matches have all finished, slides the remaining
