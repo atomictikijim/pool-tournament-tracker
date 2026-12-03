@@ -311,6 +311,13 @@ same system also shows next to their name - in this bracket view and on the
 [Display window](#8-the-display-window). Random-draw and Team tournaments show no rating, since
 none was used to seed them.
 
+**Unfinished only** (in the bracket toolbar, and in the [Display window](#8-the-display-window) too)
+takes every finished match off the board, leaving just the matches being played now and the ones
+still to come - **in the exact places they hold on the full bracket**, so the view reads as the shape
+of what is left rather than a list. A line that touched a finished match goes with it; the round
+headings stay, as markers of where each remaining box falls in the flow. Untick it for the whole
+bracket again.
+
 The bracket draws winners progression **solid** and every place-through line **dashed** - a loser
 falling into the consolation bracket, and a consolation winner's hand-off into the semifinals or
 grand final. That keeps the two flows apart once the whole board is scaled down to fit a screen,

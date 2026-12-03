@@ -20,6 +20,20 @@ public class BracketTraceTests
             LoserFeedsNodeId = loserTo
         };
 
+    private static MatchRowViewModel Played(
+        Guid node, MatchStatus status, Guid? winnerTo = null, Guid? loserTo = null) =>
+        new(new Match
+            {
+                Status = status,
+                Player1EntrantId = Guid.NewGuid(),
+                Player2EntrantId = Guid.NewGuid()
+            })
+        {
+            NodeId = node,
+            WinnerFeedsNodeId = winnerTo,
+            LoserFeedsNodeId = loserTo
+        };
+
     private static RoundGroupViewModel Round(int number, string title, BracketSide? side, params MatchRowViewModel[] rows) =>
         new(number, title, rows.ToList(), side);
 
@@ -60,6 +74,81 @@ public class BracketTraceTests
         };
 
         return (BracketLayoutBuilder.Build(rounds), nodes);
+    }
+
+    [Fact]
+    public void HidingFinishedMatches_LeavesTheOnesStillToPlayWhereTheySit()
+    {
+        // The 8-entrant double-elimination shape, part-played: round 1 and the first losers round are
+        // done, the winners semis are on the tables now, and everything after them is still to come.
+        var wb1 = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var wb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var wb3 = Guid.NewGuid();
+        var lb1 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb3 = Guid.NewGuid();
+        var lb4 = Guid.NewGuid();
+        var gf = Guid.NewGuid();
+
+        var rounds = new List<RoundGroupViewModel>
+        {
+            Round(1, "Tournament Start", BracketSide.Winners,
+                Enumerable.Range(0, 4)
+                    .Select(i => Played(wb1[i], MatchStatus.Completed, wb2[i / 2], lb1[i / 2])).ToArray()),
+            Round(2, "WB Semifinals", BracketSide.Winners,
+                Enumerable.Range(0, 2)
+                    .Select(i => Played(wb2[i], MatchStatus.InProgress, wb3, lb2[i])).ToArray()),
+            Round(3, "WB Final", BracketSide.Winners, Played(wb3, MatchStatus.Scheduled, gf, lb4)),
+            Round(1, "LB Round 1", BracketSide.Losers,
+                Played(lb1[0], MatchStatus.Completed, lb2[0]), Played(lb1[1], MatchStatus.Completed, lb2[1])),
+            Round(2, "LB Round 2", BracketSide.Losers,
+                Played(lb2[0], MatchStatus.Scheduled, lb3), Played(lb2[1], MatchStatus.Scheduled, lb3)),
+            Round(3, "LB Semifinal", BracketSide.Losers, Played(lb3, MatchStatus.Scheduled, lb4)),
+            Round(4, "LB Final", BracketSide.Losers, Played(lb4, MatchStatus.Scheduled, gf)),
+            Round(1, "Grand Final", BracketSide.GrandFinal, Played(gf, MatchStatus.Scheduled)),
+        };
+
+        var layout = BracketLayoutBuilder.Build(rounds);
+        var places = layout.Boxes
+            .Where(b => b.Match.NodeId is not null)
+            .ToDictionary(b => b.Match.NodeId!.Value, b => (b.X, b.Y));
+        var headingCount = layout.Headers.Count;
+        var labelCount = layout.SectionLabels.Count;
+
+        layout.HideCompleted();
+
+        Assert.True(layout.CompletedHidden);
+
+        // Every finished match is gone - the played part of both bands.
+        foreach (var node in wb1.Concat(lb1))
+        {
+            Assert.DoesNotContain(layout.Boxes, b => b.Match.NodeId == node);
+        }
+
+        // Everything still to play - the semis on the tables now and every match after them - is
+        // still there, in exactly the place it holds on the full bracket.
+        Assert.Equal(8, layout.Boxes.Count);
+        foreach (var box in layout.Boxes)
+        {
+            Assert.False(box.Match.IsComplete);
+            var (x, y) = places[box.Match.NodeId!.Value];
+            Assert.Equal(x, box.X, precision: 3);
+            Assert.Equal(y, box.Y, precision: 3);
+        }
+
+        // In progress counts as still to play, not as finished.
+        Assert.Contains(layout.Boxes, b => b.Match.IsInProgress);
+
+        // No line is left hanging off a box that is no longer drawn.
+        var finished = wb1.Concat(lb1).ToHashSet();
+        Assert.DoesNotContain(layout.Connectors, c =>
+            (c.FromNode is { } from && finished.Contains(from))
+            || (c.ToNode is { } to && finished.Contains(to)));
+
+        // The headings stay, so the remaining boxes still read in the flow they belong to.
+        Assert.Equal(headingCount, layout.Headers.Count);
+        Assert.Equal(labelCount, layout.SectionLabels.Count);
+        Assert.Contains(layout.Headers, h => h.Text == "Tournament Start");
     }
 
     private static PositionedMatchViewModel Box(BracketLayout layout, Guid node) =>

@@ -62,6 +62,46 @@ public sealed class BracketLayout
         }
     }
 
+    /// <summary>True once <see cref="HideCompleted"/> has been applied - the board is then the
+    /// to-play view rather than the whole bracket.</summary>
+    public bool CompletedHidden { get; private set; }
+
+    /// <summary>
+    /// Drops every match that has already finished, leaving the ones still to play - in progress or
+    /// not started yet - exactly where they sit on the full bracket, so the board reads as a to-do
+    /// list without losing its shape. A line that touched a finished match goes with it, because a
+    /// connector to a box that is no longer drawn says nothing; the round headings and section labels
+    /// stay, since they are what tells a reader where the remaining boxes sit in the flow.
+    /// </summary>
+    public void HideCompleted()
+    {
+        CompletedHidden = true;
+
+        var finished = Boxes.Where(b => b.Match.IsComplete).ToList();
+        if (finished.Count == 0)
+        {
+            return;
+        }
+
+        var finishedNodes = finished
+            .Select(b => b.Match.NodeId)
+            .Where(id => id is not null)
+            .Select(id => id!.Value)
+            .ToHashSet();
+
+        foreach (var box in finished)
+        {
+            Boxes.Remove(box);
+        }
+
+        if (finishedNodes.Count > 0)
+        {
+            Connectors.RemoveAll(c =>
+                (c.FromNode is { } from && finishedNodes.Contains(from))
+                || (c.ToNode is { } to && finishedNodes.Contains(to)));
+        }
+    }
+
     /// <summary>Every match from <paramref name="start"/> forwards and backwards along the node
     /// links - the two directions walked separately, never as one undirected component.</summary>
     private HashSet<Guid> PathFrom(Guid start)

@@ -5,6 +5,26 @@ the top of each section.
 
 ## Current status
 
+v0.56 complete: **an unfinished-only view of the bracket.** A checkbox in the bracket toolbar (and in
+the Display window's) hides every match that has already finished, leaving the ones being played now
+and the ones still to come - the to-play view a room actually needs once the first rounds are in the
+books and the interesting matches are scattered across a 32-entrant board.
+
+It is a filter over the finished layout rather than a second layout: `BracketLayout.HideCompleted()`
+drops the completed boxes and any connector that touched one, so what is left keeps the exact
+positions it holds on the full board and the view still reads as the bracket's shape instead of a
+list. The round headers and section labels stay, because they are what says where each remaining box
+sits in the flow, and the canvas keeps its extent so toggling does not move anything under the
+pointer. Both view-models apply it after building (and re-apply it on every rebuild), so a match that
+finishes disappears from the view the moment its score is reported.
+
+`HidingFinishedMatches_LeavesTheOnesStillToPlayWhereTheySit` covers it on a part-played 8-entrant
+double-elimination board: the finished round-1 and losers-round-1 boxes go, the eight remaining
+matches (including the two semis in progress) stay at their recorded coordinates, no connector is left
+hanging off a hidden box, and the headings survive. Checked in the running app on the in-progress
+`test live` bracket: with the box ticked, one match on Table 5 remains in its original column and
+nothing else is drawn. 382 tests green (188 Core, 14 Data, 180 App), build clean with 0 warnings.
+
 v0.55.7 complete: **the losers bracket starts under the winners side, not under the tournament start.**
 LB Round 1 receives the tournament start's losers, so it used to be laid out in that same column - a
 box of the losers bracket sitting under a round that belongs to neither side. It is round 2 of the

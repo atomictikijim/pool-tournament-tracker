@@ -55,6 +55,9 @@ live results on a second screen.
   as entrants are decided.
 - **Live match operation.** Assign tables, start/finish matches with a live elapsed
   timer, and report scores — the bracket, standings, or ledger update immediately.
+- **Unfinished-only view.** A toolbar toggle (on the Tournament tab and the Display
+  window) strips every finished match off the bracket, leaving the matches on tables
+  and still to come in the places they occupy on the full board.
 - **Correct a finished match.** Every completed match box has a **Reopen** button: fix
   the score and click Finish again, and the bracket re-advances from the corrected
   winner. Any later match that depended on the old result is cleared and re-created as

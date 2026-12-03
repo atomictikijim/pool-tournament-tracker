@@ -112,6 +112,17 @@ public partial class DisplayWindowViewModel : ObservableObject
     /// ring/chip boards, which have no scaled canvas.</summary>
     public bool ShowZoomControls => IsEliminationBracket || ShowFlatRounds;
 
+    /// <summary>
+    /// True while the board shows only the matches still to play - the ones on a table now and the ones
+    /// not started yet - with every finished match hidden. The remaining boxes keep the places they
+    /// hold on the full bracket, so the to-play view is still the same board with the played part taken
+    /// out. Mirrors TournamentViewModel.HideCompletedMatches so both windows offer the same view.
+    /// </summary>
+    [ObservableProperty]
+    private bool _hideCompletedMatches;
+
+    partial void OnHideCompletedMatchesChanged(bool value) => RebuildBracket();
+
     /// <summary>Which faded ball watermark (see the Grid behind the bracket in DisplayWindow.xaml)
     /// matches the active tournament's game - only one of these three is ever true at a time.</summary>
     public bool IsEightBallGame { get; private set; }
@@ -140,6 +151,11 @@ public partial class DisplayWindowViewModel : ObservableObject
                     ? DisplayBoxHeightWithLoserLine
                     : DisplayBoxHeight)
             : new BracketLayout();
+
+        if (HideCompletedMatches)
+        {
+            Bracket.HideCompleted();
+        }
 
         // A rebuild carries no trace of the old board, so put back whichever match was being traced -
         // Trace drops it by itself if that match is no longer there.

@@ -414,6 +414,11 @@
                             <Button Content="Reset" Command="{Binding ResetBracketZoomCommand}" Padding="6,2" Margin="0,0,6,0" />
                             <Button Content="Fit" Click="FitBracketButton_OnClick" Padding="6,2"
                                     ToolTip="Zoom to fit the whole bracket on screen" />
+                            <!-- The to-play view: same board, with every finished match taken out -
+                                 what is left to run, in the places it will be played. -->
+                            <CheckBox Content="Unfinished only" IsChecked="{Binding HideCompletedMatches}"
+                                      VerticalAlignment="Center" Margin="10,0,0,0"
+                                      ToolTip="Show only the matches still to play: the ones in progress and the ones not started yet" />
                         </StackPanel>
                     </StackPanel>
                     </ScrollViewer>
