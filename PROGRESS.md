@@ -5,6 +5,29 @@ the top of each section.
 
 ## Current status
 
+v0.55.2 complete: **the trace dim is per palette, so the Light scheme reads as well as Slate.** The
+single 0.35 from v0.55.1 is right for a dark card and wrong for a white one, and the reason is the
+direction of the blend: dimming pulls text *towards* the card behind it, so on a dark card the text
+and the card fade together while on a white card the same 0.35 drags dark text up towards white and
+loses far more contrast. Measured on the same DE board region, off-path name text goes full strength
+16.5:1 -> 2.18:1 on Light at 0.35, but 16.5:1 -> 3.32:1 at 0.50; Slate is unchanged at 10.9:1 ->
+2.71:1. The light scheme now reads slightly better than the dark one rather than worse.
+
+Each `Palette.*.xaml` carries `BracketDimOpacity` and `BracketDimLineOpacity` as `sys:Double`
+resources - 0.50 / 0.22 for the light schemes (Light, APA, TAP) and 0.35 / 0.12 for the dark ones
+(Dark, Slate, USA Pool League, BCA, Nineball Tour) - and the two box templates plus the connector
+template take them as `{DynamicResource ...}` inside their existing `IsDimmed` DataTrigger, so a
+scheme switch repaints a traced board with no restart. The connectors move with the boxes instead of
+staying at a fixed 0.12: on a white page an off-path dash at 0.12 was effectively gone.
+
+Checked in the running app by tracing the same match on the DE board in both appearances, switching
+schemes with the trace held: Light's off-path names are plainly readable (the sibling box's two
+names and "Finished in 00:17" all legible, its off-path drop visible but clearly secondary), Slate's
+dimming is what it was, and the traced box and its path are untouched in both (on-path text 16.5:1
+and 10.9:1 before and after). 376 tests green (188 Core, 14 Data, 174 App - one new palette guard
+that fails if a scheme omits either key or dims a light palette too hard), build clean with 0
+warnings.
+
 v0.55.1 complete: **the trace dim is lighter, so the rest of the board stays readable.** Off-path
 match boxes fade to 0.35 instead of 0.25, in the shared `BracketBoxTemplate` (both boards) and in
 the operator's `EditableBracketBoxTemplate`. At 0.25 the names on the other matches were too faint

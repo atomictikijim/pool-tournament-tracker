@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!--
     The Slate palette: a dark blue-grey scheme the operator can pick in the header's Appearance
@@ -12,7 +13,16 @@
     past 5:1, and AccentPrimaryText is dark enough to sit on AccentPrimary for button captions.
     -->
 
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#1E232B" />
+        <!-- Click-to-trace dimming, per palette: the boxes off a traced path fade to
+         BracketDimOpacity and their connectors to BracketDimLineOpacity. A dark palette pulls the
+         text towards a dark card, so 0.35 keeps the off-path names readable while the path stands
+         out; on a white card the same 0.35 washes dark text up towards white and loses far more
+         contrast, so the light palettes dim less (0.50) and keep their connectors (0.22) a touch
+         more visible as well. -->
+    <sys:Double x:Key="BracketDimOpacity">0.35</sys:Double>
+    <sys:Double x:Key="BracketDimLineOpacity">0.12</sys:Double>
+
+<SolidColorBrush x:Key="AppBackgroundBrush" Color="#1E232B" />
     <!-- Chrome is a shade lighter than the background so the title bar/tab strip read as one
          surface still, just separated from the content. -->
     <SolidColorBrush x:Key="WindowChromeBrush" Color="#262C36" />

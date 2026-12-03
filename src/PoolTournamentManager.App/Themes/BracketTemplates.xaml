@@ -119,7 +119,7 @@
                     <Setter Property="Opacity" Value="1" />
                     <Style.Triggers>
                         <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                            <Setter Property="Opacity" Value="0.35" />
+                            <Setter Property="Opacity" Value="{DynamicResource BracketDimOpacity}" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>
@@ -151,7 +151,7 @@
                         <!-- Click-to-trace: a segment off the traced path fades to a ghost of the
                              line, which is what makes the traced path read as highlighted. -->
                         <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                            <Setter Property="Opacity" Value="0.12" />
+                            <Setter Property="Opacity" Value="{DynamicResource BracketDimLineOpacity}" />
                         </DataTrigger>
                     </Style.Triggers>
                 </Style>

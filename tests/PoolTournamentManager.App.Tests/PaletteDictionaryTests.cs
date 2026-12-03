@@ -126,6 +126,51 @@ public class PaletteDictionaryTests
         }
     }
 
+    /// <summary>Click-to-trace fades the boxes and connectors off a traced path to a per-palette
+    /// opacity, which the templates take as a DynamicResource inside their IsDimmed trigger. An
+    /// unresolvable key fails silently - the trigger resolves to nothing, the board simply stops
+    /// dimming, and nothing throws - so guard that every palette defines both keys. The values also
+    /// have to split by scheme: dimming pulls text <em>towards</em> the card behind it, so a dark
+    /// card fades its text and itself together while a white card drags dark text up towards white
+    /// and loses far more contrast. One shared value cannot serve both.
+    /// </summary>
+    [Fact]
+    public void EveryPalette_DefinesTheBracketTraceDimKeys()
+    {
+        foreach (var (name, brushes) in Palettes())
+        {
+            var path = Path.Combine(ThemeDirectory(), $"Palette.{name}.xaml");
+            var doubles = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var element in XDocument.Load(path).Root!.Elements())
+            {
+                var key = element.Attribute(Xaml + "Key")?.Value;
+                if (key is null || element.Name.LocalName != "Double")
+                {
+                    continue;
+                }
+
+                doubles[key] = double.Parse(element.Value.Trim(), System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            Assert.True(doubles.TryGetValue("BracketDimOpacity", out var dim),
+                $"Themes/Palette.{name}.xaml does not define BracketDimOpacity, so the traced board would stop dimming in that scheme.");
+            Assert.True(doubles.TryGetValue("BracketDimLineOpacity", out var line),
+                $"Themes/Palette.{name}.xaml does not define BracketDimLineOpacity, so the traced board's connectors would stop fading.");
+
+            var light = RelativeLuminance(brushes["AppBackgroundBrush"]) > 0.5;
+            if (light)
+            {
+                Assert.True(dim >= 0.45, $"Themes/Palette.{name}.xaml is a light palette but dims off-path boxes to {dim:0.00}; on a white card that drops the names below 3:1 (needs 0.45+).");
+                Assert.True(line >= 0.18, $"Themes/Palette.{name}.xaml is a light palette but dims off-path connectors to {line:0.00}; they vanish on a white page (needs 0.18+).");
+            }
+            else
+            {
+                Assert.True(dim <= 0.40, $"Themes/Palette.{name}.xaml is a dark palette but dims off-path boxes to {dim:0.00}; the traced path stops standing out (needs 0.40 or less).");
+                Assert.True(line <= 0.16, $"Themes/Palette.{name}.xaml is a dark palette but dims off-path connectors to {line:0.00}; the traced path stops standing out (needs 0.16 or less).");
+            }
+        }
+    }
+
     private static void AssertContrastAtLeast(
         string palette,
         Dictionary<string, Rgb> brushes,

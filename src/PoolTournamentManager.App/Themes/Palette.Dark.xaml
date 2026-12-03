@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
 
     <!--
     The single dark palette - neutral Windows 11-style graphite with the standard system accent
@@ -9,7 +10,16 @@
     repaints instantly with no restart.
     -->
 
-    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#202020" />
+        <!-- Click-to-trace dimming, per palette: the boxes off a traced path fade to
+         BracketDimOpacity and their connectors to BracketDimLineOpacity. A dark palette pulls the
+         text towards a dark card, so 0.35 keeps the off-path names readable while the path stands
+         out; on a white card the same 0.35 washes dark text up towards white and loses far more
+         contrast, so the light palettes dim less (0.50) and keep their connectors (0.22) a touch
+         more visible as well. -->
+    <sys:Double x:Key="BracketDimOpacity">0.35</sys:Double>
+    <sys:Double x:Key="BracketDimLineOpacity">0.12</sys:Double>
+
+<SolidColorBrush x:Key="AppBackgroundBrush" Color="#202020" />
     <!-- Chrome matches the background so the title bar/tab strip read as one neutral surface. -->
     <SolidColorBrush x:Key="WindowChromeBrush" Color="#2B2B2B" />
     <SolidColorBrush x:Key="SurfaceBackgroundBrush" Color="#2B2B2B" />

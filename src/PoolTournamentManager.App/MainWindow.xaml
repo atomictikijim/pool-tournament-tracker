@@ -179,7 +179,7 @@
                         <Setter Property="Opacity" Value="1" />
                         <Style.Triggers>
                             <DataTrigger Binding="{Binding IsDimmed}" Value="True">
-                                <Setter Property="Opacity" Value="0.35" />
+                                <Setter Property="Opacity" Value="{DynamicResource BracketDimOpacity}" />
                             </DataTrigger>
                         </Style.Triggers>
                     </Style>
