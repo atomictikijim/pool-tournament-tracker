@@ -285,8 +285,10 @@ The bracket displays as a tree. Single Elimination runs left to right, one colum
 per round.
 
 Double Elimination and Modified Single Elimination draw **one board in two bands**, both
-read left to right. The Winners bracket is the top band: round 1 on the left, every round
-one column further right, ending at the winners final. The Losers bracket hangs underneath
+read left to right. The first round belongs to neither side yet: the whole field plays it, so
+its column is headed **Tournament Start** and the **Winners Bracket** heading begins above
+round 2, where the winners bracket proper starts. From there the winners bracket is the top
+band: every round one column further right, ending at the winners final. The Losers bracket hangs underneath
 as a second band, headed **Losers Bracket**, and each of its rounds sits under the winners
 round that feeds it - so a loser's fall is a short drop down the gap beside the match they
 lost, not a long diagonal across the board - then climbs back right to its own final. In

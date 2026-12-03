@@ -168,9 +168,17 @@ public static class BracketLayoutBuilder
 
         if (isDouble)
         {
+            // The opening column is the tournament start, not yet on either side, so the winners
+            // heading runs from the second column on: the round that decides who is in the winners
+            // bracket is where the winners bracket visibly begins.
             var winnersColumnsSpanned = Math.Max(1, rightCursor + grandFinals.Count);
-            layout.SectionLabels.Add(new BracketLabelViewModel("Winners Bracket",
-                LeftPad, TopPad, winnersColumnsSpanned * m.ColumnStride));
+            var winnersHeadingColumn = winners.Count > 0 ? 1 : 0;
+            if (winnersColumnsSpanned > winnersHeadingColumn)
+            {
+                layout.SectionLabels.Add(new BracketLabelViewModel("Winners Bracket",
+                    LeftPad + (winnersHeadingColumn * m.ColumnStride), TopPad,
+                    (winnersColumnsSpanned - winnersHeadingColumn) * m.ColumnStride));
+            }
             if (losers.Count > 0)
             {
                 layout.SectionLabels.Add(new BracketLabelViewModel("Losers Bracket",

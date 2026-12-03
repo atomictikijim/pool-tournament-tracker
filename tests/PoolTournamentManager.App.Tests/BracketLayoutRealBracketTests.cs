@@ -183,6 +183,35 @@ public class BracketLayoutRealBracketTests : IDisposable
         Assert.Equal(lanes.Count, lanes.Distinct().Count());
     }
 
+    [Theory]
+    [InlineData(TournamentFormat.DoubleElimination, "WB Round 2")]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, "Winners Round 2")]
+    public async Task EliminationBracket_OpensWithTheTournamentStart_AndTheWinnersHeadingStartsAtRoundTwo(
+        TournamentFormat format, string secondRoundTitle)
+    {
+        using var ctx = NewContext();
+        var state = await StartTournamentAsync(ctx, format, 8);
+
+        var winners = state.Rounds
+            .Where(r => r.Side == BracketSide.Winners)
+            .OrderBy(r => r.RoundNumber)
+            .ToList();
+
+        // Round 1 is everyone's first match, so it is the tournament start and not yet either side;
+        // round 2 is the first round that is on the winners side.
+        Assert.Equal("Tournament Start", winners[0].Title);
+        Assert.Equal(secondRoundTitle, winners[1].Title);
+
+        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, BoxHeight, RowGap);
+
+        // ...and the winners heading does not hang over the opening column.
+        Assert.Contains(layout.Headers, h => h.Text == "Tournament Start");
+        var startColumn = layout.Boxes.Min(b => b.X);
+        var winnersLabel = layout.SectionLabels.Single(l => l.Text == "Winners Bracket");
+        Assert.True(winnersLabel.X > startColumn,
+            "The Winners Bracket heading should begin above round 2, not over the tournament start.");
+    }
+
     [Fact]
     public async Task ModifiedSixteen_GivesEachConsolationBoxItsOwnDropLane()
     {

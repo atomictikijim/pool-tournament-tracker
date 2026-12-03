@@ -499,6 +499,18 @@ public partial class TournamentStateService : ObservableObject
 
         var maxRoundForSide = bracket.Nodes.Where(n => n.Side == side).Max(n => n.RoundNumber);
 
+        // The opening round of a two-band bracket belongs to neither side yet: everybody in the
+        // field plays it, and only what comes out of it is on the winners or the losers side - so it
+        // is headed as the tournament start and the bands themselves begin with round 2. Single
+        // Elimination has no sides to be neutral towards, and keeps its "Round 1"/"Semifinals" names.
+        if (bracket.Kind != BracketKind.SingleElimination
+            && side == BracketSide.Winners
+            && roundNumber == 1
+            && maxRoundForSide > 1)
+        {
+            return "Tournament Start";
+        }
+
         if (bracket.Kind == BracketKind.ModifiedSingleElimination)
         {
             if (side == BracketSide.Final)

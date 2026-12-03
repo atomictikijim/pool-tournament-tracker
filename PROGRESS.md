@@ -5,6 +5,27 @@ the top of each section.
 
 ## Current status
 
+v0.55.5 complete: **round 1 is the tournament start, not a winners round.** On the two-band boards the
+opening column was headed "WB Round 1" (Double Elimination) or "Winners Round 1" (Modified Single
+Elimination) and sat under the **Winners Bracket** heading, which read as though everyone in it were
+already on the winners side. Everybody in the field plays round 1 - only what comes out of it puts a
+player on either side - so the column is now headed **Tournament Start**, and the **Winners Bracket**
+heading begins above round 2, the first round that really is a winners-side round ("WB Round 2" /
+"Winners Round 2"). Single Elimination keeps its Round 1/Semifinals/Final names, since it has no sides
+to be neutral towards, and the losers band is unchanged: its first round is already round 2 of the
+event.
+
+The heading move is in the layout rather than the title alone, which is the part that was actually
+misleading: the winners label used to start at the board's left edge, so the tournament-start column
+was boxed in as part of the winners bracket whatever its heading said. It now starts one column in
+and spans the columns that belong to that side.
+
+`EliminationBracket_OpensWithTheTournamentStart_AndTheWinnersHeadingStartsAtRoundTwo` is a theory
+over both formats: round 1 is titled Tournament Start, round 2 is the side's own round 2, the board
+carries a Tournament Start heading, and the Winners Bracket label starts to the right of the opening
+column. Checked on the running app's DE Reopen board and in the offscreen harness at 16 entrants for
+both formats. 379 tests green (188 Core, 14 Data, 177 App), build clean with 0 warnings.
+
 v0.55.4 complete: **the losers bracket is joined from beginning to end.** Every losers round was
 laid out to the right of the one before it, but nothing was ever drawn between them: the band called
 `LayoutSide` with `connectToPrevious: false` so that its first round could be aligned to the boxes
