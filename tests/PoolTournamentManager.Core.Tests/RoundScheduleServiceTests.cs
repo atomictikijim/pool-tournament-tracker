@@ -198,6 +198,71 @@ public class RoundScheduleServiceTests
             new BracketDetail(), RoundScheduleService.StagesFor(TournamentFormat.SingleElimination)));
     }
 
+    [Fact]
+    public void FindLiveRound_FollowsTheMatchOnATableOverAnEarlierStageStillWaiting()
+    {
+        // The round-1 losers have not begun, but a winners-round-2 match is already being played:
+        // that is the round under way, whatever the sheet's order says.
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        AddNode(bracket, BracketSide.Losers, 1, MatchStatus.Scheduled);
+        var playing = AddNode(bracket, BracketSide.Winners, 2, MatchStatus.InProgress);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.Equal("Winners Round 2", live!.Stage.Title);
+        Assert.Equal(new[] { playing.Id }, live.UnfinishedNodeIds);
+    }
+
+    [Fact]
+    public void FindLiveRound_StaysOnTheEarlierStageWhenBothAreUnderWay()
+    {
+        // Two rounds on tables at once: the earlier printed one is the round being played, so the
+        // answer does not jump back and forth as matches are started.
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        AddNode(bracket, BracketSide.Losers, 1, MatchStatus.InProgress);
+        AddNode(bracket, BracketSide.Winners, 2, MatchStatus.InProgress);
+
+        var live = RoundScheduleService.FindLiveRound(
+            bracket, RoundScheduleService.ModifiedSingleEliminationStages);
+
+        Assert.Equal("Losers Round 1", live!.Stage.Title);
+    }
+
+    [Fact]
+    public void UpcomingStages_AreTheRoundsAfterTheLiveOneThatStillHaveWork()
+    {
+        var bracket = new BracketDetail { Kind = BracketKind.ModifiedSingleElimination };
+        AddNode(bracket, BracketSide.Winners, 1, MatchStatus.Completed);
+        AddNode(bracket, BracketSide.Losers, 1, MatchStatus.Scheduled);
+        AddNode(bracket, BracketSide.Winners, 2, MatchStatus.Completed); // played early
+        AddNode(bracket, BracketSide.Losers, 2, MatchStatus.Scheduled);
+        AddNode(bracket, BracketSide.Final, 1, MatchStatus.Scheduled);
+        AddNode(bracket, BracketSide.Final, 2, MatchStatus.Scheduled);
+        var stages = RoundScheduleService.ModifiedSingleEliminationStages;
+
+        var live = RoundScheduleService.FindLiveRound(bracket, stages)!;
+        var upcoming = RoundScheduleService.UpcomingStages(bracket, stages, live.Stage);
+
+        // The live round itself is not listed (it has its own box), and the round already played
+        // out early is left out too - there is nothing left in it to schedule.
+        Assert.Equal(
+            new[] { "Losers Round 2", "Final Four", "Bracket Final" },
+            upcoming.Select(s => s.Title));
+    }
+
+    [Fact]
+    public void UpcomingStages_NeedALiveRound()
+    {
+        Assert.Empty(RoundScheduleService.UpcomingStages(
+            new BracketDetail(), RoundScheduleService.ModifiedSingleEliminationStages, null));
+        Assert.Empty(RoundScheduleService.UpcomingStages(
+            null, RoundScheduleService.ModifiedSingleEliminationStages,
+            RoundScheduleService.ModifiedSingleEliminationStages[0]));
+    }
+
     private static BracketNode AddNode(
         BracketDetail bracket, BracketSide side, int roundNumber, MatchStatus status, int position = 0)
     {

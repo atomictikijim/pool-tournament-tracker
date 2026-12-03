@@ -614,6 +614,45 @@
                                            Foreground="{DynamicResource WarningTextBrush}" />
                             </Grid>
                         </Border>
+                        <!-- The rounds still ahead of the live one: each start can be published here
+                             before its round arrives, so the whole printed schedule is set from this
+                             tab instead of waiting for each round to become live. Rows leave the list
+                             as the rounds are played out. -->
+                        <Border Margin="0,6,0,0" Padding="12,8" BorderThickness="1" CornerRadius="6"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource AppBorderBrush}"
+                                Visibility="{Binding HasUpcomingRoundStarts, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel>
+                                <TextBlock Text="UPCOMING ROUND STARTS" Foreground="{DynamicResource TextSecondaryBrush}"
+                                           FontSize="11" FontWeight="Bold" />
+                                <ItemsControl ItemsSource="{Binding UpcomingRoundStarts}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
+                                                <TextBlock Text="{Binding Title}" Width="140" FontSize="12"
+                                                           VerticalAlignment="Center"
+                                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                                                <TextBox Width="140" FontSize="12" Padding="4,2"
+                                                         VerticalAlignment="Center"
+                                                         Text="{Binding StartText, UpdateSourceTrigger=PropertyChanged}"
+                                                         ToolTip="Official start of this round, e.g. 3/14 9:00 AM. Leave blank to clear it.">
+                                                    <TextBox.InputBindings>
+                                                        <KeyBinding Key="Enter" Command="{Binding SaveCommand}" />
+                                                    </TextBox.InputBindings>
+                                                </TextBox>
+                                                <Button Content="Save" Padding="10,2" Margin="10,0,0,0"
+                                                        VerticalAlignment="Center"
+                                                        Command="{Binding SaveCommand}"
+                                                        ToolTip="Publish this start for the round ahead" />
+                                                <TextBlock Text="{Binding Error}" FontSize="11" Margin="8,0,0,0"
+                                                           VerticalAlignment="Center" TextWrapping="Wrap"
+                                                           Foreground="{DynamicResource SuddenDeathBrush}" />
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
                     </StackPanel>
 
                     <!-- Elimination bracket: same tree as the read-only Display window, with

@@ -113,10 +113,10 @@ public static class RoundScheduleService
     }
 
     /// <summary>
-    /// The round a board is up to - the printed stage whose matches have not all finished - together
-    /// with the nodes in it that are still outstanding. The stages are walked in the order the sheet
-    /// runs them, because a round cannot start until the round before it has finished: the first
-    /// stage with a match still to play (or not yet decided) is the one being played now. Returns
+    /// The round a board is up to - the printed stage being played - together with the nodes in it
+    /// that are still outstanding. A stage with a match on a table is the round being played, even
+    /// when an earlier printed stage still has matches waiting; with nothing under way, the stage
+    /// whose matches have not all finished in sheet order is the one the board is up to. Returns
     /// null once every printed stage has played out, and for a bracket with no nodes at all.
     /// </summary>
     /// <remarks>
@@ -131,11 +131,25 @@ public static class RoundScheduleService
             return null;
         }
 
+        // A round being played is the one with a match on a table, wherever it sits on the sheet: a
+        // director may start a Winners Round 2 match while the round-1 losers are still waiting, and
+        // the board then has to call that match's round, not the earlier stage that merely has work
+        // left to do. When two stages are under way the earlier one is still the round being played,
+        // so the answer doesn't jump between them.
         foreach (var stage in stages)
         {
-            var nodes = bracket.Nodes
-                .Where(n => n.Side == stage.Side && n.RoundNumber == stage.RoundNumber)
-                .ToList();
+            var nodes = NodesFor(bracket, stage);
+            if (nodes.Any(n => n.Match is { Status: MatchStatus.InProgress }))
+            {
+                return new LiveRound(stage, nodes.Where(n => !IsDecided(n)).Select(n => n.Id).ToList());
+            }
+        }
+
+        // Nothing is on a table, so the round the sheet is up to is the first printed stage with a
+        // match still to play.
+        foreach (var stage in stages)
+        {
+            var nodes = NodesFor(bracket, stage);
             if (nodes.Count == 0)
             {
                 continue;
@@ -150,6 +164,46 @@ public static class RoundScheduleService
 
         return null;
     }
+
+    /// <summary>
+    /// The printed stages still ahead of the live one that have matches left to play, in sheet order -
+    /// the rounds whose start can still be published or moved before they arrive. A later stage that
+    /// has already been played out early is left out, since it has nothing left to schedule, as is a
+    /// stage this bracket doesn't have.
+    /// </summary>
+    public static IReadOnlyList<RoundStage> UpcomingStages(
+        BracketDetail? bracket, IReadOnlyList<RoundStage> stages, RoundStage? liveStage)
+    {
+        if (bracket is null || liveStage is null)
+        {
+            return Array.Empty<RoundStage>();
+        }
+
+        var liveIndex = -1;
+        for (var i = 0; i < stages.Count; i++)
+        {
+            if (stages[i] == liveStage)
+            {
+                liveIndex = i;
+                break;
+            }
+        }
+
+        if (liveIndex < 0)
+        {
+            return Array.Empty<RoundStage>();
+        }
+
+        return stages
+            .Skip(liveIndex + 1)
+            .Where(stage => NodesFor(bracket, stage) is { Count: > 0 } nodes && nodes.Any(n => !IsDecided(n)))
+            .ToList();
+    }
+
+    private static List<BracketNode> NodesFor(BracketDetail bracket, RoundStage stage) =>
+        bracket.Nodes
+            .Where(n => n.Side == stage.Side && n.RoundNumber == stage.RoundNumber)
+            .ToList();
 
     /// <summary>
     /// True when a node has nothing left to play: its match has been completed, or it never needed a

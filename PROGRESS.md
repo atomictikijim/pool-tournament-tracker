@@ -5,6 +5,19 @@ the top of each section.
 
 ## Current status
 
+v0.63: **the live round follows the matches on the tables, and every round still ahead has its
+start on the Tournament tab.** The live round used to be the first printed stage with a match still
+to play, so starting a Winners Round 2 match while Losers Round 1 was live (none of its matches on a
+table yet) left the panel calling Losers Round 1 - the wrong round, with its sudden-death flags never
+reaching the match being played. `FindLiveRound` now takes the stage with a match in progress first
+and falls back to sheet order only when nothing is on a table (two stages under way resolve to the
+earlier printed one, so the answer can't jump about). Under the live panel, **UPCOMING ROUND
+STARTS** lists every round still ahead that has matches left to play, each with its own box and
+Save: a start published there lands on that stage's entry and is already waiting when the round
+becomes live, instead of waiting for each round to come up. Rows leave the list as rounds play out,
+and a row the director is mid-way through typing keeps its text across a board rebuild. 435 tests
+green (215 Core, 14 Data, 206 App), build clean with 0 warnings.
+
 v0.62.1: **the live-round panel's Round start row breathes.** The box and Save button sat hard against each
 other with the pointer resting on the button in every screenshot, so the S read as clipped; the row
 now has a gap either side of the box and a wider button, and the walkthrough screenshots were

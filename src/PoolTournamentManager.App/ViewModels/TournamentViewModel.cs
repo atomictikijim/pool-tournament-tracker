@@ -792,6 +792,7 @@ public partial class TournamentViewModel : ObservableObject
     {
         Live.Refresh(State.ActiveTournament, Bracket);
         SyncLiveRoundStartText();
+        RebuildUpcomingRoundStarts();
     }
 
     /// <summary>The live round's published start, as typed on this tab: the director can publish or
@@ -837,20 +838,74 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
-        var text = LiveRoundStartText.Trim();
+        var error = await PublishStartAsync(tournament, stage, LiveRoundStartText);
+        if (error is not null)
+        {
+            LiveRoundStartError = error;
+            return;
+        }
+
+        LiveRoundStartError = string.Empty;
+        var saved = PublishedStartText(tournament, stage);
+        LiveRoundStartText = saved;
+        _liveRoundStartLoaded = saved;
+
+        RefreshLiveRound();
+    }
+
+    /// <summary>
+    /// The printed rounds still ahead of the live one, each with its own start box: the stages after
+    /// the round being played that still have matches to play. A start published here is saved onto
+    /// that stage's own schedule entry, so the round already knows its start when it becomes live -
+    /// the countdown, the sudden-death time and the Display's strip pick it up at that moment.
+    /// </summary>
+    public ObservableCollection<UpcomingRoundStartViewModel> UpcomingRoundStarts { get; } = new();
+
+    /// <summary>True while a round ahead of the live one is left to schedule.</summary>
+    public bool HasUpcomingRoundStarts => UpcomingRoundStarts.Count > 0;
+
+    private async Task SaveUpcomingRoundStartAsync(UpcomingRoundStartViewModel row)
+    {
+        if (State.ActiveTournament is not { } tournament || row is null)
+        {
+            return;
+        }
+
+        var error = await PublishStartAsync(tournament, row.Stage, row.StartText);
+        if (error is not null)
+        {
+            row.Error = error;
+            return;
+        }
+
+        row.Error = string.Empty;
+        var saved = PublishedStartText(tournament, row.Stage);
+        row.StartText = saved;
+        row.Loaded = saved;
+
+        RefreshLiveRound();
+    }
+
+    /// <summary>
+    /// Publishes (or clears) one stage's official start: the entry is created when the stage had none
+    /// and removed when the box is left blank. Everything downstream - both countdowns, the
+    /// sudden-death time, the board's flags - is derived from the saved entry, so this is the whole
+    /// edit. Returns the message to show, or null once it is saved.
+    /// </summary>
+    private async Task<string?> PublishStartAsync(Tournament tournament, RoundStage stage, string typed)
+    {
+        var text = (typed ?? string.Empty).Trim();
         DateTime? startsAt = null;
         if (text.Length > 0)
         {
             if (!RoundScheduleRowViewModel.TryParseStart(text, out var parsed))
             {
-                LiveRoundStartError = $"\"{text}\" is not a valid date/time - try 3/14 9:00 AM.";
-                return;
+                return $"\"{text}\" is not a valid date/time - try 3/14 9:00 AM.";
             }
 
             startsAt = parsed;
         }
 
-        LiveRoundStartError = string.Empty;
         var entry = RoundScheduleService.FindFor(tournament.RoundSchedule, stage.Side, stage.RoundNumber);
 
         if (startsAt is null)
@@ -863,31 +918,80 @@ public partial class TournamentViewModel : ObservableObject
             }
 
             StatusMessage = $"{stage.Title} has no published start.";
+            return null;
         }
-        else
+
+        if (entry is null)
         {
-            if (entry is null)
+            entry = new RoundScheduleEntry
             {
-                entry = new RoundScheduleEntry
-                {
-                    TournamentId = tournament.Id,
-                    Side = stage.Side,
-                    RoundNumber = stage.RoundNumber,
-                };
-                tournament.RoundSchedule.Add(entry);
-                _tournamentRepository.TrackNew(entry);
+                TournamentId = tournament.Id,
+                Side = stage.Side,
+                RoundNumber = stage.RoundNumber,
+            };
+            tournament.RoundSchedule.Add(entry);
+            _tournamentRepository.TrackNew(entry);
+        }
+
+        entry.StartsAtLocal = startsAt.Value;
+        await _tournamentRepository.SaveChangesAsync();
+        StatusMessage = $"{stage.Title} now starts {PublishedStartText(tournament, stage)}.";
+        return null;
+    }
+
+    /// <summary>A stage's published start as the boxes show it, or empty when it has none.</summary>
+    private static string PublishedStartText(Tournament tournament, RoundStage stage) =>
+        RoundScheduleService.FindFor(tournament.RoundSchedule, stage.Side, stage.RoundNumber)
+            ?.StartsAtLocal.ToString("M/d h:mm tt", System.Globalization.CultureInfo.CurrentCulture)
+        ?? string.Empty;
+
+    /// <summary>
+    /// Keeps the upcoming-round editors in step with the board: rows appear as the live round moves
+    /// on, disappear once a stage has been played out, and always read in printed order. A row the
+    /// director is part-way through typing keeps its text, the same rule as the live round's box.
+    /// </summary>
+    private void RebuildUpcomingRoundStarts()
+    {
+        var tournament = State.ActiveTournament;
+        var upcoming = tournament is null
+            ? (IReadOnlyList<RoundStage>)Array.Empty<RoundStage>()
+            : RoundScheduleService.UpcomingStages(
+                tournament.Bracket, RoundScheduleService.StagesFor(tournament.Format), Live.LiveStage);
+
+        for (var i = UpcomingRoundStarts.Count - 1; i >= 0; i--)
+        {
+            if (!upcoming.Contains(UpcomingRoundStarts[i].Stage))
+            {
+                UpcomingRoundStarts.RemoveAt(i);
+            }
+        }
+
+        for (var i = 0; i < upcoming.Count; i++)
+        {
+            var stage = upcoming[i];
+            var row = UpcomingRoundStarts.FirstOrDefault(r => r.Stage == stage);
+            if (row is null)
+            {
+                UpcomingRoundStarts.Insert(i, new UpcomingRoundStartViewModel(
+                    stage, PublishedStartText(tournament!, stage), SaveUpcomingRoundStartAsync));
+                continue;
             }
 
-            entry.StartsAtLocal = startsAt.Value;
-            await _tournamentRepository.SaveChangesAsync();
+            if (string.IsNullOrWhiteSpace(row.StartText) || row.StartText == row.Loaded)
+            {
+                var published = PublishedStartText(tournament!, stage);
+                row.StartText = published;
+                row.Loaded = published;
+            }
 
-            var saved = startsAt.Value.ToString("M/d h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
-            LiveRoundStartText = saved;
-            _liveRoundStartLoaded = saved;
-            StatusMessage = $"{stage.Title} now starts {saved}.";
+            var from = UpcomingRoundStarts.IndexOf(row);
+            if (from != i)
+            {
+                UpcomingRoundStarts.Move(from, i);
+            }
         }
 
-        RefreshLiveRound();
+        OnPropertyChanged(nameof(HasUpcomingRoundStarts));
     }
 
     public async Task InitializeAsync()

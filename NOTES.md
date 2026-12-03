@@ -38,6 +38,24 @@ replaces the board and the flags must land on the new one - that is also why the
 never flagged before: `MarkSuddenDeath` was simply never called on it. `EditableBracketBoxTemplate`
 now carries the same chip as `BracketBoxTemplate`. Start/stop still happens on window Loaded/Closed.
 
+## 2026-12-03 — The live round follows the table, not the printed order
+
+**Issue:** `RoundScheduleService.FindLiveRound` returned the first printed stage with an unfinished
+match, so starting a Winners Round 2 match while Losers Round 1 was live (with none of its matches
+on a table yet) left the panel naming Losers Round 1: the wrong round, and the sudden-death flags
+never reached the match actually being played. The board offers **Start** on any stage whose
+entrants are known, so this is reachable in ordinary use.
+
+**Fix:** `FindLiveRound` now looks for a match `InProgress` across every stage first, and only falls
+back to printed order when nothing is on a table. When two stages are under way at once the earlier
+printed one wins, so the answer cannot jump between them as matches are started. That rule also
+gave the new upcoming editor its boundary: `RoundScheduleService.UpcomingStages` lists the stages
+after the live one that still have work (a stage already played out early is skipped), and
+`TournamentViewModel.RebuildUpcomingRoundStarts` keeps one `UpcomingRoundStartViewModel` per stage,
+reusing the row while it exists so half-typed text survives a board rebuild - the same loaded-text
+rule as the live box. Both editors publish through one `PublishStartAsync`, so clearing a published
+start removes the entry in both places.
+
 ## 2026-12-03 — The live round belongs on the operating screen, not just the Display
 
 **Issue:** the live round, its countdown and the ten-minute warning only existed on the Display

@@ -243,6 +243,15 @@ round that never had a published start gets one. Clear the box and save to withd
 published start, which puts the panel back to "not published" with no sudden-death time.
 Text that isn't a date/time is rejected in red beside the box and nothing is saved.
 
+Underneath the live panel, **UPCOMING ROUND STARTS** lists every printed round still ahead of the
+live one that has matches left to play, in sheet order. Each row carries its own box and **Save**,
+so the whole printed schedule can be typed in before its rounds arrive - a start published there is
+saved onto that stage's own schedule entry, and is already in place the moment the round becomes
+live, instead of making you wait for each round to come up. A round that has already been played
+out early drops off the list, and rows come and go as the live round moves on. The same rules apply
+as the live box: Enter saves, a blank box clears the published start, and text that isn't a
+date/time is rejected on that row alone with nothing saved.
+
 ### Tables
 
 The **Tables** row along the top shows how many tables you've added (e.g. "Tables: 4").
@@ -759,9 +768,12 @@ needed:
 - The **live round** for a Modified Single Elimination tournament (the Tournament tab shows
   the same panel, warning and sudden-death flags above its bracket): the printed stage the
   board is up to, with its official start, its sudden-death time and a live countdown
-  (`h:mm:ss`). The round is the first stage with a match still to play — a round can't
-  start until the one before it has finished — so the panel follows the matches as they
-  are started and finished, with nothing to advance by hand. Until the published start
+  (`h:mm:ss`). The round follows the tables rather than the sheet: a stage with a match
+  being played is the round under way, even when an earlier stage still has matches
+  waiting (a Winners Round 2 match can be started while the round-1 losers have not begun),
+  and with nothing on a table the panel names the first stage with a match still to play.
+  So it follows the matches as they are started and finished, with nothing to advance by
+  hand. Until the published start
   arrives the panel reads **Waiting for start**, with that start underneath: the round
   hasn't begun, so its time limit isn't running and there is nothing to count down yet. When the countdown reaches
   zero the panel and the countdown turn red, and every match in that round that is still

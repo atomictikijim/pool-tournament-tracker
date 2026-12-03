@@ -471,6 +471,89 @@ public class LiveRoundDisplayTests : IDisposable
     }
 
     /// <summary>
+    /// The tab lists every round still ahead of the live one, so the whole printed schedule can be
+    /// set before its rounds arrive: each row publishes onto that stage's own entry, leaving the live
+    /// round's countdown alone, and a bad time is rejected on its own row.
+    /// </summary>
+    [Fact]
+    public async Task EveryRoundAheadOfTheLiveOneCanBeScheduledFromTheTab()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 9, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+        await PlayCurrentStageAsync(vm, vm.Live.LiveStage!);
+        vm.RefreshLiveRound();
+
+        Assert.Equal("Losers Round 1", vm.LiveRoundTitle);
+        Assert.Equal(
+            new[] { "Winners Round 2", "Losers Round 2", "Final Four", "Bracket Final" },
+            vm.UpcomingRoundStarts.Select(r => r.Title));
+        Assert.True(vm.HasUpcomingRoundStarts);
+
+        // Publish the bracket final now, three rounds before it is played.
+        var bracketFinal = vm.UpcomingRoundStarts.Single(r => r.Title == "Bracket Final");
+        bracketFinal.StartText = "3/14/2026 6:00 PM";
+        await bracketFinal.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(string.Empty, bracketFinal.Error);
+        Assert.Contains("6:00 PM", bracketFinal.StartText);
+
+        var entry = RoundScheduleService.FindFor(tournament.RoundSchedule, BracketSide.Final, 2);
+        Assert.NotNull(entry);
+        Assert.Equal(new DateTime(2026, 3, 14, 18, 0, 0), entry!.StartsAtLocal);
+
+        // The live round has no start of its own yet, so its countdown is untouched by that save.
+        Assert.Equal("—", vm.LiveRoundCountdown);
+        Assert.False(vm.IsLiveRoundSuddenDeath);
+
+        // Written through to the database against that stage alone.
+        using (var reread = NewContext())
+        {
+            var persisted = Assert.Single(reread.RoundScheduleEntries);
+            Assert.Equal(BracketSide.Final, persisted.Side);
+            Assert.Equal(2, persisted.RoundNumber);
+        }
+
+        // A time that cannot be parsed stays on its own row and saves nothing.
+        bracketFinal.StartText = "six o'clock";
+        await bracketFinal.SaveCommand.ExecuteAsync(null);
+
+        Assert.Contains("not a valid date/time", bracketFinal.Error);
+        using var after = NewContext();
+        Assert.Equal(new DateTime(2026, 3, 14, 18, 0, 0), Assert.Single(after.RoundScheduleEntries).StartsAtLocal);
+    }
+
+    /// <summary>
+    /// The schedule can be filled in before the event starts at all: a tournament that has not played
+    /// a match still lists every round after the opening one, and a start published there is saved.
+    /// </summary>
+    [Fact]
+    public async Task ARoundsStartCanBePublishedBeforeTheTournamentStarts()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 9, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        Assert.Equal("Tournament Start", vm.LiveRoundTitle);
+        Assert.Equal(5, vm.UpcomingRoundStarts.Count);
+
+        var row = vm.UpcomingRoundStarts.Single(r => r.Title == "Bracket Final");
+        row.StartText = "3/14/2026 6:00 PM";
+        await row.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(string.Empty, row.Error);
+        Assert.Contains("6:00 PM", row.StartText);
+
+        var entry = RoundScheduleService.FindFor(state.ActiveTournament!.RoundSchedule, BracketSide.Final, 2);
+        Assert.NotNull(entry);
+
+        using var reread = NewContext();
+        Assert.Equal(new DateTime(2026, 3, 14, 18, 0, 0), Assert.Single(reread.RoundScheduleEntries).StartsAtLocal);
+    }
+
+    /// <summary>
     /// Plays the live stage's own matches - and only its own, the way a director works a printed
     /// round - until the live round moves on. Later stages are deliberately left alone: finishing
     /// one of their matches early would skip the stage past without it ever being live.
