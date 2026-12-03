@@ -92,7 +92,26 @@ public static class BracketLayoutBuilder
             rightCursor += finals.Count;
         }
 
+        // ---- Losers band columns, worked out before the Grand Final --------------------------------
+        // Both bands are positioned first because the Grand Final is the last match on the board and
+        // has to sit one column right of whichever band runs furthest. LB Round 1 takes the tournament
+        // start's losers, but it is round 2 of the event: the losers bracket's first round lines up
+        // under the winners side's first round - one column right of the tournament start - and every
+        // later losers round follows it from there.
+        var dropSources = losers.Count > 0
+            ? DropSources(layout)
+            : new Dictionary<Guid, List<PositionedMatchViewModel>>();
+        var losersColumns = losers.Count > 0
+            ? LosersColumns(losers, dropSources, m).Select(c => c + 1).ToList()
+            : new List<double>();
+
         // ---- Grand final(s): trailing column on the far right, level with the winners final ------
+        var boardCursor = rightCursor;
+        if (losersColumns.Count > 0)
+        {
+            boardCursor = Math.Max(boardCursor, (int)Math.Round(losersColumns[^1]) + 1);
+        }
+
         var winnersFinal = winners.Count > 0 ? winnersBoxes.GetValueOrDefault(Key(winners[^1], 0)) : null;
         PositionedMatchViewModel? previousGf = null;
         for (var i = 0; i < grandFinals.Count; i++)
@@ -100,7 +119,7 @@ public static class BracketLayoutBuilder
             var round = grandFinals[i];
             if (round.Matches.Count == 0) continue;
 
-            var x = LeftPad + (rightCursor + i) * m.ColumnStride;
+            var x = LeftPad + (boardCursor + i) * m.ColumnStride;
             var centerY = winnersFinal?.CenterY ?? bandTop + m.BoxHeight / 2;
             var y = centerY - m.BoxHeight / 2;
 
@@ -132,7 +151,7 @@ public static class BracketLayoutBuilder
 
         // ---- Losers band: below the winners band, running the same left-to-right way -------------
         var losersLabelY = winnersBandBottom;
-        var losersColumns = new List<double>();
+
         var crossLinkCorridorY = winnersBandBottom;
         if (losers.Count > 0)
         {
@@ -140,8 +159,6 @@ public static class BracketLayoutBuilder
             var losersHeaderY = losersLabelY + SectionLabelHeight;
             var losersBandTop = losersHeaderY + HeaderHeight;
 
-            var dropSources = DropSources(layout);
-            losersColumns = LosersColumns(losers, dropSources, m);
             var anchors = FirstLosersAnchors(losers[0], dropSources);
 
             // Lay the band out as though its first column sat level with the boxes dropping into it,

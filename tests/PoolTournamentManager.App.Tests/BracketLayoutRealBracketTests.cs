@@ -458,6 +458,28 @@ public class BracketLayoutRealBracketTests : IDisposable
     }
 
     [Theory]
+    [InlineData(TournamentFormat.DoubleElimination, "WB Round 2", "LB Round 1")]
+    [InlineData(TournamentFormat.ModifiedSingleElimination, "Winners Round 2", "Losers Round 1")]
+    public async Task LosersRoundOne_LinesUpUnderTheWinnersSidesFirstRound(
+        TournamentFormat format, string winnersFirstRound, string losersFirstRound)
+    {
+        using var ctx = NewContext();
+        var state = await StartTournamentAsync(ctx, format, 8);
+        var layout = BracketLayoutBuilder.Build(state.Rounds, BoxWidth, BoxHeight, RowGap);
+
+        var header = layout.Headers.ToDictionary(h => h.Text, h => h.X);
+        var tournamentStart = header["Tournament Start"];
+        var winnersSideFirst = header[winnersFirstRound];
+
+        // LB Round 1 takes the tournament start's losers, but it is round 2 of the event, so it sits
+        // under the winners side's first round - a column right of the tournament start, not under it.
+        Assert.Equal(tournamentStart + (BoxWidth + 96), winnersSideFirst, precision: 3);
+        Assert.Equal(winnersSideFirst, header[losersFirstRound], precision: 3);
+        Assert.True(header[losersFirstRound] > tournamentStart,
+            "The losers bracket's first round should not sit under the tournament start.");
+    }
+
+    [Theory]
     [InlineData(TournamentFormat.SingleElimination, 8)]
     [InlineData(TournamentFormat.SingleElimination, 16)]
     public async Task SingleElimination_StaysOneBand(TournamentFormat format, int playerCount)
