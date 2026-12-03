@@ -159,6 +159,10 @@ public class BracketLayoutBuilderTests
         var losersLabel = layout.SectionLabels.Single(l => l.Text == "Losers Bracket");
         Assert.True(losersLabel.Y > winnersLabel.Y);
 
+        // ...and it begins over the band's own first column, not under the opening round's boxes: the
+        // losers band sits a column right of the tournament start.
+        Assert.Equal(losersBoxes.Min(b => b.X), losersLabel.X, precision: 3);
+
         // Every round-1 match drops its loser into the losers bracket, and the line is drawn: out of
         // the round-1 box's edge, down the channel to the right of that column, and into the
         // consolation box that receives it.

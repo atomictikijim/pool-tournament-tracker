@@ -203,8 +203,12 @@ public static class BracketLayoutBuilder
             }
             if (losers.Count > 0)
             {
+                // Like the winners heading, this one starts over the band's own first column: the
+                // losers band sits a column right of the tournament start (see v0.55.7), so anchoring
+                // the heading at the left margin left it hanging under the opening round's boxes.
                 layout.SectionLabels.Add(new BracketLabelViewModel("Losers Bracket",
-                    LeftPad, losersLabelY, (losersColumns[^1] + 1) * m.ColumnStride, BracketSide.Losers));
+                    LeftPad + (losersColumns[0] * m.ColumnStride), losersLabelY,
+                    (losersColumns[^1] + 1 - losersColumns[0]) * m.ColumnStride, BracketSide.Losers));
             }
         }
 

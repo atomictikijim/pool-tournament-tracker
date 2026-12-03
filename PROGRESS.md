@@ -5,6 +5,13 @@ the top of each section.
 
 ## Current status
 
+v0.57.1: **the "Losers Bracket" heading moved over the band it names.** It sat at the board's left
+margin, which since v0.55.7 is under the tournament-start column rather than over the losers first
+round, so the band's own name appeared to label the winners side. It is now anchored to the losers
+band's first column and spans the band, mirroring the winners heading (which starts above round 2 for
+the same reason). `DoubleElimination_PutsLosersBracketUnderTheWinnersBracket_JoinedByDropLines` now
+asserts the heading begins at the band's own leftmost column. 386 tests green, build clean.
+
 v0.57 complete: **band views - the bracket read one side at a time.** The bracket toolbar's new
 **View** picker (Tournament tab and Display window) offers *Whole bracket*, *Winners bracket* and
 *Losers bracket* on a double-elimination board. The unfinished-only toggle from v0.56 sits beside it
