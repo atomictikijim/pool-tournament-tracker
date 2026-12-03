@@ -153,7 +153,7 @@ public static class BracketLayoutBuilder
                 firstColumnCenterY: null,
                 new Dictionary<Guid, PositionedMatchViewModel>(), new Dictionary<Guid, BracketSide?>(),
                 new HashSet<(Guid, Guid)>(),
-                previousColumn: anchors, connectToPrevious: false);
+                previousColumn: anchors, connectFromRound: int.MaxValue);
             var shift = losersBandTop - probeBoxes.Values.Min(b => b.Y);
 
             // The channel the drop lines share: a clear strip between the two bands, below every
@@ -163,7 +163,7 @@ public static class BracketLayoutBuilder
             LayoutSide(layout, m, losers, losersColumns, losersBandTop, losersHeaderY,
                 firstColumnCenterY: null, byNode, nodeSide, drawn,
                 previousColumn: anchors?.Select(b => Shift(b, shift)).ToList(),
-                connectToPrevious: false);
+                connectFromRound: 1);
         }
 
         if (isDouble)
@@ -195,8 +195,10 @@ public static class BracketLayoutBuilder
     /// <paramref name="firstColumnCenterY"/>, when set, centres the first column on it; otherwise the
     /// first column is top-aligned at <paramref name="bandTop"/>. When <paramref name="previousColumn"/> is
     /// given it acts as the column before the first round - either as a feeder to draw elbows from,
-    /// or (with <paramref name="connectToPrevious"/> false) purely as a shape to line the first round
-    /// up with.
+    /// or purely as a shape to line the first round up with. <paramref name="connectFromRound"/> says
+    /// from which round of this band those elbows are drawn: the losers band aligns its first round
+    /// to the boxes dropping into it but must not connect to them (those links are dashed drops owned
+    /// by DrawMissingLinks), while every later losers round is joined to the one before it.
     /// </summary>
     private static Dictionary<string, PositionedMatchViewModel> LayoutSide(
         BracketLayout layout,
@@ -210,7 +212,7 @@ public static class BracketLayoutBuilder
         Dictionary<Guid, BracketSide?> nodeSide,
         HashSet<(Guid From, Guid To)> drawn,
         List<PositionedMatchViewModel>? previousColumn = null,
-        bool connectToPrevious = true)
+        int connectFromRound = 0)
     {
         var boxes = new Dictionary<string, PositionedMatchViewModel>();
 
@@ -263,7 +265,7 @@ public static class BracketLayoutBuilder
                 layout.Boxes.Add(box);
                 Remember(byNode, nodeSide, box, round.Side);
 
-                if (connectToPrevious)
+                if (roundIndex >= connectFromRound)
                 {
                     foreach (var feeder in feeders)
                     {

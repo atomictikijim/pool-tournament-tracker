@@ -5,6 +5,27 @@ the top of each section.
 
 ## Current status
 
+v0.55.4 complete: **the losers bracket is joined from beginning to end.** Every losers round was
+laid out to the right of the one before it, but nothing was ever drawn between them: the band called
+`LayoutSide` with `connectToPrevious: false` so that its first round could be aligned to the boxes
+dropping into it without drawing solid lines out of winners boxes - and that flag switched off the
+band's own round-to-round connectors too. LB Round 1 floated on its own, and LB Final only ever
+received the dashed drops and the hand-off, which is the gap reported on the DE board.
+
+The flag is now `connectFromRound`, which separates the two jobs: the mirrored losers band is still
+laid out against its drop sources for shape, but connects from round index 1 onward, so LB Round 1 ->
+LB Round 2 -> LB Round 3 -> LB Final carry the same solid progression the winners side uses. Drops
+into the band and the hand-off out of it stay dashed, and the new segments are inside the traced
+graph, so clicking a losers box now lights the whole consolation path rather than the boxes alone.
+
+`DoubleElimination_JoinsEveryLosersRoundToTheNext_SoTheBandReadsBeginningToEnd` builds an 8-entrant
+board with four losers rounds and asserts that every box with a round after it has exactly one solid
+exit, that every later-round box is drawn into, and that the last round's only exit is still the
+dashed hand-off. Checked on the running app's DE Reopen board (LB Round 1 -> LB Final drawn, and lit
+when the box is traced) and in the offscreen harness at 16 and 32 entrants, where the four- and
+five-round bands now read left to right. 377 tests green (188 Core, 14 Data, 175 App), build clean
+with 0 warnings.
+
 v0.55.3 complete: **the trace dim is checked by arithmetic instead of by a range.** The v0.55.2 guard
 asserted "light schemes dim at 0.45+, dark schemes at 0.40 or less" - bounds that said nothing about
 whether the name on a dimmed box can actually be read. It now computes the thing that matters: the

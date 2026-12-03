@@ -208,6 +208,60 @@ public class BracketLayoutBuilderTests
     }
 
     [Fact]
+    public void DoubleElimination_JoinsEveryLosersRoundToTheNext_SoTheBandReadsBeginningToEnd()
+    {
+        // The same 8-entrant shape as the drop-line test: four losers rounds, so the band has three
+        // round-to-round joins of its own as well as the drops into it and the hand-off out.
+        var wb1 = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
+        var wb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var wb3 = Guid.NewGuid();
+        var lb1 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb2 = new[] { Guid.NewGuid(), Guid.NewGuid() };
+        var lb3 = Guid.NewGuid();
+        var lb4 = Guid.NewGuid();
+        var gf = Guid.NewGuid();
+
+        var rounds = new List<RoundGroupViewModel>
+        {
+            Round(1, "WB Round 1", BracketSide.Winners,
+                Enumerable.Range(0, 4).Select(i => Row(wb1[i], wb2[i / 2], lb1[i / 2])).ToArray()),
+            Round(2, "WB Semifinals", BracketSide.Winners,
+                Enumerable.Range(0, 2).Select(i => Row(wb2[i], wb3, lb2[i])).ToArray()),
+            Round(3, "WB Final", BracketSide.Winners, Row(wb3, gf, lb4)),
+            Round(1, "LB Round 1", BracketSide.Losers, Row(lb1[0], lb2[0]), Row(lb1[1], lb2[1])),
+            Round(2, "LB Round 2", BracketSide.Losers, Row(lb2[0], lb3), Row(lb2[1], lb3)),
+            Round(3, "LB Semifinal", BracketSide.Losers, Row(lb3, lb4)),
+            Round(4, "LB Final", BracketSide.Losers, Row(lb4, gf)),
+            Round(1, "Grand Final", BracketSide.GrandFinal, Row(gf)),
+        };
+
+        var layout = BracketLayoutBuilder.Build(rounds);
+
+        // Every consolation box that still has a round after it hands its winner on with a solid
+        // line, so the band reads left to right instead of as loose boxes under the winners side.
+        foreach (var node in new[] { lb1[0], lb1[1], lb2[0], lb2[1], lb3 })
+        {
+            var from = Box(layout, node);
+            var exit = Assert.Single(layout.Connectors.Where(c => c.X1 == from.RightX && c.Y1 == from.CenterY));
+            Assert.False(exit.IsDashed, "A consolation winner's progression is a solid line, not a drop.");
+            Assert.True(exit.X2 > from.RightX, "The progression should run out into the column gap.");
+        }
+
+        // ...and each of those lands in the next losers box, drawn into its edge.
+        foreach (var node in new[] { lb2[0], lb2[1], lb3, lb4 })
+        {
+            var to = Box(layout, node);
+            Assert.Contains(layout.Connectors, c => c.X2 == to.X && c.Y2 == to.CenterY && !c.IsDashed);
+        }
+
+        // The only way out of the band is still the dashed hand-off into the Grand Final.
+        var losersFinal = Box(layout, lb4);
+        Assert.All(
+            layout.Connectors.Where(c => c.X1 == losersFinal.RightX && c.Y1 == losersFinal.CenterY),
+            c => Assert.True(c.IsDashed, "The consolation hand-off is a loser's path, so it stays dashed."));
+    }
+
+    [Fact]
     public void ModifiedSingleElimination_FoldsFinalStageIntoWinnersProgression_WithLosersBelow()
     {
         var wr1 = new[] { Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid() };
