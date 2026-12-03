@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.61.1: **a round that has not started yet reads as waiting, not counting down.** The Display's
+live-round panel computed its countdown from the published start plus the normal time limit, so a
+round scheduled for later in the day opened on a countdown (5:10:43 and falling) to a deadline that
+was not running yet - and would have read as late rather than not started. It now says **Waiting for
+start**, with the official start underneath, until that start arrives; from the start on it counts
+down and turns red at zero exactly as before. Checked in the running app against a real Modified
+Single Elimination bracket with its round start published: a 9:00 AM start read "Waiting for start"
+on a neutral panel; a start 30 minutes old showed 3:12:10 "until sudden death"; a start 4 hours old
+turned the panel and countdown red with SUDDEN DEATH / "time limit reached" and flagged all four
+unfinished round-1 boxes (matches 1, 3, 5, 7) while later rounds stayed unflagged. 421 tests green
+(211 Core, 14 Data, 196 App), build clean with 0 warnings.
+
 v0.61: **the Display window names the round that is live and counts down its sudden-death time.**
 Modified Single Elimination is played by round, and the board now works out which printed stage is
 being played from the matches themselves: the first stage with a match still to play (or not yet

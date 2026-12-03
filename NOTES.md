@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — A published round before its start is waiting, not counting down
+
+**Issue:** the live-round panel counted from the published start plus the normal time limit whether
+or not that start had arrived, so a round scheduled for later in the day opened on a countdown to a
+deadline that was not running yet. Found in the real UI check of v0.61: a 9:00 AM round at 8:00 AM
+showed "5:10:43 until sudden death" instead of saying the round had not begun.
+
+**Fix:** `LiveRoundSummary.IsWaitingForStart(now)` gates the countdown. Before the official start the
+panel reads **Waiting for start** - at 26px rather than the countdown's 40px, because it is words not
+digits - and the caption names the published start; from the start on it counts down as before and
+turns red at the deadline. `DisplayWindowViewModel.IsLiveRoundWaiting` is notified from the same
+rebuild and one-second tick as the other live-round state.
+
+**Verified in the running app** on a seeded Modified Single Elimination bracket (8 players, 225-minute
+limit): waiting, counting (3:12:10) and sudden death (red panel, SUDDEN DEATH, all four unfinished
+round-1 boxes flagged, later rounds clear). Two UI-automation traps worth remembering: the main
+window's position persists between runs, so a relaunch can put every click in the wrong place unless
+the window is pinned with `MoveWindow` before coordinates are read; and the mouse wheel over the
+bracket zooms rather than scrolls - panning is a drag - so "scroll to see the rest of the board" has
+to be a drag.
+
 ## 2026-12-03 — Which APA round is live is derived from the matches, not stored
 
 **Issue:** the round schedule published one start per printed stage, but nothing said which stage was

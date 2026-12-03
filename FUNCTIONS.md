@@ -748,7 +748,9 @@ needed:
   board is up to, with its official start, its sudden-death time and a live countdown
   (`h:mm:ss`). The round is the first stage with a match still to play — a round can't
   start until the one before it has finished — so the panel follows the matches as they
-  are started and finished, with nothing to advance by hand. When the countdown reaches
+  are started and finished, with nothing to advance by hand. Until the published start
+  arrives the panel reads **Waiting for start**, with that start underneath: the round
+  hasn't begun, so its time limit isn't running and there is nothing to count down yet. When the countdown reaches
   zero the panel and the countdown turn red, and every match in that round that is still
   unfinished gets a **Sudden death** flag pinned above its box on the bracket, so the
   room can see which tables are playing under sudden death. Hidden for the formats that

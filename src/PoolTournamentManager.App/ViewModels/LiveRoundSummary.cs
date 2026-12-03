@@ -19,12 +19,24 @@ public sealed record LiveRoundSummary(
     public bool IsSuddenDeath(DateTime now) => SuddenDeathAt is { } suddenDeath && now >= suddenDeath;
 
     /// <summary>
+    /// True while the round's official start is still in the future. The round has been published
+    /// but has not begun, so its normal time limit is not running yet: the panel waits for the start
+    /// instead of counting down to a sudden-death time that is not yet live.
+    /// </summary>
+    public bool IsWaitingForStart(DateTime now) => StartsAtLocal is { } startsAt && now < startsAt;
+
+    /// <summary>
     /// The countdown: hours:minutes:seconds to sudden death, "SUDDEN DEATH" once the round's normal
     /// time limit has run out, and an em dash when no deadline is published (no start, or sudden
     /// death off). Hours are not capped at 24 - a round's limit can be hours long.
     /// </summary>
     public string CountdownDisplay(DateTime now)
     {
+        if (IsWaitingForStart(now))
+        {
+            return "Waiting for start";
+        }
+
         if (SuddenDeathAt is not { } suddenDeath)
         {
             return "—";
@@ -40,10 +52,13 @@ public sealed record LiveRoundSummary(
         return $"{seconds / 3600}:{seconds % 3600 / 60:00}:{seconds % 60:00}";
     }
 
-    /// <summary>The line under the countdown, saying what the number measures.</summary>
-    public string CountdownCaption(DateTime now) => SuddenDeathAt is null
-        ? "no sudden-death time published"
-        : IsSuddenDeath(now)
-            ? "time limit reached"
-            : "until sudden death";
+    /// <summary>The line under the countdown, saying what the number measures - or, before the
+    /// round has begun, the official start it is waiting for.</summary>
+    public string CountdownCaption(DateTime now) => IsWaitingForStart(now)
+        ? $"official start {StartDisplay}"
+        : SuddenDeathAt is null
+            ? "no sudden-death time published"
+            : IsSuddenDeath(now)
+                ? "time limit reached"
+                : "until sudden death";
 }

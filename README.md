@@ -56,8 +56,9 @@ live results on a second screen.
   limits are prefilled for the game (8-Ball 3 h 45 m, 9-Ball 3 h), the director can
   publish a different one, and the schedule shows on the Display window too. The Display
   window also calls the round being played live, works it out from the matches, and
-  counts down to its sudden-death time - turning red at zero, and flagging every match
-  in that round still unfinished.
+  counts down to its sudden-death time (reading "Waiting for start" until the published
+  start arrives) - turning red at zero, and flagging every match in that round still
+  unfinished.
 - **Entry fees and prize payouts.** Every format except Ring Game and Modified Single
   Elimination (a no-prize qualifier) can charge a per-entrant entry fee, take a
   percentage host cut, and split the remaining prize pool across any number of

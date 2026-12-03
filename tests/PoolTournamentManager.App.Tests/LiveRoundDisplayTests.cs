@@ -101,6 +101,46 @@ public class LiveRoundDisplayTests : IDisposable
     }
 
     [Fact]
+    public async Task ARoundWhoseStartIsStillAheadWaitsForItsStart()
+    {
+        using var ctx = NewContext();
+        var (_, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8);
+
+        var tournament = state.ActiveTournament!;
+        PublishRound(tournament, BracketSide.Winners, 1,
+            new DateTime(2026, 3, 14, 9, 0, 0), RoundScheduleService.EightBallSuddenDeathMinutes);
+
+        var now = new DateTime(2026, 3, 14, 8, 0, 0);
+        var display = new DisplayWindowViewModel(state, () => now);
+        state.RebuildRounds();
+
+        Assert.True(display.HasLiveRound);
+        Assert.True(display.IsLiveRoundWaiting);
+        Assert.Equal("Waiting for start", display.LiveRoundCountdown);
+        Assert.Equal("official start 3/14 9:00 AM", display.LiveRoundCountdownCaption);
+        Assert.False(display.IsLiveRoundSuddenDeath);
+        Assert.All(display.Bracket.Boxes, box => Assert.False(box.IsSuddenDeath));
+    }
+
+    [Fact]
+    public void TheWaitingStateEndsTheMomentTheOfficialStartArrives()
+    {
+        var start = new DateTime(2026, 3, 14, 9, 0, 0);
+        var summary = new LiveRoundSummary(
+            "Tournament Start", start, start.AddMinutes(RoundScheduleService.EightBallSuddenDeathMinutes), Array.Empty<Guid>());
+
+        var before = start.AddMinutes(-1);
+        Assert.True(summary.IsWaitingForStart(before));
+        Assert.Equal("Waiting for start", summary.CountdownDisplay(before));
+        Assert.Equal("official start 3/14 9:00 AM", summary.CountdownCaption(before));
+        Assert.False(summary.IsSuddenDeath(before));
+
+        Assert.False(summary.IsWaitingForStart(start));
+        Assert.Equal("3:45:00", summary.CountdownDisplay(start));
+        Assert.Equal("until sudden death", summary.CountdownCaption(start));
+    }
+
+    [Fact]
     public async Task PastTheDeadline_TheCountdownTurnsRedAndTheUnfinishedMatchesAreFlagged()
     {
         using var ctx = NewContext();

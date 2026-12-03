@@ -118,12 +118,19 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="20,0,0,0">
                         <!-- The countdown itself. Foreground comes from the style so the trigger can
                              turn it red once the deadline has passed. -->
-                        <TextBlock Text="{Binding LiveRoundCountdown}" FontSize="40" FontWeight="Bold"
+                        <TextBlock Text="{Binding LiveRoundCountdown}" FontWeight="Bold"
                                    HorizontalAlignment="Right">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
                                     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                    <Setter Property="FontSize" Value="40" />
                                     <Style.Triggers>
+                                        <!-- A round whose official start has not arrived is waiting,
+                                             not counting down: the words need less room than a
+                                             countdown, and nothing is red until the deadline passes. -->
+                                        <DataTrigger Binding="{Binding IsLiveRoundWaiting}" Value="True">
+                                            <Setter Property="FontSize" Value="26" />
+                                        </DataTrigger>
                                         <DataTrigger Binding="{Binding IsLiveRoundSuddenDeath}" Value="True">
                                             <Setter Property="Foreground" Value="{DynamicResource SuddenDeathBrush}" />
                                         </DataTrigger>

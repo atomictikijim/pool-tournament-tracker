@@ -301,6 +301,10 @@ public partial class DisplayWindowViewModel : ObservableObject
     /// flags the round's unfinished matches.</summary>
     public bool IsLiveRoundSuddenDeath => LiveRound?.IsSuddenDeath(_now()) ?? false;
 
+    /// <summary>True while the published official start is still ahead: the panel then says it is
+    /// waiting for the start rather than counting down a time limit that has not begun.</summary>
+    public bool IsLiveRoundWaiting => LiveRound?.IsWaitingForStart(_now()) ?? false;
+
     /// <summary>Re-reads the live round and its countdown against the current clock. Called by every
     /// board rebuild, by the once-a-second tick, and by tests that move the clock forward.</summary>
     public void RefreshLiveRound() => RefreshLiveRound(_now());
@@ -317,6 +321,7 @@ public partial class DisplayWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(LiveRoundCountdown));
         OnPropertyChanged(nameof(LiveRoundCountdownCaption));
         OnPropertyChanged(nameof(IsLiveRoundSuddenDeath));
+        OnPropertyChanged(nameof(IsLiveRoundWaiting));
     }
 
     private LiveRoundSummary? BuildLiveRound()
@@ -363,6 +368,7 @@ public partial class DisplayWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(LiveRoundCountdown));
         OnPropertyChanged(nameof(LiveRoundCountdownCaption));
         OnPropertyChanged(nameof(IsLiveRoundSuddenDeath));
+        OnPropertyChanged(nameof(IsLiveRoundWaiting));
     }
 
     public IEnumerable<TableAssignmentRow> TableAssignments =>
