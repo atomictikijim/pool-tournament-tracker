@@ -329,6 +329,82 @@ public class LiveRoundDisplayTests : IDisposable
             "The operator's board should flag exactly the live round's unfinished matches.");
     }
 
+    [Fact]
+    public async Task TheDirectorCanPublishTheLiveRoundsStartFromTheTournamentTab()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 13, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+        Assert.True(vm.HasLiveRound);
+        Assert.Equal(string.Empty, vm.LiveRoundStartText);
+
+        // Typed on the tab: the live round had no schedule entry, so one is created for its stage.
+        vm.LiveRoundStartText = "3/14/2026 12:00 PM";
+        await ((IAsyncRelayCommand)vm.SaveLiveRoundStartCommand).ExecuteAsync(null);
+
+        var entry = Assert.Single(tournament.RoundSchedule);
+        Assert.Equal(BracketSide.Winners, entry.Side);
+        Assert.Equal(1, entry.RoundNumber);
+        Assert.Equal(new DateTime(2026, 3, 14, 12, 0, 0), entry.StartsAtLocal);
+
+        // A noon start plus the 225-minute 8-Ball limit is a 3:45 PM sudden death: 2:45 still to play.
+        Assert.Equal("2:45:00", vm.LiveRoundCountdown);
+        Assert.Contains("3:45 PM", vm.LiveRoundScheduleLine);
+        Assert.False(vm.IsLiveRoundSuddenDeath);
+        Assert.Contains("12:00 PM", vm.LiveRoundStartText);
+
+        // Written through to the database, not just the tracked entity.
+        using var reread = NewContext();
+        var persisted = reread.RoundScheduleEntries.Single();
+        Assert.Equal(tournament.Id, persisted.TournamentId);
+        Assert.Equal(new DateTime(2026, 3, 14, 12, 0, 0), persisted.StartsAtLocal);
+    }
+
+    [Fact]
+    public async Task AnUnparsableRoundStartIsRejectedAndNothingIsSaved()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 13, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        vm.LiveRoundStartText = "half past nine";
+        await ((IAsyncRelayCommand)vm.SaveLiveRoundStartCommand).ExecuteAsync(null);
+
+        Assert.Contains("not a valid date/time", vm.LiveRoundStartError);
+        Assert.Empty(state.ActiveTournament!.RoundSchedule);
+
+        using var reread = NewContext();
+        Assert.Empty(reread.RoundScheduleEntries);
+    }
+
+    [Fact]
+    public async Task ClearingTheRoundStartDropsTheCountdownBackToNotPublished()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 13, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+
+        // Published through the editor first, so the entry exists in the database before it is cleared.
+        vm.LiveRoundStartText = "3/14/2026 12:30 PM";
+        await ((IAsyncRelayCommand)vm.SaveLiveRoundStartCommand).ExecuteAsync(null);
+        Assert.Single(tournament.RoundSchedule);
+        Assert.Equal("3:15:00", vm.LiveRoundCountdown);
+
+        vm.LiveRoundStartText = string.Empty;
+        await ((IAsyncRelayCommand)vm.SaveLiveRoundStartCommand).ExecuteAsync(null);
+
+        Assert.Empty(tournament.RoundSchedule);
+        Assert.Equal("—", vm.LiveRoundCountdown);
+        Assert.Equal("no sudden-death time published", vm.LiveRoundCountdownCaption);
+
+        using var reread = NewContext();
+        Assert.Empty(reread.RoundScheduleEntries);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

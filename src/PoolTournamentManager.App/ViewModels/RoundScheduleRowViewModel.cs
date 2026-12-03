@@ -65,9 +65,13 @@ public partial class RoundScheduleRowViewModel : ObservableObject
         "yyyy-MM-dd HH:mm", "yyyy-MM-dd h:mm tt"
     };
 
-    public bool TryGetStartsAt(out DateTime startsAt)
+    public bool TryGetStartsAt(out DateTime startsAt) => TryParseStart(StartText, out startsAt);
+
+    /// <summary>The same accepted formats, for a start typed somewhere other than this settings row -
+    /// the Tournament tab's live-round editor publishes a start mid-tournament.</summary>
+    public static bool TryParseStart(string? text, out DateTime startsAt)
     {
-        var text = StartText.Trim();
+        text = (text ?? string.Empty).Trim();
         return DateTime.TryParseExact(text, StartFormats, CultureInfo.CurrentCulture, DateTimeStyles.None, out startsAt)
             || DateTime.TryParseExact(text, StartFormats, CultureInfo.InvariantCulture, DateTimeStyles.None, out startsAt);
     }

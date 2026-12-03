@@ -47,6 +47,10 @@ public sealed class LiveRoundMonitor : ObservableObject
     /// </summary>
     public LiveRoundSummary? LiveRound { get; private set; }
 
+    /// <summary>The printed stage the live round is, so a caller can look up (or publish) that stage's
+    /// own schedule entry - the Tournament tab edits the live round's start in place.</summary>
+    public RoundStage? LiveStage { get; private set; }
+
     /// <summary>True while there is a round to call live, which gates the live-round panel.</summary>
     public bool HasLiveRound => LiveRound is not null;
 
@@ -88,7 +92,9 @@ public sealed class LiveRoundMonitor : ObservableObject
     public void Refresh(Tournament? tournament, BracketLayout board)
     {
         _board = board;
-        LiveRound = Build(tournament);
+        var live = FindLive(tournament);
+        LiveStage = live?.Stage;
+        LiveRound = live is null ? null : Summarize(tournament!, live);
         ApplySuddenDeathFlags(_now());
         NotifyLiveRound();
     }
@@ -109,20 +115,15 @@ public sealed class LiveRoundMonitor : ObservableObject
         OnPropertyChanged(nameof(LiveRoundWarningText));
     }
 
-    private LiveRoundSummary? Build(Tournament? tournament)
+    private static LiveRound? FindLive(Tournament? tournament) =>
+        tournament is null
+            ? null
+            : RoundScheduleService.FindLiveRound(
+                tournament.Bracket, RoundScheduleService.StagesFor(tournament.Format));
+
+    /// <summary>The live stage joined with its own published start and sudden-death time.</summary>
+    private static LiveRoundSummary Summarize(Tournament tournament, LiveRound live)
     {
-        if (tournament is null)
-        {
-            return null;
-        }
-
-        var live = RoundScheduleService.FindLiveRound(
-            tournament.Bracket, RoundScheduleService.StagesFor(tournament.Format));
-        if (live is null)
-        {
-            return null;
-        }
-
         var startsAt = RoundScheduleService.FindFor(
             tournament.RoundSchedule, live.Stage.Side, live.Stage.RoundNumber)?.StartsAtLocal;
 

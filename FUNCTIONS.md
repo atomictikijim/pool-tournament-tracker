@@ -231,6 +231,18 @@ scratch, exactly as if you'd created it fresh, but keeps it as the same tourname
 tab automatically. Once any match has started, editing is no longer offered, since
 the field is locked in for the rest of the event.
 
+### Publishing the live round's start
+
+The live-round panel above the bracket carries its own **Round start** box, so a round's
+official start can be published or corrected from the screen you run the bracket from — no
+trip back to Tournament Settings, and it works while the tournament is running (when **Edit
+Tournament** is no longer offered). Type the start the same way as on the settings form
+("3/14 9:00 AM") and click **Save**, or press Enter. It is saved immediately onto that
+round's own schedule entry, and the countdown here and on the Display window follow it; a
+round that never had a published start gets one. Clear the box and save to withdraw the
+published start, which puts the panel back to "not published" with no sudden-death time.
+Text that isn't a date/time is rejected in red beside the box and nothing is saved.
+
 ### Tables
 
 The **Tables** row along the top shows how many tables you've added (e.g. "Tables: 4").

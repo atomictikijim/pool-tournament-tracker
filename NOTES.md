@@ -3,6 +3,24 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — A round start is editable from the board, not just the settings form
+
+**Issue:** the round schedule could only be set on the Tournament Settings form, whose Save path
+requires a NotStarted tournament (`CanEditSelectedTournament`). Mid-tournament, a missing or wrong
+start was unfixable without finishing the event, even though the live-round panel already knew
+exactly which stage was live.
+
+**Fix:** `LiveRoundMonitor` now also exposes the live `RoundStage`, so `TournamentViewModel` can
+find that stage's `RoundScheduleEntry` (creating one with `TrackNew`, removing it with
+`TrackRemoved`) and `SaveChangesAsync` it from the panel's own Save button. The typed start is
+parsed by `RoundScheduleRowViewModel.TryParseStart`, the formats the settings form accepts, now
+static so both callers share one rule set. The box only re-reads the published value when it is
+empty or still shows the last-loaded value, so a rebuild or tick cannot overwrite half-typed text;
+a successful save normalizes it to "M/d h:mm tt". One trap found by the tests: clearing an entry
+that was only ever added in memory throws `DbUpdateConcurrencyException` (DELETE affects 0 rows),
+so the clear test publishes through the editor first - the app never hits this, because a loaded
+tournament's entries always exist in the database.
+
 ## 2026-12-03 — One live-round clock for both screens, and the flags on both boards
 
 **Issue:** v0.61.3 gave the Tournament tab its own copy of the live-round projections and its own

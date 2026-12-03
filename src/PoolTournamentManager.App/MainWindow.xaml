@@ -547,6 +547,28 @@
                                                FontSize="18" FontWeight="Bold" />
                                     <TextBlock Text="{Binding LiveRoundScheduleLine}" Foreground="{DynamicResource TextSecondaryBrush}"
                                                FontSize="12" />
+                                    <!-- Publishing the live round's start from the board the director is
+                                         running the tournament on, rather than going back to the Tournament
+                                         Settings form, which only accepts a tournament that has not
+                                         started yet. Saved straight to that round's own schedule entry;
+                                         blank clears it, so the countdown goes back to "not published". -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                                        <TextBlock Text="Round start:" VerticalAlignment="Center" FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,6,0" />
+                                        <TextBox Width="140" VerticalAlignment="Center" FontSize="12" Padding="4,2"
+                                                 Text="{Binding LiveRoundStartText, UpdateSourceTrigger=PropertyChanged}"
+                                                 ToolTip="Official start of the live round, e.g. 3/14 9:00 AM. Leave blank to clear it.">
+                                            <TextBox.InputBindings>
+                                                <KeyBinding Key="Enter" Command="{Binding SaveLiveRoundStartCommand}" />
+                                            </TextBox.InputBindings>
+                                        </TextBox>
+                                        <Button Content="Save" Command="{Binding SaveLiveRoundStartCommand}"
+                                                Padding="8,2" Margin="6,0,0,0"
+                                                ToolTip="Publish this start for the round that is live now" />
+                                        <TextBlock Text="{Binding LiveRoundStartError}" VerticalAlignment="Center"
+                                                   FontSize="11" Margin="8,0,0,0" TextWrapping="Wrap"
+                                                   Foreground="{DynamicResource SuddenDeathBrush}" />
+                                    </StackPanel>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="20,0,0,0">
                                     <!-- Foreground comes from the style so the trigger can turn it red once

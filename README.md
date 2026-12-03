@@ -60,7 +60,9 @@ live results on a second screen.
   (reading "Waiting for start" until the published start arrives), show a ten-minute
   warning banner before the deadline, and turn red at zero; past the deadline both flag
   every match in that round still unfinished, so the director and the room see the same
-  tables under sudden death.
+  tables under sudden death. A round's start can also be published or corrected from the
+  Tournament tab's live-round panel while the tournament is running, without going back to
+  the settings form.
 - **Entry fees and prize payouts.** Every format except Ring Game and Modified Single
   Elimination (a no-prize qualifier) can charge a per-entrant entry fee, take a
   percentage host cut, and split the remaining prize pool across any number of

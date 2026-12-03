@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.62: **the live round's start can be published from the Tournament tab, mid-tournament.** The
+only way to give a round its official start was the Tournament Settings form, which edits a
+tournament only while it is still Not Started - so once play began, a start that was missing, wrong
+or moved could not be fixed from the screen the director actually works on. The live-round panel
+now carries a **Round start** box and **Save** (Enter works too): the start is written straight to
+the live stage's own schedule entry - created if the round never had one - and the countdown, the
+sudden-death time, the warning strip and the board's flags all follow from it on both screens.
+Clearing the box withdraws the start, putting the panel back to "not published"; unparsable text is
+rejected in red beside the box and nothing is saved. While the director is part-way through typing,
+a rebuild leaves the box alone. 428 tests green (211 Core, 14 Data, 203 App), build clean with 0
+warnings; covered by unit tests and checked in the running app.
+
 v0.61.4: **the Tournament tab flags the live round's unfinished matches too, and both screens share one
 live-round clock.** Once a round's normal time limit ran out, only the Display window's bracket put a
 **Sudden death** chip on the matches still to play, so the director had to look at the second screen to

@@ -788,7 +788,107 @@ public partial class TournamentViewModel : ObservableObject
 
     /// <summary>Re-reads the live round against the current clock, flagging this tab's board. Called
     /// by every board rebuild and by tests that move the clock forward.</summary>
-    public void RefreshLiveRound() => Live.Refresh(State.ActiveTournament, Bracket);
+    public void RefreshLiveRound()
+    {
+        Live.Refresh(State.ActiveTournament, Bracket);
+        SyncLiveRoundStartText();
+    }
+
+    /// <summary>The live round's published start, as typed on this tab: the director can publish or
+    /// correct a start from the board they are running the tournament on, without reopening the
+    /// Tournament Settings form (which only accepts a tournament that has not started yet).</summary>
+    [ObservableProperty]
+    private string _liveRoundStartText = string.Empty;
+
+    /// <summary>"...is not a valid date/time" while the typed start cannot be parsed, empty otherwise.</summary>
+    [ObservableProperty]
+    private string _liveRoundStartError = string.Empty;
+
+    /// <summary>The start as last shown or saved, so a rebuild refreshes the box without overwriting a
+    /// start the director is part-way through typing.</summary>
+    private string _liveRoundStartLoaded = string.Empty;
+
+    private void SyncLiveRoundStartText()
+    {
+        var published = Live.LiveRound?.StartsAtLocal is { } startsAt
+            ? startsAt.ToString("M/d h:mm tt", System.Globalization.CultureInfo.CurrentCulture)
+            : string.Empty;
+
+        // Only take the published value when the box is empty or still shows what was last loaded;
+        // anything else is the director's own typing and has to survive a rebuild or a tick.
+        if (string.IsNullOrWhiteSpace(LiveRoundStartText) || LiveRoundStartText == _liveRoundStartLoaded)
+        {
+            LiveRoundStartText = published;
+            _liveRoundStartLoaded = published;
+        }
+    }
+
+    /// <summary>
+    /// Publishes the typed start onto the live round's own schedule entry - creating it when the round
+    /// had none, removing it when the box is cleared. Everything downstream (the countdown on both
+    /// screens, the sudden-death time, the board's flags) is derived from the saved entry, so this is
+    /// the whole edit.
+    /// </summary>
+    [RelayCommand]
+    private async Task SaveLiveRoundStartAsync()
+    {
+        if (State.ActiveTournament is not { } tournament || Live.LiveStage is not { } stage)
+        {
+            return;
+        }
+
+        var text = LiveRoundStartText.Trim();
+        DateTime? startsAt = null;
+        if (text.Length > 0)
+        {
+            if (!RoundScheduleRowViewModel.TryParseStart(text, out var parsed))
+            {
+                LiveRoundStartError = $"\"{text}\" is not a valid date/time - try 3/14 9:00 AM.";
+                return;
+            }
+
+            startsAt = parsed;
+        }
+
+        LiveRoundStartError = string.Empty;
+        var entry = RoundScheduleService.FindFor(tournament.RoundSchedule, stage.Side, stage.RoundNumber);
+
+        if (startsAt is null)
+        {
+            if (entry is not null)
+            {
+                tournament.RoundSchedule.Remove(entry);
+                _tournamentRepository.TrackRemoved(entry);
+                await _tournamentRepository.SaveChangesAsync();
+            }
+
+            StatusMessage = $"{stage.Title} has no published start.";
+        }
+        else
+        {
+            if (entry is null)
+            {
+                entry = new RoundScheduleEntry
+                {
+                    TournamentId = tournament.Id,
+                    Side = stage.Side,
+                    RoundNumber = stage.RoundNumber,
+                };
+                tournament.RoundSchedule.Add(entry);
+                _tournamentRepository.TrackNew(entry);
+            }
+
+            entry.StartsAtLocal = startsAt.Value;
+            await _tournamentRepository.SaveChangesAsync();
+
+            var saved = startsAt.Value.ToString("M/d h:mm tt", System.Globalization.CultureInfo.CurrentCulture);
+            LiveRoundStartText = saved;
+            _liveRoundStartLoaded = saved;
+            StatusMessage = $"{stage.Title} now starts {saved}.";
+        }
+
+        RefreshLiveRound();
+    }
 
     public async Task InitializeAsync()
     {
