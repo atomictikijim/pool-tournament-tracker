@@ -385,6 +385,7 @@
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
@@ -501,12 +502,91 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- The live round, on the tab the director actually runs the tournament from: the
+                         same round the Display window calls live, counting down to the same
+                         sudden-death time, with the same ten-minute warning strip underneath - so the
+                         deadline is on the operating screen, not only on the second monitor. The
+                         round comes from the same RoundScheduleService.FindLiveRound call the
+                         Display makes (see TournamentViewModel.BuildLiveRound), and the panel hides
+                         itself for formats with no round schedule and once every stage has played. -->
+                    <StackPanel Grid.Row="3" Margin="0,0,0,10"
+                                Visibility="{Binding HasLiveRound, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <Border Padding="12,8" BorderThickness="1" CornerRadius="6"
+                                Background="{DynamicResource CardBackgroundBrush}">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Setter Property="BorderBrush" Value="{DynamicResource AppBorderBrush}" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsLiveRoundSuddenDeath}" Value="True">
+                                            <Setter Property="BorderBrush" Value="{DynamicResource SuddenDeathBrush}" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="LIVE ROUND" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="11" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding LiveRoundTitle}" Foreground="{DynamicResource TextPrimaryBrush}"
+                                               FontSize="18" FontWeight="Bold" />
+                                    <TextBlock Text="{Binding LiveRoundScheduleLine}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="12" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="20,0,0,0">
+                                    <!-- Foreground comes from the style so the trigger can turn it red once
+                                         the round's normal time limit has run out. -->
+                                    <TextBlock Text="{Binding LiveRoundCountdown}" FontWeight="Bold"
+                                               HorizontalAlignment="Right">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                                                <Setter Property="FontSize" Value="26" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding IsLiveRoundWaiting}" Value="True">
+                                                        <Setter Property="FontSize" Value="16" />
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding IsLiveRoundSuddenDeath}" Value="True">
+                                                        <Setter Property="Foreground" Value="{DynamicResource SuddenDeathBrush}" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                    <TextBlock Text="{Binding LiveRoundCountdownCaption}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                               FontSize="12" HorizontalAlignment="Right" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+
+                        <!-- The last ten minutes before sudden death: the same amber strip the Display
+                             shows, tucked under the panel above and gone at the deadline, where the
+                             panel itself turns red instead. -->
+                        <Border Visibility="{Binding IsLiveRoundApproachingSuddenDeath, Converter={StaticResource BoolToVisibilityConverter}}"
+                                Background="{DynamicResource WarningBrush}" CornerRadius="5" Padding="12,6" Margin="0,-6,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="10-MINUTE WARNING" FontWeight="Bold" FontSize="13"
+                                           Foreground="{DynamicResource WarningTextBrush}" />
+                                <TextBlock Grid.Column="1" Text="{Binding LiveRoundWarningText}" FontWeight="SemiBold"
+                                           FontSize="13" HorizontalAlignment="Right"
+                                           Foreground="{DynamicResource WarningTextBrush}" />
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
                     <!-- Elimination bracket: same tree as the read-only Display window, with
                          editable boxes (score inputs + table picker + Report on the live match).
                          Grab-and-drag on the empty space between boxes pans it, the mouse wheel
                          zooms about the pointer (both from Services/BracketPanZoom), and a drag
                          that starts on a score box or the Report button belongs to that control. -->
-                    <ScrollViewer x:Name="BracketScrollViewer" Grid.Row="3" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                    <ScrollViewer x:Name="BracketScrollViewer" Grid.Row="4" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding IsEliminationBracket, Converter={StaticResource BoolToVisibilityConverter}}"
                                   PreviewMouseLeftButtonDown="BracketScrollViewer_OnPreviewMouseLeftButtonDown"
                                   PreviewMouseLeftButtonUp="BracketScrollViewer_OnPreviewMouseLeftButtonUp"
@@ -555,7 +635,7 @@
                          wheel zooms about the pointer, a drag on the empty space between cards pans
                          (Services/BracketPanZoom) - so the two views are driven the same way, and the
                          same way the Display window drives them. -->
-                    <ScrollViewer x:Name="RoundRobinScrollViewer" Grid.Row="3"
+                    <ScrollViewer x:Name="RoundRobinScrollViewer" Grid.Row="4"
                                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
                                   Visibility="{Binding ShowFlatRounds, Converter={StaticResource BoolToVisibilityConverter}}"
                                   services:BracketPanZoom.IsEnabled="True"
@@ -590,7 +670,7 @@
                     </ScrollViewer>
 
                     <!-- Ring game: live rotation, operator controls, and money ledger -->
-                    <Grid Grid.Row="3" Visibility="{Binding State.IsRingGame, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid Grid.Row="4" Visibility="{Binding State.IsRingGame, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -668,7 +748,7 @@
                     </Grid>
 
                     <!-- Chip tournament: table rotation board + Next Up queue + live standings -->
-                    <Grid Grid.Row="3" Visibility="{Binding State.IsChipTournament, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <Grid Grid.Row="4" Visibility="{Binding State.IsChipTournament, Converter={StaticResource BoolToVisibilityConverter}}">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="Auto" />
@@ -779,7 +859,7 @@
 
                     <!-- Prize payouts: entry-fee totals + per-place payouts, shared across every
                          format except Ring Game (see PrizePayoutService/TournamentStateService). -->
-                    <Border Grid.Row="4" Margin="0,10,0,0" Padding="8"
+                    <Border Grid.Row="5" Margin="0,10,0,0" Padding="8"
                             Background="{DynamicResource CardBackgroundBrush}"
                             BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
                             Visibility="{Binding State.ShowPrizePayoutsPanel, Converter={StaticResource BoolToVisibilityConverter}}">

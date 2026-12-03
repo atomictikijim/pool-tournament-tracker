@@ -26,6 +26,7 @@ public partial class MainWindow : Window
         _themeService = themeService;
         DataContext = _viewModel;
         SourceInitialized += (_, _) => _themeService.ApplyTitleBar(this);
+        Closed += (_, _) => _viewModel.Tournament.StopLiveRoundClock();
     }
 
     /// <summary>Arms a trace click on the operator's bracket: a press on a match box, released
@@ -39,6 +40,9 @@ public partial class MainWindow : Window
 
     private async void MainWindow_OnLoaded(object sender, RoutedEventArgs e)
     {
+        // The Tournament tab shows the live round's sudden-death countdown, so it ticks from the
+        // moment the window is up.
+        _viewModel.Tournament.StartLiveRoundClock();
         await _viewModel.LoadPlayersAsync();
         await _viewModel.LoadTeamsAsync();
         await _viewModel.Tournament.InitializeAsync();

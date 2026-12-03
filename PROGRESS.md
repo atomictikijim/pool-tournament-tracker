@@ -5,6 +5,18 @@ the top of each section.
 
 ## Current status
 
+v0.61.3: **the live round, its countdown and the ten-minute warning are on the Tournament tab too.**
+The deadline only existed on the Display window - the screen across the room - so the director
+working from the tournament list and bracket had to look at a second monitor to see how long the
+round had left. A live-round panel now sits above the Tournament tab's bracket with the same round
+name, published start and sudden-death time, the same `h:mm:ss` countdown, and the same amber
+**10-MINUTE WARNING** strip in the last ten minutes; at the deadline the panel turns red. Both
+screens work the round out from the matches through the same `RoundScheduleService.FindLiveRound`
+call and run on their own one-second clocks, started when the window opens, so they always agree.
+The panel hides itself for formats with no round schedule and once every stage has played out; the
+sudden-death flags on the boxes remain a Display-only signal. 425 tests green (211 Core, 14 Data,
+200 App), build clean with 0 warnings; covered by unit tests and checked in the running app.
+
 v0.61.2: **a ten-minute warning banner runs before sudden death.** The live-round panel alone left
 the room to notice the deadline only once it had passed. Through the last ten minutes of the round's
 normal time limit, an amber strip under the panel now reads **10-MINUTE WARNING** with a live

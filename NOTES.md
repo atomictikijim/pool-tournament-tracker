@@ -3,6 +3,22 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-03 — The live round belongs on the operating screen, not just the Display
+
+**Issue:** the live round, its countdown and the ten-minute warning only existed on the Display
+window, so the director working from the Tournament tab could not see how long the round had left
+without looking at the second monitor.
+
+**Fix:** `TournamentViewModel` carries the same live-round projections as `DisplayWindowViewModel`
+(`LiveRound`, `LiveRoundCountdown`, `IsLiveRoundApproachingSuddenDeath`, `LiveRoundWarningText`, ...),
+built by the same `RoundScheduleService.FindLiveRound` call over the same matches and refreshed on
+every board rebuild, so the two screens cannot drift apart. The countdown ticks on its own one-second
+`DispatcherTimer`, started from `MainWindow`'s Loaded and stopped on Closed - a view model built
+without a window (tests, DI's temporary instances) never leaves a timer running. The tab's XAML
+gained a new `Grid.Row="3"` panel above the bracket, which moved the bracket/round-robin/ring/chip
+views down one row and the prize-payout panel to row 5. The operator's board deliberately does not
+receive `MarkSuddenDeath` flags: those stay Display-only, as `BracketTemplates.xaml` documents.
+
 ## 2026-12-03 — Warning before sudden death is a window, not a one-off announcement
 
 **Issue:** the Display counted down to sudden death but gave the room no cue to wrap up, so the

@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows.Data;
+using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PoolTournamentManager.App.Services;
@@ -21,6 +22,15 @@ public partial class TournamentViewModel : ObservableObject
     private readonly RingGameService _ringGameService;
     private readonly ChipGameService _chipGameService;
     private readonly IUserConfirmation _userConfirmation;
+
+    /// <summary>The wall clock the live-round countdown reads. A delegate rather than DateTime.Now at
+    /// each call site so a test can move the clock without waiting for it.</summary>
+    private readonly Func<DateTime> _now;
+
+    /// <summary>Once a second while the main window is open, recounts the live round's sudden-death
+    /// countdown. The Display window runs the same clock over the same round, so both screens show
+    /// the same number.</summary>
+    private readonly DispatcherTimer _liveRoundClock = new() { Interval = TimeSpan.FromSeconds(1) };
 
     public TournamentStateService State { get; }
 
@@ -445,7 +455,8 @@ public partial class TournamentViewModel : ObservableObject
         RingGameService ringGameService,
         ChipGameService chipGameService,
         TournamentStateService state,
-        IUserConfirmation? userConfirmation = null)
+        IUserConfirmation? userConfirmation = null,
+        Func<DateTime>? now = null)
     {
         _tournamentRepository = tournamentRepository;
         _playerRepository = playerRepository;
@@ -455,8 +466,10 @@ public partial class TournamentViewModel : ObservableObject
         _ringGameService = ringGameService;
         _chipGameService = chipGameService;
         _userConfirmation = userConfirmation ?? AcceptingUserConfirmation.Instance;
+        _now = now ?? (() => DateTime.Now);
         State = state;
         State.PropertyChanged += OnStateChanged;
+        _liveRoundClock.Tick += (_, _) => TickLiveRound();
         RebuildBracket();
 
         _entrantCandidatesView = CollectionViewSource.GetDefaultView(EntrantCandidates);
@@ -470,6 +483,14 @@ public partial class TournamentViewModel : ObservableObject
         _tournamentsView = CollectionViewSource.GetDefaultView(State.Tournaments);
         _tournamentsView.Filter = FilterTournament;
     }
+
+    /// <summary>Starts the countdown ticking. Called when the main window opens, so a view model
+    /// built (and thrown away) without a window - a test, or the DI container's temporary instance -
+    /// never leaves a timer running.</summary>
+    public void StartLiveRoundClock() => _liveRoundClock.Start();
+
+    /// <summary>Stops the countdown when the main window closes.</summary>
+    public void StopLiveRoundClock() => _liveRoundClock.Stop();
 
     private bool FilterTournament(object obj)
     {
@@ -739,6 +760,111 @@ public partial class TournamentViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowZoomControls));
         OnPropertyChanged(nameof(BracketViewOptions));
         OnPropertyChanged(nameof(ShowBracketViewPicker));
+
+        // The live round is a property of the rebuilt board - which stage it has reached is read off
+        // the matches - so it is worked out here, once the board is settled. The Tournament tab shows
+        // the same round the Display window does, from the same RoundScheduleService call.
+        RefreshLiveRound(_now());
+    }
+
+    /// <summary>
+    /// The round the board is up to: the first printed stage with a match still to play (see
+    /// RoundScheduleService.FindLiveRound). Null when no tournament is open, for a format with no
+    /// round schedule, and once every stage has played out. Mirrors the Display window's own copy.
+    /// </summary>
+    public LiveRoundSummary? LiveRound { get; private set; }
+
+    /// <summary>True while there is a round to call live, which gates the tab's live-round panel.</summary>
+    public bool HasLiveRound => LiveRound is not null;
+
+    public string LiveRoundTitle => LiveRound?.Title ?? string.Empty;
+
+    /// <summary>"Start 3/14 9:00 AM  ·  Sudden death 3/14 12:45 PM" - the deadline the countdown is
+    /// running to, spelled out so the operator can check it against the printed sheet.</summary>
+    public string LiveRoundScheduleLine => LiveRound is { } live
+        ? $"Start {live.StartDisplay}  ·  Sudden death {live.SuddenDeathDisplay}"
+        : string.Empty;
+
+    /// <summary>The countdown itself, e.g. "1:23:45", "SUDDEN DEATH", or "—" without a deadline.</summary>
+    public string LiveRoundCountdown => LiveRound?.CountdownDisplay(_now()) ?? string.Empty;
+
+    public string LiveRoundCountdownCaption => LiveRound?.CountdownCaption(_now()) ?? string.Empty;
+
+    /// <summary>True from the round's sudden-death time on: the countdown turns red. The board's
+    /// sudden-death flags stay on the Display window (see BracketTemplates.xaml).</summary>
+    public bool IsLiveRoundSuddenDeath => LiveRound?.IsSuddenDeath(_now()) ?? false;
+
+    /// <summary>True while the published official start is still ahead: the panel then says it is
+    /// waiting for the start rather than counting down a time limit that has not begun.</summary>
+    public bool IsLiveRoundWaiting => LiveRound?.IsWaitingForStart(_now()) ?? false;
+
+    /// <summary>True during the last ten minutes before sudden death, which shows the warning
+    /// banner under the live-round panel.</summary>
+    public bool IsLiveRoundApproachingSuddenDeath =>
+        LiveRound?.IsApproachingSuddenDeath(_now()) ?? false;
+
+    /// <summary>"sudden death in 9:42" while the warning banner is showing, empty otherwise.</summary>
+    public string LiveRoundWarningText => LiveRound?.WarningText(_now()) ?? string.Empty;
+
+    /// <summary>Re-reads the live round and its countdown against the current clock. Called by every
+    /// board rebuild, by the once-a-second tick, and by tests that move the clock forward.</summary>
+    public void RefreshLiveRound() => RefreshLiveRound(_now());
+
+    private void RefreshLiveRound(DateTime now)
+    {
+        LiveRound = BuildLiveRound();
+
+        OnPropertyChanged(nameof(LiveRound));
+        OnPropertyChanged(nameof(HasLiveRound));
+        OnPropertyChanged(nameof(LiveRoundTitle));
+        OnPropertyChanged(nameof(LiveRoundScheduleLine));
+        OnPropertyChanged(nameof(LiveRoundCountdown));
+        OnPropertyChanged(nameof(LiveRoundCountdownCaption));
+        OnPropertyChanged(nameof(IsLiveRoundSuddenDeath));
+        OnPropertyChanged(nameof(IsLiveRoundWaiting));
+        OnPropertyChanged(nameof(IsLiveRoundApproachingSuddenDeath));
+        OnPropertyChanged(nameof(LiveRoundWarningText));
+    }
+
+    private LiveRoundSummary? BuildLiveRound()
+    {
+        if (State.ActiveTournament is not { } tournament)
+        {
+            return null;
+        }
+
+        var live = RoundScheduleService.FindLiveRound(
+            tournament.Bracket, RoundScheduleService.StagesFor(tournament.Format));
+        if (live is null)
+        {
+            return null;
+        }
+
+        var startsAt = RoundScheduleService.FindFor(
+            tournament.RoundSchedule, live.Stage.Side, live.Stage.RoundNumber)?.StartsAtLocal;
+
+        return new LiveRoundSummary(
+            live.Stage.Title,
+            startsAt,
+            RoundScheduleService.SuddenDeathAt(startsAt, tournament.SuddenDeathMinutes),
+            live.UnfinishedNodeIds);
+    }
+
+    /// <summary>The once-a-second tick: recount the deadline, which is all that changes between
+    /// rebuilds - the round itself only moves when a stage plays out.</summary>
+    private void TickLiveRound()
+    {
+        if (LiveRound is null)
+        {
+            return;
+        }
+
+        OnPropertyChanged(nameof(LiveRoundCountdown));
+        OnPropertyChanged(nameof(LiveRoundCountdownCaption));
+        OnPropertyChanged(nameof(IsLiveRoundSuddenDeath));
+        OnPropertyChanged(nameof(IsLiveRoundWaiting));
+        OnPropertyChanged(nameof(IsLiveRoundApproachingSuddenDeath));
+        OnPropertyChanged(nameof(LiveRoundWarningText));
     }
 
     public async Task InitializeAsync()

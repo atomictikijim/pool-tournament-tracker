@@ -54,11 +54,12 @@ live results on a second screen.
   for a round gives that round's **sudden-death time** - the moment the APA's
   sudden-death rules apply to any of its matches still on a table. The APA's own
   limits are prefilled for the game (8-Ball 3 h 45 m, 9-Ball 3 h), the director can
-  publish a different one, and the schedule shows on the Display window too. The Display
-  window also calls the round being played live, works it out from the matches, and
-  counts down to its sudden-death time (reading "Waiting for start" until the published
-  start arrives), shows a ten-minute warning banner before the deadline, turns red at
-  zero, and flags every match in that round still unfinished.
+  publish a different one, and the schedule shows on the Display window too. Both the
+  Tournament tab (just above the bracket) and the Display window call the round being
+  played live, work it out from the matches, and count down to its sudden-death time
+  (reading "Waiting for start" until the published start arrives), show a ten-minute
+  warning banner before the deadline, and turn red at zero; the Display additionally
+  flags every match in that round still unfinished.
 - **Entry fees and prize payouts.** Every format except Ring Game and Modified Single
   Elimination (a no-prize qualifier) can charge a per-entrant entry fee, take a
   percentage host cut, and split the remaining prize pool across any number of

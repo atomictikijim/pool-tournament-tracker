@@ -34,7 +34,7 @@ public class LiveRoundDisplayTests : IDisposable
     }
 
     private static async Task<(TournamentViewModel tournament, TournamentStateService state)> BuildAsync(
-        PoolTournamentDbContext ctx, TournamentFormat format, int entrants)
+        PoolTournamentDbContext ctx, TournamentFormat format, int entrants, Func<DateTime>? now = null)
     {
         var tournamentRepo = new TournamentRepository(ctx);
         var playerRepo = new PlayerRepository(ctx);
@@ -43,7 +43,7 @@ public class LiveRoundDisplayTests : IDisposable
         var vm = new TournamentViewModel(
             tournamentRepo, playerRepo, teamRepo,
             new BracketGenerationService(), new RoundRobinSchedulingService(),
-            new RingGameService(), new ChipGameService(), state);
+            new RingGameService(), new ChipGameService(), state, now: now);
 
         for (var i = 1; i <= entrants; i++)
         {
@@ -258,6 +258,60 @@ public class LiveRoundDisplayTests : IDisposable
         Assert.Equal("—", summary.CountdownDisplay(new DateTime(2026, 3, 14, 9, 0, 0)));
         Assert.Equal("no sudden-death time published", summary.CountdownCaption(new DateTime(2026, 3, 14, 9, 0, 0)));
         Assert.False(summary.IsSuddenDeath(new DateTime(2026, 3, 14, 9, 0, 0)));
+    }
+
+    [Fact]
+    public async Task TheTournamentTabCountsDownTheSameLiveRoundAsTheDisplay()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 13, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+        // 200 minutes into a 225-minute limit: 25 minutes to sudden death, outside the warning window.
+        PublishRound(tournament, BracketSide.Winners, 1,
+            now.AddMinutes(-200), RoundScheduleService.EightBallSuddenDeathMinutes);
+        state.RebuildRounds();
+
+        Assert.True(vm.HasLiveRound);
+        Assert.Equal("Tournament Start", vm.LiveRoundTitle);
+        Assert.Contains("Sudden death", vm.LiveRoundScheduleLine);
+        Assert.Equal("0:25:00", vm.LiveRoundCountdown);
+        Assert.Equal("until sudden death", vm.LiveRoundCountdownCaption);
+        Assert.False(vm.IsLiveRoundApproachingSuddenDeath);
+        Assert.Equal(string.Empty, vm.LiveRoundWarningText);
+
+        // Seven minutes to sudden death: the operator's tab shows the same warning strip as the Display.
+        tournament.RoundSchedule.Single().StartsAtLocal = now.AddMinutes(-218);
+        vm.RefreshLiveRound();
+
+        Assert.True(vm.IsLiveRoundApproachingSuddenDeath);
+        Assert.Equal("sudden death in 7:00", vm.LiveRoundWarningText);
+        Assert.Equal("0:07:00", vm.LiveRoundCountdown);
+        Assert.False(vm.IsLiveRoundSuddenDeath);
+    }
+
+    [Fact]
+    public async Task PastTheDeadlineTheTournamentTabTurnsTheCountdownRed()
+    {
+        using var ctx = NewContext();
+        var now = new DateTime(2026, 3, 14, 13, 0, 0);
+        var (vm, state) = await BuildAsync(ctx, TournamentFormat.ModifiedSingleElimination, 8, () => now);
+
+        var tournament = state.ActiveTournament!;
+        PublishRound(tournament, BracketSide.Winners, 1,
+            now.AddMinutes(-225), RoundScheduleService.EightBallSuddenDeathMinutes);
+        state.RebuildRounds();
+        vm.RefreshLiveRound();
+
+        Assert.True(vm.IsLiveRoundSuddenDeath);
+        Assert.Equal("SUDDEN DEATH", vm.LiveRoundCountdown);
+        Assert.Equal("time limit reached", vm.LiveRoundCountdownCaption);
+        Assert.False(vm.IsLiveRoundApproachingSuddenDeath);
+
+        // The sudden-death chips on the boxes remain a Display-only signal (see BracketTemplates.xaml):
+        // the operator's board is left as it was.
+        Assert.All(vm.Bracket.Boxes, box => Assert.False(box.IsSuddenDeath));
     }
 
     public void Dispose()

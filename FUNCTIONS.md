@@ -744,7 +744,9 @@ mirrors whatever's happening on the Tournament tab in real time — no manual re
 needed:
 
 - Tournament name and status.
-- The **live round** for a Modified Single Elimination tournament: the printed stage the
+- The **live round** for a Modified Single Elimination tournament (the Tournament tab shows
+  the same panel and warning above its bracket, without the sudden-death flags on the
+  boxes): the printed stage the
   board is up to, with its official start, its sudden-death time and a live countdown
   (`h:mm:ss`). The round is the first stage with a match still to play — a round can't
   start until the one before it has finished — so the panel follows the matches as they
