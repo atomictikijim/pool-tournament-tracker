@@ -5,6 +5,16 @@ the top of each section.
 
 ## Current status
 
+v0.64.1: **the v0.64 build now has a package.** v0.64's code was tagged but never shipped: the
+version stamps in `PoolTournamentManager.App.csproj` and `installer/PoolTournamentManager.iss` were
+left at 0.63, so the Release workflow stopped at "Check the installer version matches the tag" and
+published no setup. Both now read 0.64.1 — the already-pushed v0.64 tag stays where it is — and the
+app content is v0.64's: a moved round start takes the later printed rounds with it. 438 tests green
+(217 Core, 14 Data, 207 App), build clean with 0 warnings; the cascade was verified live for v0.64
+and this build is the same code with the stamps corrected. Also in the tree since v0.64: the
+`run-app` UI-test helpers (`Pin-AppWindow`, `Save-AppWindowScreenshot`, `Invoke-AppClick`,
+`Wait-AppWindow`), the click guard and the topmost fix — dev tooling, not part of the installed app.
+
 v0.64: **a round start that moves takes the later rounds with it.** A start saved from the schedule
 boxes was a change to that one round, so pushing Losers Round 2 back an hour left Final Four and the
 Bracket Final reading the times they used to start - and the Display went on announcing sudden-death
