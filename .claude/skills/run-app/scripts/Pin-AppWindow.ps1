@@ -1,24 +1,16 @@
-# Pin-AppWindow.ps1 - dot-source this at the top of any PowerShell call that captures or clicks.
+# Pin-AppWindow.ps1 - dot-source this at the top of any PowerShell call that captures or clicks:
 #
 #   . "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
 #   $main = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
 #   # screenshot $main.Left,$main.Top,$main.Width,$main.Height at 1:1, then a click at
 #   # (screenshot x + $main.Left, screenshot y + $main.Top) in physical pixels
-#   $display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 40
 #
-# Two traps this exists so nobody re-derives them by hand (NOTES.md, "Driving the app with
-# synthetic mouse clicks" -> the 2026-12-04 addendum):
+# Why (NOTES.md, "Driving the app with synthetic mouse clicks" -> the 2026-12-04 addendum):
+# MainWindowHandle can answer with the Display window, a move can silently not take, and the pin is
+# the origin every click is computed from - so match the exact title, restore first, verify the rect.
 #
-#   * (Get-Process PoolTournamentManager.App).MainWindowHandle is the process's first visible,
-#     UNOWNED top-level window - which is the Display window once it is open. "Pin the main
-#     window" then moves and measures the second screen. Match the title instead.
-#   * MoveWindow can return without changing anything until ShowWindow(SW_RESTORE) has run, and
-#     the pin is the origin every click is computed from, so the rect is read back and confirmed
-#     here rather than trusted.
-#
-# Load-time side effects are deliberate and kept to two: SetProcessDPIAware() (it must run before
-# any GDI/cursor call in the process, which is why it is not inside a function) and one Add-Type.
-# Nothing else in the caller's session - no Set-StrictMode, no $ErrorActionPreference - is changed.
+# Load-time side effects are deliberate and kept to two: SetProcessDPIAware() (it must run before any
+# GDI/cursor call in the process, which is why it is not inside a function) and one Add-Type.
 
 if (-not ('PtmWindowApi' -as [type])) {
     Add-Type -TypeDefinition @'
@@ -38,8 +30,7 @@ public static class PtmWindowApi
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
 
-    [StructLayout(LayoutKind.Sequential)]
-    public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
 '@
 }
@@ -49,85 +40,71 @@ public static class PtmWindowApi
 $script:PtmMainWindowTitle = 'Pool Tournament Manager'
 $script:PtmDisplayWindowTitle = 'Pool Tournament Manager - Display'
 
-# Every visible top-level window's title. Deliberately NOT dumped by the lookup's error path - that
-# list is the user's whole desktop - so call it yourself only when you need it.
-function Get-AppWindowTitle {
-    param([switch]$IncludeHidden)
-
-    $titles = New-Object System.Collections.Generic.List[string]
+# Visible top-level windows that carry a title, in enumeration order. Both lookups build on this.
+function Get-AppWindowList {
+    $windows = New-Object System.Collections.Generic.List[object]
     $callback = [PtmWindowApi+EnumWindowsProc]{
         param([IntPtr]$hWnd, [IntPtr]$lParam)
-        if ($IncludeHidden -or [PtmWindowApi]::IsWindowVisible($hWnd)) {
+        if ([PtmWindowApi]::IsWindowVisible($hWnd)) {
             $buffer = New-Object System.Text.StringBuilder 512
             [void][PtmWindowApi]::GetWindowText($hWnd, $buffer, $buffer.Capacity)
             $text = $buffer.ToString()
-            if ($text) { $titles.Add($text) }
+            if ($text) { $windows.Add([pscustomobject]@{ Handle = $hWnd; Title = $text }) }
         }
         return $true
     }
     [void][PtmWindowApi]::EnumWindows($callback, [IntPtr]::Zero)
-    return $titles.ToArray()
+    return $windows.ToArray()
 }
 
-# Exact-title handle lookup. Never substitute (Get-Process ...).MainWindowHandle here: with the
-# Display window open it answers with the Display.
+function Get-AppWindowTitle {
+    return (Get-AppWindowList | ForEach-Object { $_.Title })
+}
+
+# Exact, case-sensitive title match. Never substitute (Get-Process ...).MainWindowHandle here: with
+# the Display window open it answers with the Display.
 function Get-AppWindowHandle {
     param([Parameter(Mandatory = $true)][string]$Title)
 
-    $script:PtmFoundWindow = [IntPtr]::Zero
-    $callback = [PtmWindowApi+EnumWindowsProc]{
-        param([IntPtr]$hWnd, [IntPtr]$lParam)
-        if (-not [PtmWindowApi]::IsWindowVisible($hWnd)) { return $true }
-        $buffer = New-Object System.Text.StringBuilder 512
-        [void][PtmWindowApi]::GetWindowText($hWnd, $buffer, $buffer.Capacity)
-        if ($buffer.ToString() -ceq $Title) {
-            $script:PtmFoundWindow = $hWnd
-            return $false   # stop enumerating on the first exact match
-        }
-        return $true
-    }
-    [void][PtmWindowApi]::EnumWindows($callback, [IntPtr]::Zero)
-
-    if ($script:PtmFoundWindow -eq [IntPtr]::Zero) {
-        # Hint at the app's own windows and count the rest: the full desktop title list is the
-        # user's private browser and mail windows, so it never goes into an error message.
-        $visible = @(Get-AppWindowTitle)
-        $appTitles = @($visible | Where-Object { $_.StartsWith($script:PtmMainWindowTitle, 'Ordinal') } | Sort-Object -Unique)
+    $windows = @(Get-AppWindowList)
+    $match = $windows | Where-Object { $_.Title -ceq $Title } | Select-Object -First 1
+    if (-not $match) {
+        # Name the app's own windows and count the rest: the full desktop title list is the user's
+        # private browser and mail windows, so it never goes into an error message.
+        $appTitles = @($windows | Where-Object { $_.Title.StartsWith($script:PtmMainWindowTitle, 'Ordinal') } |
+                       Select-Object -ExpandProperty Title -Unique)
         $hint = if ($appTitles.Count -gt 0) {
             "Windows open in this app: " + (($appTitles | ForEach-Object { "'$_'" }) -join ', ')
         } else {
             "No window starting with '$script:PtmMainWindowTitle' is open - is the app running?"
         }
-        throw "No visible window titled '$Title' (titles match exactly; the second screen is '$script:PtmDisplayWindowTitle'). $hint ($($visible.Count) titled windows visible in total.)"
+        throw "No visible window titled '$Title' (titles match exactly; the second screen is '$script:PtmDisplayWindowTitle'). $hint ($($windows.Count) titled windows visible in total.)"
     }
-    return $script:PtmFoundWindow
+    return $match.Handle
 }
 
-# Restore -> move -> topmost, then read the rect back and throw if it did not take. Returns the
-# rect the caller should capture and compute clicks from.
+# Restore -> move -> topmost, then read the rect back and throw if it did not take. Returns the rect
+# the caller should capture and compute clicks from.
 function Pin-AppWindow {
-    [CmdletBinding()]
     param(
         [string]$Title = $script:PtmMainWindowTitle,
         [int]$X = 26,
         [int]$Y = 26,
         [int]$Width = 1200,
-        [int]$Height = 700,
-        [switch]$NotTopMost,
-        [int]$SettleMilliseconds = 1500
+        [int]$Height = 700
     )
 
+    $settleMilliseconds = 1500
     $hWnd = Get-AppWindowHandle -Title $Title
 
     # SW_RESTORE first: a window still maximized or settling from its own show sequence ignores the
-    # move, and MoveWindow reports success anyway.
+    # move, and the move reports success anyway.
     [void][PtmWindowApi]::ShowWindow($hWnd, 9)
 
-    $insertAfter = if ($NotTopMost) { [IntPtr](-2) } else { [IntPtr](-1) }   # HWND_NOTOPMOST / HWND_TOPMOST
-    [void][PtmWindowApi]::SetWindowPos($hWnd, $insertAfter, $X, $Y, $Width, $Height, 0x0004)  # SWP_NOZORDER
+    [void][PtmWindowApi]::SetWindowPos($hWnd, [IntPtr](-1), $X, $Y, $Width, $Height, 0x0004)  # HWND_TOPMOST, SWP_NOZORDER
 
     $rect = [PtmWindowApi+RECT]::new()
-    $deadline = (Get-Date).AddMilliseconds($SettleMilliseconds)
+    $deadline = (Get-Date).AddMilliseconds($settleMilliseconds)
     do {
         Start-Sleep -Milliseconds 50
         [void][PtmWindowApi]::GetWindowRect($hWnd, [ref]$rect)
@@ -140,7 +117,7 @@ function Pin-AppWindow {
     if (-not $settled) {
         $message = "Pin did not take for '$Title': asked for $X,$Y ${Width}x${Height}, " +
                    "window reads $($rect.Left),$($rect.Top) ${actualWidth}x${actualHeight} after " +
-                   "$SettleMilliseconds ms. Restore it (ShowWindow SW_RESTORE) and retry rather " +
+                   "$settleMilliseconds ms. Restore it (ShowWindow SW_RESTORE) and retry rather " +
                    "than reading coordinates off the intended rect."
         throw $message
     }
@@ -152,7 +129,5 @@ function Pin-AppWindow {
         Top    = $rect.Top
         Width  = $actualWidth
         Height = $actualHeight
-        Right  = $rect.Right
-        Bottom = $rect.Bottom
     }
 }

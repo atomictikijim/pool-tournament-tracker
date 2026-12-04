@@ -50,23 +50,17 @@ $display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 4
 # capture each window's exact rect at 1:1 and click at (screenshot x + Left, screenshot y + Top)
 ```
 
-It contains both traps this repo has already lost clicks to, so the next check calls it instead
-of re-deriving them (background: NOTES.md, the 2026-12-04 addendum under "Driving the app with
-synthetic mouse clicks"):
+It encodes both traps this repo has lost clicks to (NOTES.md, the 2026-12-04 addendum under
+"Driving the app with synthetic mouse clicks"). It matches an **exact title** with `EnumWindows`,
+because `(Get-Process PoolTournamentManager.App).MainWindowHandle` returns the process's first
+visible, unowned top-level window — the **Display**, once that is open. And it runs
+`ShowWindow(SW_RESTORE)` before `SetWindowPos`, reads the rect back, and **throws if the pin did
+not take**, since the pin is the origin every click is computed from.
 
-- It finds the window with `EnumWindows` + `GetWindowText` on an **exact title**, because
-  `(Get-Process PoolTournamentManager.App).MainWindowHandle` returns the process's first visible,
-  unowned top-level window — the **Display** window, once it is open — so "pin the main window"
-  otherwise moves the second screen instead.
-- It runs `ShowWindow(SW_RESTORE)` before `SetWindowPos`, because `MoveWindow` can return while
-  changing nothing, then reads `GetWindowRect` back and **throws if the pin did not take** — the
-  pin is the origin every click is computed from, so a silent miss must fail loudly.
-
-Loading the script also calls `SetProcessDPIAware()`, which is required before any GDI/cursor call
-in that process — so dot-source it in *every* PowerShell call that captures or clicks, not only
-the first. When a title does not match, the error names only the app's own open windows and a
-count of the rest — never the full desktop, which is the user's private windows. Call
-`Get-AppWindowTitle` yourself if you deliberately need the whole list.
+It also calls `SetProcessDPIAware()` on load, which must happen before any GDI/cursor call in the
+process — so dot-source it in *every* capture/click call, not only the first. A title miss names
+the app's own windows and a count only, never the user's desktop; `Get-AppWindowTitle` is there
+when you deliberately want the list.
 
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 
