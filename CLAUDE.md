@@ -121,19 +121,25 @@ Rules for any screenshot/click automation (PowerShell or otherwise):
   on the old tab and the click landed on the wrong control. `Pin-AppWindow` now waits about a second
   after the rect takes and before it returns, so a batch can click straight after it — only a
   hand-rolled pin needs a pause of its own. Where a click is meant to change what is on screen,
-  confirm the change instead of assuming it landed.
+  confirm the change instead of assuming it landed — `Wait-AppWindow 'Pool Tournament Manager -
+  Display' -TimeoutSeconds 10` turns "the Display should open" into a check rather than a polling
+  loop of your own.
 - Send clicks through `Invoke-AppClick <pinned window> <x> <y>` from that same script: pass the
   object `Pin-AppWindow` returned plus the pixel you measured on that window's 1:1 screenshot. It
   moves the cursor to `Left + x, Top + y` and clicks, and it **throws if the point falls outside
   that window**, which is what catches a screen coordinate passed by mistake or a point measured on
-  the other window. Don't paste an `Add-Type`/`mouse_event` block into a check — the script holds
-  the only one.
+  the other window. It also **refuses to press when the window under the cursor belongs to another
+  process** (restoring the cursor), so a lost foreground cannot turn into a click on the user's
+  browser; re-pin instead. Don't paste an `Add-Type`/`mouse_event` block into a check — the script
+  holds the only one.
 - Capture through `Save-AppWindowScreenshot <pinned window> <path>`: it writes the pin's rect at
   1:1 in physical pixels, creates the folder, and throws if the window moved or resized since the
   pin — so a pixel read off the image is the window-relative point `Invoke-AppClick` takes. Don't
   add your own `System.Drawing` `Add-Type`/`CopyFromScreen` block.
 - Keep the window topmost across the click (don't drop to HWND_NOTOPMOST between capture and
-  click, or another window steals the foreground).
+  click, or another window steals the foreground). `Pin-AppWindow` now asks for topmost without
+  `SWP_NOZORDER` and verifies `WS_EX_TOPMOST` after the move, since a pin that only looks applied
+  leaves the click unprotected.
 - For a native modal (e.g. a `MessageBox`) that isn't the pinned window, capture the full
   virtual screen and scale the displayed-image coordinates by the physical/displayed ratio.
 - The `TabControl` tab-page content is invisible to UI Automation, so coordinate clicks are the

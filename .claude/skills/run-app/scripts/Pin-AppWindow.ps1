@@ -4,6 +4,7 @@
 #   $main = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
 #   Save-AppWindowScreenshot $main 'screenshots\.tmp\main.png'   # 1:1, the pin's own rect
 #   Invoke-AppClick $main 198 114                                 # the pixel just measured
+#   Wait-AppWindow 'Pool Tournament Manager - Display'            # instead of a polling loop
 #
 # Why (NOTES.md, "Driving the app with synthetic mouse clicks" -> the 2026-12-04 addenda):
 # MainWindowHandle can answer with the Display window, a move can silently not take, and the pin is
@@ -33,9 +34,14 @@ public static class PtmWindowApi
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern bool GetCursorPos(out POINT point);
     [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extraInfo);
+    [DllImport("user32.dll")] public static extern IntPtr WindowFromPoint(POINT point);
+    [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint processId);
+    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int index);
 
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
 }
 '@
 }
@@ -88,6 +94,34 @@ function Get-AppWindowHandle {
     return $match.Handle
 }
 
+# Wait for a window to appear (the Display after "Open Display Window", or the app after launch) and
+# hand back its handle, or throw naming the app's open windows. Saves every check writing its own
+# Get-AppWindowTitle polling loop.
+function Wait-AppWindow {
+    param(
+        [string]$Title = $script:PtmMainWindowTitle,
+        [int]$TimeoutSeconds = 10
+    )
+
+    $deadline = (Get-Date).AddSeconds($TimeoutSeconds)
+    do {
+        $windows = @(Get-AppWindowList)
+        $match = $windows | Where-Object { $_.Title -ceq $Title } | Select-Object -First 1
+        if ($match) { return $match }
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $deadline)
+
+    # Same privacy rule as the lookup: name this app's windows, never the user's desktop.
+    $appTitles = @($windows | Where-Object { $_.Title.StartsWith($script:PtmMainWindowTitle, 'Ordinal') } |
+                   Select-Object -ExpandProperty Title -Unique)
+    $hint = if ($appTitles.Count -gt 0) {
+        "Windows open in this app: " + (($appTitles | ForEach-Object { "'$_'" }) -join ', ')
+    } else {
+        "No window starting with '$script:PtmMainWindowTitle' is open - is the app running?"
+    }
+    throw "No visible window titled '$Title' appeared within $TimeoutSeconds s. $hint"
+}
+
 # Restore -> move -> topmost, read the rect back and throw if it did not take, then let the window
 # settle so the next click lands. Returns the rect the caller should capture and compute clicks from.
 function Pin-AppWindow {
@@ -106,7 +140,10 @@ function Pin-AppWindow {
     # move, and the move reports success anyway.
     [void][PtmWindowApi]::ShowWindow($hWnd, 9)
 
-    [void][PtmWindowApi]::SetWindowPos($hWnd, [IntPtr](-1), $X, $Y, $Width, $Height, 0x0004)  # HWND_TOPMOST, SWP_NOZORDER
+    # No SWP_NOZORDER here: that flag makes Windows ignore the insertAfter argument, which is the
+    # HWND_TOPMOST request - so the window stayed non-topmost and only looked pinned while it happened
+    # to be in front. Ask for topmost for real, then verify it below.
+    [void][PtmWindowApi]::SetWindowPos($hWnd, [IntPtr](-1), $X, $Y, $Width, $Height, 0)
 
     $rect = [PtmWindowApi+RECT]::new()
     $deadline = (Get-Date).AddMilliseconds($settleMilliseconds)
@@ -125,6 +162,13 @@ function Pin-AppWindow {
                    "$settleMilliseconds ms. Restore it (ShowWindow SW_RESTORE) and retry rather " +
                    "than reading coordinates off the intended rect."
         throw $message
+    }
+
+    # A click goes to whatever sits at the screen point, so the pin only protects it if the window really
+    # is topmost. Check the extended style rather than trusting the SetWindowPos call.
+    $exStyle = [PtmWindowApi]::GetWindowLong($hWnd, -20)   # GWL_EXSTYLE
+    if (($exStyle -band 0x00000008) -eq 0) {               # WS_EX_TOPMOST
+        throw "Pin did not make '$Title' topmost (ex-style 0x$($exStyle.ToString('X'))), so a click at its coordinates could land on another window."
     }
 
     # The rect can be right before the window is ready to route input: a click fired in the same breath
@@ -163,9 +207,33 @@ function Invoke-AppClick {
     # pixels and the window's rect is the only offset needed.
     $screenX = $Window.Left + $X
     $screenY = $Window.Top + $Y
+
+    $previous = [PtmWindowApi+POINT]::new()
+    [void][PtmWindowApi]::GetCursorPos([ref]$previous)
     if (-not [PtmWindowApi]::SetCursorPos($screenX, $screenY)) {
         throw "Could not move the cursor to $screenX,$screenY."
     }
+
+    # Refuse rather than press on whatever happens to be there: if the app lost the front since the pin,
+    # this click would land on the user's browser or mail window. A window of the pinned process (a
+    # combo popup, the other screen) is fine; any other process is not.
+    $point = [PtmWindowApi+POINT]::new()
+    $point.X = $screenX
+    $point.Y = $screenY
+    $under = [PtmWindowApi]::WindowFromPoint($point)
+    $underProcess = [uint32]0
+    $pinnedProcess = [uint32]0
+    [void][PtmWindowApi]::GetWindowThreadProcessId($under, [ref]$underProcess)
+    [void][PtmWindowApi]::GetWindowThreadProcessId($Window.Handle, [ref]$pinnedProcess)
+    if ($under -eq [IntPtr]::Zero -or $underProcess -ne $pinnedProcess) {
+        # A refused click changes nothing, cursor included.
+        [void][PtmWindowApi]::SetCursorPos($previous.X, $previous.Y)
+        $who = if ($under -eq [IntPtr]::Zero) { 'no window' } else { "a window of another process (pid $underProcess)" }
+        $message = "Refusing to click $screenX,${screenY}: $who is under the cursor, not pinned " +
+                   "'$($Window.Title)' (pid $pinnedProcess). Pin it again (Pin-AppWindow) so it is topmost, then retry."
+        throw $message
+    }
+
     [PtmWindowApi]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)   # LEFTDOWN
     Start-Sleep -Milliseconds 40
     [PtmWindowApi]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)   # LEFTUP

@@ -723,6 +723,26 @@ live: pin, immediate click on the Tournament tab, Display opened). Only a hand-r
 needs that pause of its own. Where a click is meant to change what is on screen, confirm the change
 rather than assuming it landed.
 
+### 2026-12-04 — addendum 3: the pin passed `SWP_NOZORDER` with `HWND_TOPMOST`, so it never set topmost
+
+`Pin-AppWindow` moved the window with `SetWindowPos(h, HWND_TOPMOST, x, y, w, h, SWP_NOZORDER)`.
+`SWP_NOZORDER` tells Windows to ignore the `insertAfter` argument — and `HWND_TOPMOST` is passed *in*
+that argument — so the topmost half of the call was silently discarded. The pin still looked right in
+the checks because a freshly launched window is in front anyway; against another app claiming the
+foreground, a click at the pinned coordinates could have landed on it instead.
+
+The fix drops the flag (`flags = 0`) and then verifies the result: `GetWindowLong(h, GWL_EXSTYLE)`
+must include `WS_EX_TOPMOST`, or the pin throws (live: `exstyle=0x40108`, topmost set).
+`Invoke-AppClick` grew the matching guard — `WindowFromPoint` at the click point, then
+`GetWindowThreadProcessId` — and refuses to press when the window there belongs to another process
+(restoring the cursor first), which still allows the app's own popups and the Display while
+refusing a browser or mail window. `Wait-AppWindow` (timeout, returns handle/title) replaced the
+`do { Start-Sleep; Get-AppWindowTitle } while` loops checks used to paste.
+
+General lesson: a `SetWindowPos` flag that says "ignore that argument" really does ignore it —
+verify the z-order you asked for the same way the rect is verified, and treat "nothing happened"
+as the default until a read-back says otherwise.
+
 ## 2026-07-08 — `ComboBox.SelectedItem` bound to a ViewModel property silently goes null when its `ItemsSource` collection is cleared/rebuilt
 
 **Issue:** Added Division/Location filter drop-downs to the Tournament Settings tab, backed by

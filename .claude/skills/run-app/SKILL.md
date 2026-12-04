@@ -46,11 +46,13 @@ hand-roll the lookup:
 ```powershell
 . "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
 $main    = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
-$display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 40
-# then capture the pinned window at 1:1 and click the pixels you measured on it:
+# capture the pinned window at 1:1 and click the pixels you measured on it:
 Save-AppWindowScreenshot $main 'screenshots\.tmp-check\main-before.png'
 Invoke-AppClick $main 198 114        # Tournament tab
 Invoke-AppClick $main 598 153        # "Open Display Window" button
+# wait for the second screen instead of polling, then pin it the same way:
+Wait-AppWindow 'Pool Tournament Manager - Display' -TimeoutSeconds 10 | Out-Null
+$display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 40
 Save-AppWindowScreenshot $main 'screenshots\.tmp-check\main-after.png'   # one capture at the end of the batch
 ```
 
@@ -72,12 +74,20 @@ pixel you measured on that window's screenshot, so the pin's rect is the origin.
 made the process DPI-aware, so the cursor lands in the screenshot's physical pixels. It **throws if the
 point is outside that window**, which is what catches a screen coordinate passed by mistake, or a point
 measured on the Display but clicked on the main window. Do not paste an `Add-Type`/`mouse_event` block
-into a check — the script holds the only one.
+into a check — the script holds the only one. It also **refuses to press when the window under the
+cursor belongs to another process** (restoring the cursor and saying which pid it found): if the app
+lost the front since the pin, that click would land on the user's browser, so re-pin instead of
+clicking. `Pin-AppWindow` asks for topmost without `SWP_NOZORDER` and verifies `WS_EX_TOPMOST` after
+the move, throwing if the pin did not really take.
 
 Screenshots go through `Save-AppWindowScreenshot <pinned window> <path>` for the same reason: it
 writes the pin's rect at 1:1 (physical pixels, since the process is DPI-aware), creates the folder,
 and throws if the window moved or resized since the pin instead of saving an image whose coordinates
 no longer match the clicks.
+
+To wait for a window that does not exist yet (the Display right after "Open Display Window"), call
+`Wait-AppWindow 'Pool Tournament Manager - Display' -TimeoutSeconds 10` instead of writing a
+`Get-AppWindowTitle` polling loop: it returns `Handle`/`Title`, or throws naming the app's open windows.
 
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 
