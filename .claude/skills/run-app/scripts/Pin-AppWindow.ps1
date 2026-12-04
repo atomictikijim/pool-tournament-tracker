@@ -49,8 +49,8 @@ public static class PtmWindowApi
 $script:PtmMainWindowTitle = 'Pool Tournament Manager'
 $script:PtmDisplayWindowTitle = 'Pool Tournament Manager - Display'
 
-# Every visible top-level window's title. Handy when a match fails, and for spotting a second
-# window the app opened that a script was not expecting.
+# Every visible top-level window's title. Deliberately NOT dumped by the lookup's error path - that
+# list is the user's whole desktop - so call it yourself only when you need it.
 function Get-AppWindowTitle {
     param([switch]$IncludeHidden)
 
@@ -89,8 +89,16 @@ function Get-AppWindowHandle {
     [void][PtmWindowApi]::EnumWindows($callback, [IntPtr]::Zero)
 
     if ($script:PtmFoundWindow -eq [IntPtr]::Zero) {
-        $seen = (Get-AppWindowTitle | Sort-Object -Unique) -join '; '
-        throw "No visible window titled '$Title' (titles match exactly; the second screen is '$script:PtmDisplayWindowTitle'). Visible windows: $seen"
+        # Hint at the app's own windows and count the rest: the full desktop title list is the
+        # user's private browser and mail windows, so it never goes into an error message.
+        $visible = @(Get-AppWindowTitle)
+        $appTitles = @($visible | Where-Object { $_.StartsWith($script:PtmMainWindowTitle, 'Ordinal') } | Sort-Object -Unique)
+        $hint = if ($appTitles.Count -gt 0) {
+            "Windows open in this app: " + (($appTitles | ForEach-Object { "'$_'" }) -join ', ')
+        } else {
+            "No window starting with '$script:PtmMainWindowTitle' is open - is the app running?"
+        }
+        throw "No visible window titled '$Title' (titles match exactly; the second screen is '$script:PtmDisplayWindowTitle'). $hint ($($visible.Count) titled windows visible in total.)"
     }
     return $script:PtmFoundWindow
 }

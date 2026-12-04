@@ -64,8 +64,9 @@ synthetic mouse clicks"):
 
 Loading the script also calls `SetProcessDPIAware()`, which is required before any GDI/cursor call
 in that process — so dot-source it in *every* PowerShell call that captures or clicks, not only
-the first. `Get-AppWindowTitle` lists the visible top-level titles when a match fails or when you
-suspect the app opened an unexpected window.
+the first. When a title does not match, the error names only the app's own open windows and a
+count of the rest — never the full desktop, which is the user's private windows. Call
+`Get-AppWindowTitle` yourself if you deliberately need the whole list.
 
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 
