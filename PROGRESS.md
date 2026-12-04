@@ -18,7 +18,8 @@ already watches. 438 tests green (217 Core, 14 Data, 207 App), build clean with 
 in the running app on an isolated copy of the data (three starts published through the UPCOMING ROUND
 STARTS rows, then Losers Round 2 moved from 3:00 PM to 4:00 PM - Final Four and the Bracket Final
 followed to 6:00 PM and 8:00 PM). Bundled with this release: the five live-switch walkthrough
-screenshots from the previous check and this one's before/after pair under `screenshots/live-switch/`.
+screenshots from the previous check, this one's before/after pair, and the Display window's schedule
+strip before and after the move beside the tab's saved rows, all under `screenshots/live-switch/`.
 
 v0.63: **the live round follows the matches on the tables, and every round still ahead has its
 start on the Tournament tab.** The live round used to be the first printed stage with a match still
