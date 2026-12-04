@@ -5,6 +5,17 @@ the top of each section.
 
 ## Current status
 
+v0.65.1: **the About box no longer offers a commercial license.** Its last license line claimed a
+separate commercial license for proprietary use was available and named a contact address. There is
+no such license - the project is GPL-3.0-or-later, full stop - so the line was wrong, and a work
+address has no business shipping in the UI. `AboutInfo.CommercialNote` and its `TextBlock` in
+`AboutWindow.xaml` are gone (the license line now carries the spacing that separated them), the
+assembly's `Copyright` metadata drops "; commercial licensing available.", and the README's
+*Commercial licensing* section is removed; the GPL section above it, which is the real terms, is
+untouched. 439 tests green (217 Core, 14 Data, 208 App), build clean with 0 warnings; checked in
+the running app: the About modal shows the logo, version, description, copyright, the GPL line, the
+project link and the runtime, with no licensing offer (`screenshots/about-v0.65.1.png`).
+
 v0.65: **picking a table on a bracket box now sticks.** A table picked from a match box's drop-down
 before the round started left the picker blank, so the match could not be started at all (Start
 answers "Assign a table before starting this match."). The picker's binding was not the problem:

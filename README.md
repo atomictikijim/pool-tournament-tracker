@@ -189,14 +189,6 @@ In short: you may use, modify, and sell it, provided you keep the original copyr
 and attribution notices intact and release any modified/derivative versions under the
 same GPL-3.0 (or later) terms.
 
-### Commercial licensing
-
-The GPL requires that anything built on this project also be shared under the GPL. If
-you want to incorporate PoolTournamentManager into a proprietary/closed-source product,
-or otherwise use it on terms that are not compatible with the GPL, a separate
-**commercial license is available** — contact James Milne (<james.milne@prolocity.com>)
-to arrange one.
-
 ## More documentation
 
 - [FUNCTIONS.md](FUNCTIONS.md) — end-user instruction manual for every screen and

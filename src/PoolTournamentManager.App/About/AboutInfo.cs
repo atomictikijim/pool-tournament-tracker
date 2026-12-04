@@ -26,10 +26,6 @@ public sealed class AboutInfo
     public string License =>
         "Licensed under the GNU General Public License, version 3 or later (GPL-3.0-or-later).";
 
-    public string CommercialNote =>
-        "A separate commercial license for proprietary use is available — contact " +
-        "james.milne@prolocity.com.";
-
     public string RepositoryUrl => "https://github.com/atomictikijim/pool-tournament-tracker";
 
     public string Runtime => $".NET {Environment.Version.ToString(3)} · WPF";
