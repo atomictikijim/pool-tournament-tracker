@@ -114,6 +114,12 @@ Rules for any screenshot/click automation (PowerShell or otherwise):
   Capture that exact rect at 1:1 and read click coordinates straight off that screenshot. Don't
   re-`ShowWindow`/restore between steps — the restore belongs to the one-time pin; between steps it
   moves the target.
+- **Pause before the first click.** A synthetic click fired in the same breath as the pin can be
+  swallowed: the rect is correct but the window isn't ready to route the click yet, so the app stays
+  on the old tab and the click lands on the wrong control (this cost a live check a whole retry).
+  Sleep about a second after pinning before the batch's first click, and where a click is meant to
+  change what is on screen, capture the rect afterwards and confirm the change instead of assuming it
+  landed.
 - Keep the window topmost across the click (don't drop to HWND_NOTOPMOST between capture and
   click, or another window steals the foreground).
 - For a native modal (e.g. a `MessageBox`) that isn't the pinned window, capture the full
