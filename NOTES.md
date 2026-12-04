@@ -700,9 +700,12 @@ Window" landed on an unrelated control and the Display never opened. The check e
 that pinned the same already-running window and waited before clicking.
 
 Nothing was wrong with the title lookup or the pin, only the timing: the first synthetic click
-after a restore or relaunch can arrive before the window is ready to route it. Sleep about a
-second after `Pin-AppWindow` before the batch's first click, and where a click is meant to change
-what is on screen, capture the rect and confirm the change rather than assuming it landed.
+after a restore or relaunch can arrive before the window is ready to route it. The fix went into the
+helper rather than into each check — `Pin-AppWindow` now sleeps about a second once `GetWindowRect`
+has confirmed the rect and before it returns, so a click straight after the pin lands (re-verified
+live: pin, immediate click on the Tournament tab, Display opened). Only a hand-rolled pin still
+needs that pause of its own. Where a click is meant to change what is on screen, confirm the change
+rather than assuming it landed.
 
 ## 2026-07-08 — `ComboBox.SelectedItem` bound to a ViewModel property silently goes null when its `ItemsSource` collection is cleared/rebuilt
 
