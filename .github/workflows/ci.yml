@@ -26,6 +26,13 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
+      # The app's version is hand-maintained in the .csproj and the installer's .iss; catch a drift
+      # on every build instead of when a release tag fails. Comparing them to the tag is the Release
+      # workflow's job - this keeps the "before the tag" half honest.
+      - name: Check the version stamps agree
+        shell: pwsh
+        run: ./check-version-stamps.ps1
+
       - name: Set up .NET 8 SDK
         uses: actions/setup-dotnet@v4
         with:

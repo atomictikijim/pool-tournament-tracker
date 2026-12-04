@@ -57,31 +57,11 @@ jobs:
 
       # The .iss and the .csproj versions are both hand-maintained; fail the release if either
       # drifted from the tag instead of publishing a build or a setup named for the wrong version.
-      # v0.64 shipped no package because only the .iss was checked, so both are checked now.
+      # CI runs the same script (without -Tag) on every build, so a drift between the two files is
+      # normally caught long before a tag is pushed.
       - name: Check the version stamps match the tag
         shell: pwsh
-        run: |
-          $tag = "${{ github.ref_name }}".TrimStart('v')
-
-          $iss = Get-Content installer/PoolTournamentManager.iss -Raw
-          if ($iss -notmatch '#define MyAppVersion "([^"]+)"') {
-            throw "Could not read MyAppVersion from installer/PoolTournamentManager.iss"
-          }
-          $installerVersion = $Matches[1]
-
-          $csproj = Get-Content src/PoolTournamentManager.App/PoolTournamentManager.App.csproj -Raw
-          if ($csproj -notmatch '<Version>([^<]+)</Version>') {
-            throw "Could not read <Version> from src/PoolTournamentManager.App/PoolTournamentManager.App.csproj"
-          }
-          $appVersion = $Matches[1]
-
-          if ($installerVersion -ne $tag) {
-            throw "Installer version $installerVersion does not match tag $tag - bump the .iss before tagging."
-          }
-          if ($appVersion -ne $tag) {
-            throw "csproj version $appVersion does not match tag $tag - bump the .csproj before tagging."
-          }
-          Write-Host "Installer version $installerVersion and csproj version $appVersion both match tag $tag."
+        run: ./check-version-stamps.ps1 -Tag "${{ github.ref_name }}"
 
       - name: Publish self-contained single file
         run: >
