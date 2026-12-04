@@ -101,9 +101,19 @@ Rules for any screenshot/click automation (PowerShell or otherwise):
 
 - Call `SetProcessDPIAware()` **first**, before any GDI or cursor call, in *every* process/
   tool-call that captures or clicks — so capture and cursor share one physical-pixel space.
-- Pin the window once (`MoveWindow` to a known origin/size, then `SetWindowPos` HWND_TOPMOST
-  with `SWP_NOMOVE | SWP_NOSIZE`), capture that exact rect at 1:1, and read click coordinates
-  straight off that screenshot. Don't re-`ShowWindow`/restore between steps — it moves the target.
+- Find the window by **title**, not by `MainWindowHandle`: `(Get-Process PoolTournamentManager
+  .App).MainWindowHandle` returns the process's first visible, unowned top-level window, which is
+  the **Display** window once it is open — so "pin the main window" then moves the second screen.
+  Enumerate with `EnumWindows` + `GetWindowText` and match `"Pool Tournament Manager"` (main) or
+  `"Pool Tournament Manager - Display"` exactly.
+- Pin the window once: `ShowWindow(h, SW_RESTORE)` if it isn't already restored (without it
+  `MoveWindow` can return yet change nothing), `MoveWindow` to a known origin/size, then
+  `SetWindowPos` HWND_TOPMOST with `SWP_NOMOVE | SWP_NOSIZE`. **Read the rect back** with
+  `GetWindowRect` and confirm it before reading any coordinates — the pin is the origin every click
+  is computed from, and a silently ignored move puts all of them off by the un-moved position.
+  Capture that exact rect at 1:1 and read click coordinates straight off that screenshot. Don't
+  re-`ShowWindow`/restore between steps — the restore belongs to the one-time pin; between steps it
+  moves the target.
 - Keep the window topmost across the click (don't drop to HWND_NOTOPMOST between capture and
   click, or another window steals the foreground).
 - For a native modal (e.g. a `MessageBox`) that isn't the pinned window, capture the full

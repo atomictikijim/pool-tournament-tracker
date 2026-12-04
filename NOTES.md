@@ -648,8 +648,10 @@ DPI-awareness + a one-time window pin; re-`ShowWindow`-ing every step just moves
 
 1. In *every* PowerShell (or other) call that captures or clicks, call `SetProcessDPIAware()`
    **before any GDI/cursor call** — capture and cursor must share the physical-pixel space.
-2. Pin the window once: `MoveWindow(h, 0, 0, W, H, true)`, then `SetWindowPos(h, HWND_TOPMOST,
-   0,0,0,0, SWP_NOMOVE|SWP_NOSIZE)`. Do NOT re-`ShowWindow`/restore on later steps.
+2. Pin the window once: restore it if needed (`ShowWindow(h, SW_RESTORE)`), then `MoveWindow(h, 0,
+   0, W, H, true)` — checking `GetWindowRect` afterward, see the 2026-12-04 entry below — then
+   `SetWindowPos(h, HWND_TOPMOST, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE)`. Do NOT re-`ShowWindow`/restore on
+   later steps.
 3. Capture that exact window rect at 1:1 and read click coordinates directly off the screenshot.
 4. Keep it topmost through the click (don't switch to HWND_NOTOPMOST between capture and click).
 5. For a native modal (MessageBox) not covered by the pinned rect, capture the full virtual
@@ -658,6 +660,36 @@ DPI-awareness + a one-time window pin; re-`ShowWindow`-ing every step just moves
    the only path for on-tab controls — which is why steps 1–4 are mandatory, not optional.
 
 This is also recorded as a standing rule in CLAUDE.md ("Manual UI Testing (DPI awareness)").
+
+### 2026-12-04 — addendum: pick the window by title, and check the `MoveWindow` actually took
+
+A check of the Display window's round schedule strip lost two rounds of clicking to the *window
+handle* rather than the coordinates, so both traps are worth knowing before the next UI check:
+
+- **`MainWindowHandle` is not "the main window".** `(Get-Process PoolTournamentManager.App)
+  .MainWindowHandle` (and `Process.MainWindowHandle`) answers with the process's first top-level
+  window in Z-order that is visible and unowned — and the Display window is exactly that: a
+  separate, unowned top-level window. Once the Display is open the property can hand back the
+  *Display*, so a script that "pins the main window" moved and measured the second screen instead.
+  Pinning worked before the Display existed and broke only once it was open, which is what made it
+  look like a coordinate problem. Find each window explicitly with `EnumWindows` +
+  `GetWindowText` on an exact title match — `"Pool Tournament Manager"` for the main window and
+  `"Pool Tournament Manager - Display"` for the second screen — and keep both handles for the rest
+  of the batch.
+- **`MoveWindow` can return without moving anything, and only a `ShowWindow(SW_RESTORE)` first
+  makes it take.** Against a window that was still maximized/settled from its own show sequence,
+  `MoveWindow(h, x, y, w, h, true)` came back looking successful while `GetWindowRect` still read
+  the old rect, so every click computed from the intended pin was off by the un-moved position.
+  The sequence that actually moved it: `ShowWindow(h, 9)` (`SW_RESTORE`) *once*, then
+  `SetWindowPos(h, HWND_TOPMOST, x, y, w, h, SWP_NOZORDER)`; read the rect back to confirm before
+  clicking. (Still don't re-`ShowWindow` between steps — the restore belongs to the one-time pin,
+  not to each click.)
+
+General lesson: when a click lands somewhere unrelated and the coordinates were read off a fresh
+screenshot, suspect the window identity and its real rect before the arithmetic. Log the title and
+`GetWindowRect` of the handle the script is about to move — that pair identified both of these in
+one pass, while `WindowFromPoint` returned the desktop's `SysListView32` and UI Automation's
+`FromPoint` only ever reported the `TabControl`.
 
 ## 2026-07-08 — `ComboBox.SelectedItem` bound to a ViewModel property silently goes null when its `ItemsSource` collection is cleared/rebuilt
 
