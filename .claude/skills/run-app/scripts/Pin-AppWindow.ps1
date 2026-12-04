@@ -2,9 +2,8 @@
 #
 #   . "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
 #   $main = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
-#   # screenshot $main.Left,$main.Top,$main.Width,$main.Height at 1:1, then click the pixel you
-#   # measured on it, window-relative:
-#   Invoke-AppClick $main 198 114
+#   Save-AppWindowScreenshot $main 'screenshots\.tmp\main.png'   # 1:1, the pin's own rect
+#   Invoke-AppClick $main 198 114                                 # the pixel just measured
 #
 # Why (NOTES.md, "Driving the app with synthetic mouse clicks" -> the 2026-12-04 addenda):
 # MainWindowHandle can answer with the Display window, a move can silently not take, and the pin is
@@ -172,4 +171,51 @@ function Invoke-AppClick {
     [PtmWindowApi]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)   # LEFTUP
 
     return [pscustomobject]@{ X = $screenX; Y = $screenY }
+}
+
+# Capture a pinned window at 1:1 into $Path (PNG). The pin's rect is the capture rect, so a pixel read
+# off the image is already the window-relative point Invoke-AppClick wants: no offset arithmetic and
+# no Graphics.CopyFromScreen block of the caller's own.
+function Save-AppWindowScreenshot {
+    param(
+        [Parameter(Mandatory = $true)][pscustomobject]$Window,
+        [Parameter(Mandatory = $true)][string]$Path
+    )
+
+    # Re-read the rect: a window that moved or resized since the pin would save an image whose
+    # coordinates no longer line up with the pin every click is computed from.
+    $rect = [PtmWindowApi+RECT]::new()
+    [void][PtmWindowApi]::GetWindowRect($Window.Handle, [ref]$rect)
+    $width = $rect.Right - $rect.Left
+    $height = $rect.Bottom - $rect.Top
+    $moved = ($rect.Left -ne $Window.Left) -or ($rect.Top -ne $Window.Top) -or
+             ($width -ne $Window.Width) -or ($height -ne $Window.Height)
+    if ($moved) {
+        $message = "'$($Window.Title)' moved since it was pinned: pinned $($Window.Left),$($Window.Top) " +
+                   "$($Window.Width)x$($Window.Height), now reads $($rect.Left),$($rect.Top) ${width}x${height}. " +
+                   "Pin it again before capturing."
+        throw $message
+    }
+
+    Add-Type -AssemblyName System.Drawing
+    $fullPath = [System.IO.Path]::GetFullPath($Path)
+    $directory = [System.IO.Path]::GetDirectoryName($fullPath)
+    if ($directory) { New-Item -ItemType Directory -Force -Path $directory | Out-Null }
+
+    # Dot-sourcing made this process DPI-aware, so CopyFromScreen and the rect share one physical-pixel
+    # space and the image is 1:1 with the coordinates a click takes.
+    $bitmap = New-Object System.Drawing.Bitmap $Window.Width, $Window.Height
+    try {
+        $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
+        try {
+            $graphics.CopyFromScreen($Window.Left, $Window.Top, 0, 0, $bitmap.Size)
+        } finally {
+            $graphics.Dispose()
+        }
+        $bitmap.Save($fullPath, [System.Drawing.Imaging.ImageFormat]::Png)
+    } finally {
+        $bitmap.Dispose()
+    }
+
+    return $fullPath
 }

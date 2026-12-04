@@ -128,6 +128,10 @@ Rules for any screenshot/click automation (PowerShell or otherwise):
   that window**, which is what catches a screen coordinate passed by mistake or a point measured on
   the other window. Don't paste an `Add-Type`/`mouse_event` block into a check — the script holds
   the only one.
+- Capture through `Save-AppWindowScreenshot <pinned window> <path>`: it writes the pin's rect at
+  1:1 in physical pixels, creates the folder, and throws if the window moved or resized since the
+  pin — so a pixel read off the image is the window-relative point `Invoke-AppClick` takes. Don't
+  add your own `System.Drawing` `Add-Type`/`CopyFromScreen` block.
 - Keep the window topmost across the click (don't drop to HWND_NOTOPMOST between capture and
   click, or another window steals the foreground).
 - For a native modal (e.g. a `MessageBox`) that isn't the pinned window, capture the full
@@ -155,9 +159,9 @@ cost to minimize, not a free action:
 - **Take one screenshot at the end of a batch**, not after every intermediate click, unless you
   actually need to *see* an intermediate state to decide the next action (e.g. confirming a
   dropdown opened before you can know where its items landed).
-- **Dot-source `Pin-AppWindow.ps1` once per tool call and share its pin/click helpers** across
-  that whole batch, instead of separate tool calls each pasting their own `Add-Type`/`mouse_event`
-  copy. Add only the screenshot `Add-Type -AssemblyName System.Drawing` the batch needs.
+- **Dot-source `Pin-AppWindow.ps1` once per tool call and share its pin/click/screenshot
+  helpers** across that whole batch, instead of separate tool calls each pasting their own
+  `Add-Type`, `mouse_event` or `CopyFromScreen` block.
 - Only fall back to one-action-per-tool-call when a step is genuinely unpredictable ahead of time
   (a modal whose exact layout you haven't seen yet, a value you must read off screen before
   deciding where to click next) — otherwise, script the whole test end-to-end and let it run.

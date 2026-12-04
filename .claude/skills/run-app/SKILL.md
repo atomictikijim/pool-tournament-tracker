@@ -47,9 +47,11 @@ hand-roll the lookup:
 . "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
 $main    = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
 $display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 40
-# capture each window's exact rect at 1:1, then click what you measured, window-relative:
+# then capture the pinned window at 1:1 and click the pixels you measured on it:
+Save-AppWindowScreenshot $main 'screenshots\.tmp-check\main-before.png'
 Invoke-AppClick $main 198 114        # Tournament tab
 Invoke-AppClick $main 598 153        # "Open Display Window" button
+Save-AppWindowScreenshot $main 'screenshots\.tmp-check\main-after.png'   # one capture at the end of the batch
 ```
 
 It encodes both traps this repo has lost clicks to (NOTES.md, the 2026-12-04 addendum under
@@ -71,6 +73,11 @@ made the process DPI-aware, so the cursor lands in the screenshot's physical pix
 point is outside that window**, which is what catches a screen coordinate passed by mistake, or a point
 measured on the Display but clicked on the main window. Do not paste an `Add-Type`/`mouse_event` block
 into a check — the script holds the only one.
+
+Screenshots go through `Save-AppWindowScreenshot <pinned window> <path>` for the same reason: it
+writes the pin's rect at 1:1 (physical pixels, since the process is DPI-aware), creates the folder,
+and throws if the window moved or resized since the pin instead of saving an image whose coordinates
+no longer match the clicks.
 
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 
