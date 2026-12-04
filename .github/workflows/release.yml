@@ -55,21 +55,33 @@ jobs:
           path: TestResults
           if-no-files-found: ignore
 
-      # The installer's version is a hand-maintained #define; fail the release if it drifted from
-      # the tag instead of publishing a setup named for the wrong version.
-      - name: Check the installer version matches the tag
+      # The .iss and the .csproj versions are both hand-maintained; fail the release if either
+      # drifted from the tag instead of publishing a build or a setup named for the wrong version.
+      # v0.64 shipped no package because only the .iss was checked, so both are checked now.
+      - name: Check the version stamps match the tag
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}".TrimStart('v')
+
           $iss = Get-Content installer/PoolTournamentManager.iss -Raw
           if ($iss -notmatch '#define MyAppVersion "([^"]+)"') {
             throw "Could not read MyAppVersion from installer/PoolTournamentManager.iss"
           }
-          $version = $Matches[1]
-          if ($version -ne $tag) {
-            throw "Installer version $version does not match tag $tag - bump the .iss before tagging."
+          $installerVersion = $Matches[1]
+
+          $csproj = Get-Content src/PoolTournamentManager.App/PoolTournamentManager.App.csproj -Raw
+          if ($csproj -notmatch '<Version>([^<]+)</Version>') {
+            throw "Could not read <Version> from src/PoolTournamentManager.App/PoolTournamentManager.App.csproj"
           }
-          Write-Host "Installer version $version matches tag $tag."
+          $appVersion = $Matches[1]
+
+          if ($installerVersion -ne $tag) {
+            throw "Installer version $installerVersion does not match tag $tag - bump the .iss before tagging."
+          }
+          if ($appVersion -ne $tag) {
+            throw "csproj version $appVersion does not match tag $tag - bump the .csproj before tagging."
+          }
+          Write-Host "Installer version $installerVersion and csproj version $appVersion both match tag $tag."
 
       - name: Publish self-contained single file
         run: >
