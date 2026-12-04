@@ -691,6 +691,19 @@ screenshot, suspect the window identity and its real rect before the arithmetic.
 one pass, while `WindowFromPoint` returned the desktop's `SysListView32` and UI Automation's
 `FromPoint` only ever reported the `TabControl`.
 
+### 2026-12-04 — addendum 2: the first click right after the pin can be swallowed
+
+Pinning the freshly launched main window with `Pin-AppWindow` and clicking the Tournament tab in
+the same breath lost that click: the pin had taken exactly (`GetWindowRect` read
+`26,26 1200x700`), but the app stayed on the Players tab, so the click meant for "Open Display
+Window" landed on an unrelated control and the Display never opened. The check ended in a retry
+that pinned the same already-running window and waited before clicking.
+
+Nothing was wrong with the title lookup or the pin, only the timing: the first synthetic click
+after a restore or relaunch can arrive before the window is ready to route it. Sleep about a
+second after `Pin-AppWindow` before the batch's first click, and where a click is meant to change
+what is on screen, capture the rect and confirm the change rather than assuming it landed.
+
 ## 2026-07-08 — `ComboBox.SelectedItem` bound to a ViewModel property silently goes null when its `ItemsSource` collection is cleared/rebuilt
 
 **Issue:** Added Division/Location filter drop-downs to the Tournament Settings tab, backed by

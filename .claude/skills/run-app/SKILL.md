@@ -78,7 +78,15 @@ Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
    too-fast retry can race a second `SaveChangesAsync` on the non-thread-safe `DbContext`
    (this produced a scary-but-spurious FOREIGN KEY crash once — it was not a real defect).
 
-3. **Verify behavior, not just appearance.** For every version bump the change log records
+3. **The first click right after the pin can be swallowed.** Pinning a freshly launched window
+   with `Pin-AppWindow` and clicking in the same breath lost the click: the pin had taken exactly
+   (`GetWindowRect` read `26,26 1200x700`), yet the app stayed on the Players tab, so the next click
+   landed on an unrelated control and the Display window never opened — a whole check ended in a
+   retry. Sleep about a second after `Pin-AppWindow` before the batch's first click, and where a
+   click is meant to change what is on screen, capture the rect afterwards and confirm the change
+   instead of assuming it landed.
+
+4. **Verify behavior, not just appearance.** For every version bump the change log records
    an end-to-end manual verification. Match that bar: actually create/play a tournament,
    report results, and confirm the observed state change — screenshots plus a described
    click sequence.
