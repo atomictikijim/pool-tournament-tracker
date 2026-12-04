@@ -5,6 +5,22 @@ the top of each section.
 
 ## Current status
 
+v0.65: **picking a table on a bracket box now sticks.** A table picked from a match box's drop-down
+before the round started left the picker blank, so the match could not be started at all (Start
+answers "Assign a table before starting this match."). The picker's binding was not the problem:
+the *mouse click on the drop-down's item* was being taken by the bracket. A ComboBox hosts its
+drop-down in a popup window of its own, so an item in it is not a visual descendant of the bracket
+`ScrollViewer` - `BracketPanZoom.IsInteractiveOrigin` climbed to the drop-down's `PopupRoot` and
+stopped, decided the press was on empty board, and captured the mouse for a pan. A captured mouse
+delivers its release to the capturer, so the item never saw the mouse-up, the ComboBox discarded the
+choice and closed, and the box went back to blank; the same pick made with the arrow keys and Enter
+always worked, which is why the drop-down itself looked healthy. The guard now treats a press from
+another presentation source (a popup) as that control's, so the pan - and click-to-trace, which
+shares the guard - leave it alone. 439 tests green (217 Core, 14 Data, 208 App), build clean with
+0 warnings; reproduced and re-checked in the running app on the **Tri-Cups Fall 2026** board
+(16 teams, 12 tables, Modified Single Elimination): clicking Table 3 in the drop-down left the
+picker blank before the change, and clicking Table 2 after it leaves "Table 2" in the box.
+
 v0.64.1: **the v0.64 build now has a package.** v0.64's code was tagged but never shipped: the
 version stamps in `PoolTournamentManager.App.csproj` and `installer/PoolTournamentManager.iss` were
 left at 0.63, so the Release workflow stopped at "Check the installer version matches the tag" and

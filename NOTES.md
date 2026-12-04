@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-04 — The table picker's drop-down belongs to a different window
+
+**Issue:** picking a table from a match box's drop-down before the round started left the picker
+blank, so no match could be started (Start answers "Assign a table before starting this match.").
+The picker's binding was fine - a probe wrote `Match.TableId` from the same ComboBox in a plain
+window - and the same choice made with the arrow keys and Enter stuck, which is what hid the real
+problem: it was the *mouse click on the item* that was lost.
+
+**Fix:** a `ComboBox` hosts its drop-down in a popup window of its own, so its items are not visual
+descendants of the bracket `ScrollViewer`. The ancestor walk in
+`BracketPanZoom.IsInteractiveOrigin` - the guard that keeps a pan off score boxes, pickers and
+buttons - climbed to the drop-down's `PopupRoot` and stopped there, so the press read as a grab on
+empty board and `BeginPan` captured the mouse on the `ScrollViewer`. A captured mouse delivers its
+release to the capturer, so the `ComboBoxItem` never saw the mouse-up and the choice was thrown away
+when the popup closed. The guard now returns true for a press whose `PresentationSource` is not the
+`ScrollViewer`'s, i.e. anything arriving from a popup (another window) - which also stops
+click-to-trace treating that press as a click on the canvas. Detached trees (the existing unit
+tests) report no source at either end, so they fall through to the walk exactly as before. The
+regression test needs a real window, because a drop-down cannot open without one: it shows an
+offscreen `Window`, opens a `ComboBox`, and presses its first item.
+
 ## 2026-12-03 — A moved round start drags the later rounds along
 
 **Issue:** the schedule boxes each edited one stage, so moving a round's published start left every

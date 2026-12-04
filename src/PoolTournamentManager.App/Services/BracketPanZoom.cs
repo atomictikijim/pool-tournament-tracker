@@ -231,6 +231,20 @@ public static class BracketPanZoom
     /// non-visual nodes (a TextBlock's Run, for instance).</summary>
     internal static bool IsInteractiveOrigin(DependencyObject? source, ScrollViewer stopAt)
     {
+        // A ComboBox hosts its drop-down in a popup window of its own, so an item in it is not a
+        // visual descendant of the ScrollViewer at all - the walk below climbs to the drop-down's
+        // PopupRoot and stops there, never reaching the picker it belongs to. Treat a press from
+        // another window as that control's: capturing the mouse for a pan here would take the
+        // mouse-up away from the item before the ComboBox could commit it, so the table picker
+        // sprang back to blank the moment a table was clicked. Selecting the same table with the
+        // arrow keys and Enter always worked, which is how this stayed hidden.
+        if (source is Visual fromPopup
+            && PresentationSource.FromVisual(fromPopup) is { } popupWindow
+            && !ReferenceEquals(popupWindow, PresentationSource.FromVisual(stopAt)))
+        {
+            return true;
+        }
+
         for (var node = source; node is not null && !ReferenceEquals(node, stopAt); node = Parent(node))
         {
             if (node is TextBoxBase or PasswordBox or ButtonBase or ComboBox or Selector or ScrollBar or Slider or Thumb)

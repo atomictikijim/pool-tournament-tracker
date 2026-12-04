@@ -2,6 +2,8 @@ using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 using PoolTournamentManager.App.Services;
 using PoolTournamentManager.App.ViewModels;
 using PoolTournamentManager.Core.Entities;
@@ -106,6 +108,50 @@ public class BracketTraceClickTests
         });
 
         Assert.False(called, "Typing a score must not change what the board is tracing.");
+    }
+
+    [Fact]
+    public void APressOnAnOpenDropDownItem_BelongsToThatControl()
+    {
+        var called = false;
+
+        RunSta(() =>
+        {
+            var picker = new ComboBox { ItemsSource = new[] { "Table 1", "Table 2", "Table 3" } };
+            var viewer = new ScrollViewer { Height = 120, Content = picker };
+            var window = new Window
+            {
+                Width = 320,
+                Height = 240,
+                Left = -4000,
+                Top = -4000,
+                ShowInTaskbar = false,
+                Content = viewer,
+            };
+
+            try
+            {
+                // A real drop-down: its items are hosted in the ComboBox's own popup window, which
+                // is why they are not visual descendants of the bracket's ScrollViewer. This needs
+                // a real window to open at all, unlike the other cases here.
+                window.Show();
+                picker.IsDropDownOpen = true;
+                window.Dispatcher.Invoke(() => { }, DispatcherPriority.Background);
+
+                var item = picker.ItemContainerGenerator.ContainerFromIndex(0) as ComboBoxItem;
+                Assert.NotNull(item);
+
+                var click = new BracketTraceClick();
+                click.Press(item, new Point(5, 5), viewer);
+                click.Release(new Point(5, 5), _ => called = true);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.False(called, "Picking a table in the drop-down must not count as a click on the board.");
     }
 
     /// <summary>WPF elements want an STA thread; the test body runs on one and its failure is
