@@ -91,6 +91,53 @@ public class MatchRowViewModelTests
     }
 
     [Fact]
+    public void SelectedTableId_WritesTheMatchAndRaisesThePick()
+    {
+        var match = new Match { Player1EntrantId = Guid.NewGuid(), Player2EntrantId = Guid.NewGuid() };
+        var table = new Table { Label = "Table 2" };
+        var row = new MatchRowViewModel(match, null, new[] { table });
+        var picks = 0;
+        row.TablePicked += (_, _) => picks++;
+
+        row.SelectedTableId = table.Id;
+
+        Assert.Equal(table.Id, match.TableId);
+        Assert.Equal(table.Id, row.SelectedTableId);
+        Assert.Equal(1, picks);
+    }
+
+    [Fact]
+    public void SelectedTableId_RaisesOnlyWhenTheValueActuallyChanges()
+    {
+        var match = new Match { Player1EntrantId = Guid.NewGuid(), Player2EntrantId = Guid.NewGuid() };
+        var table = new Table { Label = "Table 3" };
+        var row = new MatchRowViewModel(match, null, new[] { table });
+        var picks = 0;
+        row.TablePicked += (_, _) => picks++;
+
+        row.SelectedTableId = table.Id;
+        row.SelectedTableId = table.Id;   // e.g. the picker re-resolving after its list was refreshed
+
+        Assert.Equal(1, picks);
+
+        row.SelectedTableId = null;       // clearing the pick is a change, and is saved too
+
+        Assert.Null(match.TableId);
+        Assert.Equal(2, picks);
+    }
+
+    [Fact]
+    public void SetAvailableTables_DropsAPlaceholderSlotToAnEmptyList()
+    {
+        var row = new MatchRowViewModel(Entrant("Alice", 1), Entrant("Bob", 2));
+
+        row.SetAvailableTables(new[] { new Table { Label = "Table 1" } });
+
+        // A slot with no match yet has no picker, so it never advertises tables.
+        Assert.Empty(row.AvailableTables);
+    }
+
+    [Fact]
     public void RunningMatch_ShowsALiveTimerWithNoRecordedPrefix()
     {
         var row = new MatchRowViewModel(new Match

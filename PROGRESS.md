@@ -5,6 +5,28 @@ the top of each section.
 
 ## Current status
 
+v0.66: **a table picked on a bracket box before the round starts is saved the moment it is picked,
+and one table can no longer be handed to two boxes.** Two faults sat behind one complaint. The pick
+only reached the database when Start ran, so reselecting the tournament - which reloads it - threw
+the pick away and the box came back blank; and the picker lists excluded only tables held by a match
+already *in progress*, so every box was offered every table until someone started. The picker's
+`SelectedValue` now binds the row's own `SelectedTableId`, which writes `Match.TableId` and raises
+`TablePicked`; `TournamentStateService` answers by re-reading every picker (the table just taken
+drops out of the other boxes and stays on the box that took it) and saving through
+`TableAssignmentSave` - an awaitable task rather than an `async void` handler, so a test can wait
+for the write. Lists are refreshed in place rather than by rebuilding the round's rows, and the
+refresh skips the box that is still committing its pick: handing that ComboBox a new `ItemsSource`
+inside its own selection change makes it resolve a selection it is in the middle of setting and
+write the half-made state back through the binding, which silently undid the pick and left the box
+blank. A table counts as held while any Scheduled or InProgress match has it, so a pick made before
+the round locks the table for everyone else, and a finished match frees its own. 444 tests green
+(217 Core, 14 Data, 213 App), build clean with 0 warnings; checked end-to-end in the running app on
+**Tri-Cups Fall 2026**: picking Table 1 on the first box then opened the second box's drop-down on
+11 tables (Table 1 gone) and took Table 2, both picks were in `tournaments.db` straight away, and
+both were still on the board after switching to another tournament and back
+(`screenshots/table-pick-saved-v0.66.png`). In-app help and FUNCTIONS.md say the pick saves on pick
+and that tables held by another unfinished match are not offered.
+
 v0.65.2: **the change log no longer mentions the commercial-licensing note.** v0.65.1 removed that
 note from the About box, but the v0.30 entry further down still described the modal as shipping it,
 so the

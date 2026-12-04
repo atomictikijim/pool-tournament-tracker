@@ -98,9 +98,48 @@ public class MatchRowViewModel : ObservableObject
     public bool IsPlayer1Winner => Match?.WinnerEntrantId is not null && Match.WinnerEntrantId == Match.Player1EntrantId;
     public bool IsPlayer2Winner => Match?.WinnerEntrantId is not null && Match.WinnerEntrantId == Match.Player2EntrantId;
 
-    /// <summary>Tables not currently occupied by an in-progress match, for the table-picker
-    /// ComboBox - see TournamentStateService.ComputeAvailableTables.</summary>
-    public IReadOnlyList<Table> AvailableTables { get; }
+    /// <summary>Tables this box may be given, for the table-picker ComboBox - every table no other
+    /// unfinished match already holds, in numerical order. See
+    /// TournamentStateService.ComputeAvailableTables, and SetAvailableTables for how the list is
+    /// kept current while the board is live.</summary>
+    public IReadOnlyList<Table> AvailableTables { get; private set; }
+
+    /// <summary>
+    /// The table picked for this box, bound two-way by the picker (SelectedValuePath="Id"). The pick
+    /// lands on the match at once, so anything that reads the tournament - including a reload from
+    /// the database - sees it, and <see cref="TablePicked"/> tells the service to write it.
+    /// </summary>
+    public Guid? SelectedTableId
+    {
+        get => Match?.TableId;
+        set
+        {
+            if (Match is null || Match.TableId == value)
+            {
+                return;
+            }
+
+            Match.TableId = value;
+            OnPropertyChanged();
+            TablePicked?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Raised once a table has been picked (or cleared) on this box. The pick is already on
+    /// the match, so a handler only has to persist it and keep the other pickers current.</summary>
+    public event EventHandler? TablePicked;
+
+    /// <summary>
+    /// Replaces this box's picker list in place. Deliberately not a rebuild of the board: the list
+    /// changes while the director's picker is still committing the pick that caused it, and tearing
+    /// the rows down at that moment would pull the control out from under them. A placeholder slot
+    /// has no match and never gets a picker, so it keeps an empty list.
+    /// </summary>
+    public void SetAvailableTables(IReadOnlyList<Table> tables)
+    {
+        AvailableTables = Match is null ? Array.Empty<Table>() : tables;
+        OnPropertyChanged(nameof(AvailableTables));
+    }
 
     public int? Player1Seed => Match is not null ? Match.Player1Entrant?.SeedNumber : _placeholderPlayer1?.SeedNumber;
     public int? Player2Seed => Match is not null

@@ -3,6 +3,38 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-04 — A picker must not be refreshed while it is committing the pick
+
+**Issue:** with the pick saving on pick, it still vanished: the box went back to blank, nothing
+reached `tournaments.db`, and the other boxes still offered the table. The pick itself had gone
+through - a status-line probe showed the handler running with the right `TableId` - and then the
+handler's own work undid it. `RefreshAvailableTables` handed the picking box a fresh `ItemsSource`
+from inside the ComboBox's selection change, so WPF re-resolved the selection against the new list
+while the old one was still being committed and wrote that half-made state back through the
+`SelectedValue` binding: `Match.TableId` ended up cleared, or set to an id that matched no item in
+the list, which is exactly what a blank picker looks like.
+
+**Fix:** `RefreshAvailableTables(skip)` leaves the row that raised `TablePicked` out of the
+refresh. It loses nothing - its own table is in its list before and after the pick, only the *other*
+boxes have an entry to drop - and the box still mid-gesture is never touched.
+`TableAssignmentAvailabilityTests` covers the service side (the pick is saved, the other box's list
+drops it); the skip itself is a UI-ordering concern and is asserted there too.
+
+## 2026-12-04 — Pin-AppWindow matches by title, so two instances on screen send clicks to the wrong one
+
+**Issue:** several rounds of "the pick still doesn't save" were really the installed v0.65.2 copy
+being driven. `Pin-AppWindow` takes `-Title`, not `-Handle`, and a PowerShell *function* quietly
+collects unknown named arguments into `$args` rather than failing, so `Pin-AppWindow -Handle $h`
+silently pinned whichever "Pool Tournament Manager" window it found first. Clicks then landed in the
+installed app's memory (by design of v0.65.2 its picks never persist), its board was what got
+screenshotted, and the debug build under test sat behind it - with nothing in the helper complaining.
+
+**Fix:** close every other instance before pinning (`Get-Process PoolTournamentManager.App |
+Stop-Process`) and check the pinned window's owning pid is the process just started. When a
+persistence question is decided from the database, copy `tournaments.db` **and**
+`tournaments.db-wal` at the moment of reading: EF's writes sit in the WAL, and a copy taken before
+the pick reads the old rows.
+
 ## 2026-12-04 — The table picker's drop-down belongs to a different window
 
 **Issue:** picking a table from a match box's drop-down before the round started left the picker

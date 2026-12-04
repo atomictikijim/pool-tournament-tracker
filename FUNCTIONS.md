@@ -264,9 +264,9 @@ date/time is rejected on that row alone with nothing saved.
 
 The **Tables** row along the top shows how many tables you've added (e.g. "Tables: 4").
 Click **Add Table** to add another one on the fly (useful if a table frees up from
-another event, or you under-counted at creation). Assigning a table to a match in the
-bracket/round view below is saved automatically as soon as you start that match — there's
-no separate save step.
+another event, or you under-counted at creation). Picking a table for a match in the
+bracket/round view below is saved the moment you pick it — there's no separate save step,
+and the pick is still there when you come back to the tournament or reopen the app.
 
 ### Reshuffle Bracket
 
@@ -401,9 +401,11 @@ independently.
 To play a match:
 
 1. In the match's box, pick a **table** from the dropdown and click **Start**.
-   - The dropdown only lists tables not currently occupied by another in-progress
-     match, in numerical order (Table 1, Table 2, ...) - a table already in use won't
-     appear until its match finishes.
+   - The dropdown only lists tables no other unfinished match holds, in numerical order
+     (Table 1, Table 2, ...): a table in play is gone until its match finishes, and a
+     table already picked for another match is gone even if that match hasn't started yet.
+   - The pick is saved as soon as you choose it, so it survives reselecting the
+     tournament - you can set tables for a whole round before starting any of them.
    - You can't start a match without picking a table.
 2. While in progress, the box shows the table it is running on, a live running timer
    (mm:ss) and a **Finish** button - so the number at the top of the box, its table and

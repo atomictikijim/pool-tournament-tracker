@@ -114,6 +114,17 @@ public partial class TournamentStateService : ObservableObject
 
     partial void OnShowFinalResultsChanged(bool value) => OnPropertyChanged(nameof(ShowPrizePayoutsPanel));
 
+    /// <summary>The write started by the last table pick, so a caller that needs the pick in the
+    /// database (a test, or anything about to reload the tournament) can await it instead of racing
+    /// the board.</summary>
+    public Task TableAssignmentSave { get; private set; } = Task.CompletedTask;
+
+    /// <summary>Set when writing a table pick failed. The pick is still on the match in memory, so
+    /// the board shows it; this is the only sign the write did not land. Empty after a pick that
+    /// saved.</summary>
+    [ObservableProperty]
+    private string _tableAssignmentError = string.Empty;
+
     private readonly DispatcherTimer _matchTickTimer = new() { Interval = TimeSpan.FromSeconds(1) };
 
     /// <summary>
@@ -251,7 +262,6 @@ public partial class TournamentStateService : ObservableObject
         // tournament.Entrants is always fully loaded (unlike Match.Player1Entrant/Player2Entrant -
         // see FinishMatchAsync's reload comment), so this lookup is reliable with no reload needed.
         var entrantsById = tournament.Entrants.ToDictionary(e => e.Id);
-        var availableTables = ComputeAvailableTables(tournament);
 
         foreach (var group in groups)
         {
@@ -264,8 +274,9 @@ public partial class TournamentStateService : ObservableObject
                     var tableLabel = n.Match?.TableId is { } tableId
                         ? tournament.Tables.FirstOrDefault(t => t.Id == tableId)?.Label
                         : null;
-                    return n.Match is not null
-                        ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem, availableTables)
+                    var row = n.Match is not null
+                        ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem,
+                              ComputeAvailableTables(tournament, n.Match.Id))
                           { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel,
                              NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId }
                         : new MatchRowViewModel(
@@ -274,6 +285,8 @@ public partial class TournamentStateService : ObservableObject
                             tournament.SeedingRatingSystem)
                           { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel,
                              NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId };
+                    row.TablePicked += OnRowTablePicked;
+                    return row;
                 })
                 .ToList();
 
@@ -461,11 +474,15 @@ public partial class TournamentStateService : ObservableObject
             .Where(m => m.RoundNumber is not null)
             .GroupBy(m => m.RoundNumber!.Value)
             .OrderBy(g => g.Key);
-        var availableTables = ComputeAvailableTables(tournament);
-
         foreach (var group in groups)
         {
-            var matchRows = group.Select(m => new MatchRowViewModel(m, tournament.SeedingRatingSystem, availableTables)).ToList();
+            var matchRows = group.Select(m =>
+            {
+                var row = new MatchRowViewModel(m, tournament.SeedingRatingSystem,
+                    ComputeAvailableTables(tournament, m.Id));
+                row.TablePicked += OnRowTablePicked;
+                return row;
+            }).ToList();
             rounds.Add(new RoundGroupViewModel(group.Key, $"Round {group.Key}", matchRows));
         }
 
@@ -545,20 +562,86 @@ public partial class TournamentStateService : ObservableObject
         return roundNumber == maxRoundForSide ? $"{prefix} Final" : $"{prefix} Round {roundNumber}";
     }
 
-    /// <summary>Tables not currently occupied by an in-progress match, in numerical order (by the
-    /// number in each table's "Table N" label) - used to populate each scheduled match's
-    /// table-picker ComboBox so an already-busy table can't be double-booked.</summary>
-    private static List<Table> ComputeAvailableTables(Tournament tournament)
+    /// <summary>
+    /// Tables one match's box may be given, in numerical order (by the number in each table's
+    /// "Table N" label): every table no other unfinished match already holds. Holding a table means
+    /// the one an in-progress match is playing on <em>and</em> the one a scheduled match has been
+    /// picked for before its round started - a pre-start pick used to block nothing, so two boxes
+    /// could be given the same table right up until one of them was started. The row's own table
+    /// stays in its list (that is how its picker shows the pick), and a finished match's table is
+    /// free again.
+    /// </summary>
+    private static List<Table> ComputeAvailableTables(Tournament tournament, Guid? forMatchId)
     {
-        var tablesInUse = tournament.Matches
-            .Where(m => m.Status == MatchStatus.InProgress && m.TableId is not null)
+        var tablesTaken = tournament.Matches
+            .Where(m => m.Id != forMatchId
+                        && m.TableId is { } tableId
+                        && m.Status is MatchStatus.Scheduled or MatchStatus.InProgress)
             .Select(m => m.TableId!.Value)
             .ToHashSet();
         return tournament.Tables
-            .Where(t => !tablesInUse.Contains(t.Id))
+            .Where(t => !tablesTaken.Contains(t.Id))
             .OrderBy(TableLabelNumber)
             .ThenBy(t => t.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
+    }
+
+    /// <summary>
+    /// A table was picked (or cleared) on a box. The pick goes to the database at once: saving it
+    /// only when the match started meant a pick made before the round started was lost the moment
+    /// the tournament was reloaded - reselecting it in the list, or closing and reopening the app.
+    /// Every picker is then re-read in place, because the table just taken has to drop out of the
+    /// other boxes and stay on the one that took it.
+    /// </summary>
+    private void OnRowTablePicked(object? sender, EventArgs e)
+    {
+        // The box that is still committing the pick keeps its own list: handing its ComboBox a
+        // fresh ItemsSource from inside its own selection change makes it re-resolve the selection
+        // and write that half-made state straight back through the binding, undoing the pick the
+        // director just made. It loses nothing by being skipped - its own table is in the list
+        // either way; only the other boxes have one to drop.
+        RefreshAvailableTables(sender as MatchRowViewModel);
+        TableAssignmentSave = SaveTableAssignmentAsync();
+    }
+
+    /// <summary>
+    /// Re-reads every box's picker list from the tournament - after a pick, the table just taken
+    /// drops out of every other box. Rows are updated in place rather than rebuilt, so a picker is
+    /// never torn down under the director's hands; <paramref name="skip"/> leaves out the one box
+    /// whose own ComboBox is mid-pick (see OnRowTablePicked).
+    /// </summary>
+    public void RefreshAvailableTables(MatchRowViewModel? skip = null)
+    {
+        var tournament = ActiveTournament;
+        if (tournament is null)
+        {
+            return;
+        }
+
+        foreach (var row in Rounds.SelectMany(r => r.Matches))
+        {
+            if (ReferenceEquals(row, skip))
+            {
+                continue;
+            }
+
+            row.SetAvailableTables(ComputeAvailableTables(tournament, row.Match?.Id));
+        }
+    }
+
+    private async Task SaveTableAssignmentAsync()
+    {
+        try
+        {
+            await _tournamentRepository.SaveChangesAsync();
+            TableAssignmentError = string.Empty;
+        }
+        catch (Exception ex)
+        {
+            // The pick is still on the match in memory, so the board keeps showing it - this is the
+            // only sign it did not reach the database, and the tab puts it on its status line.
+            TableAssignmentError = $"Could not save that table assignment: {ex.Message}";
+        }
     }
 
     /// <summary>Extracts the numeric part of a table label (e.g. "Table 12" -> 12) so tables sort

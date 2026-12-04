@@ -107,7 +107,7 @@
                         <ComboBox Grid.Column="0" Margin="0,0,6,0"
                                   ItemsSource="{Binding AvailableTables}"
                                   SelectedValuePath="Id" DisplayMemberPath="Label"
-                                  SelectedValue="{Binding Match.TableId}" />
+                                  SelectedValue="{Binding SelectedTableId}" />
                         <Button Grid.Column="1" Content="Start"
                                 Command="{Binding DataContext.StartMatchCommand, ElementName=TournamentRoot}"
                                 CommandParameter="{Binding}" Padding="8,2" />

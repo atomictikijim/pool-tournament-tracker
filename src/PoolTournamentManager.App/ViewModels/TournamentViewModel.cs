@@ -688,6 +688,15 @@ public partial class TournamentViewModel : ObservableObject
         {
             RebuildBracket();
         }
+
+        // A table picked on a box saves itself (see TournamentStateService.OnRowTablePicked); the
+        // board keeps showing the pick either way, so the status line is the director's only sign
+        // that the write did not land.
+        if (e.PropertyName == nameof(TournamentStateService.TableAssignmentError)
+            && State.TableAssignmentError.Length > 0)
+        {
+            StatusMessage = State.TableAssignmentError;
+        }
     }
 
     private Guid? _tracedNodeId;
