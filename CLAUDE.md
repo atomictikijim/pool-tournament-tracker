@@ -101,6 +101,8 @@ Rules for any screenshot/click automation (PowerShell or otherwise):
 
 - Call `SetProcessDPIAware()` **first**, before any GDI or cursor call, in *every* process/
   tool-call that captures or clicks — so capture and cursor share one physical-pixel space.
+  Dot-sourcing `.claude/skills/run-app/scripts/Pin-AppWindow.ps1` does that (and its one
+  `Add-Type`) at load, so use the script rather than declaring either yourself.
 - Find the window by **title**, not by `MainWindowHandle`: `(Get-Process PoolTournamentManager
   .App).MainWindowHandle` returns the process's first visible, unowned top-level window, which is
   the **Display** window once it is open — so "pin the main window" then moves the second screen.
@@ -120,6 +122,12 @@ Rules for any screenshot/click automation (PowerShell or otherwise):
   after the rect takes and before it returns, so a batch can click straight after it — only a
   hand-rolled pin needs a pause of its own. Where a click is meant to change what is on screen,
   confirm the change instead of assuming it landed.
+- Send clicks through `Invoke-AppClick <pinned window> <x> <y>` from that same script: pass the
+  object `Pin-AppWindow` returned plus the pixel you measured on that window's 1:1 screenshot. It
+  moves the cursor to `Left + x, Top + y` and clicks, and it **throws if the point falls outside
+  that window**, which is what catches a screen coordinate passed by mistake or a point measured on
+  the other window. Don't paste an `Add-Type`/`mouse_event` block into a check — the script holds
+  the only one.
 - Keep the window topmost across the click (don't drop to HWND_NOTOPMOST between capture and
   click, or another window steals the foreground).
 - For a native modal (e.g. a `MessageBox`) that isn't the pinned window, capture the full
@@ -147,8 +155,9 @@ cost to minimize, not a free action:
 - **Take one screenshot at the end of a batch**, not after every intermediate click, unless you
   actually need to *see* an intermediate state to decide the next action (e.g. confirming a
   dropdown opened before you can know where its items landed).
-- **Reuse one `Add-Type` per tool call** for all the click/screenshot helpers that batch needs,
-  instead of separate tool calls each defining their own copy.
+- **Dot-source `Pin-AppWindow.ps1` once per tool call and share its pin/click helpers** across
+  that whole batch, instead of separate tool calls each pasting their own `Add-Type`/`mouse_event`
+  copy. Add only the screenshot `Add-Type -AssemblyName System.Drawing` the batch needs.
 - Only fall back to one-action-per-tool-call when a step is genuinely unpredictable ahead of time
   (a modal whose exact layout you haven't seen yet, a value you must read off screen before
   deciding where to click next) — otherwise, script the whole test end-to-end and let it run.
