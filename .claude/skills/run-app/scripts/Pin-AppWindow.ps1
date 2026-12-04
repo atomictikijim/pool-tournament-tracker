@@ -5,9 +5,11 @@
 #   # screenshot $main.Left,$main.Top,$main.Width,$main.Height at 1:1, then a click at
 #   # (screenshot x + $main.Left, screenshot y + $main.Top) in physical pixels
 #
-# Why (NOTES.md, "Driving the app with synthetic mouse clicks" -> the 2026-12-04 addendum):
+# Why (NOTES.md, "Driving the app with synthetic mouse clicks" -> the 2026-12-04 addenda):
 # MainWindowHandle can answer with the Display window, a move can silently not take, and the pin is
 # the origin every click is computed from - so match the exact title, restore first, verify the rect.
+# The function then waits a moment: a click fired right after the pin was swallowed by the window
+# still settling, so the settle belongs here rather than in every caller.
 #
 # Load-time side effects are deliberate and kept to two: SetProcessDPIAware() (it must run before any
 # GDI/cursor call in the process, which is why it is not inside a function) and one Add-Type.
@@ -83,8 +85,8 @@ function Get-AppWindowHandle {
     return $match.Handle
 }
 
-# Restore -> move -> topmost, then read the rect back and throw if it did not take. Returns the rect
-# the caller should capture and compute clicks from.
+# Restore -> move -> topmost, read the rect back and throw if it did not take, then let the window
+# settle so the next click lands. Returns the rect the caller should capture and compute clicks from.
 function Pin-AppWindow {
     param(
         [string]$Title = $script:PtmMainWindowTitle,
@@ -121,6 +123,11 @@ function Pin-AppWindow {
                    "than reading coordinates off the intended rect."
         throw $message
     }
+
+    # The rect can be right before the window is ready to route input: a click fired in the same breath
+    # as the pin was swallowed and landed on the old tab (NOTES.md addendum 2). Settle here so a check
+    # cannot forget it.
+    Start-Sleep -Milliseconds 1000
 
     return [pscustomobject]@{
         Handle = $hWnd

@@ -60,7 +60,8 @@ not take**, since the pin is the origin every click is computed from.
 It also calls `SetProcessDPIAware()` on load, which must happen before any GDI/cursor call in the
 process — so dot-source it in *every* capture/click call, not only the first. A title miss names
 the app's own windows and a count only, never the user's desktop; `Get-AppWindowTitle` is there
-when you deliberately want the list.
+when you deliberately want the list. Once the rect has taken, the pin waits about a second before
+returning, so a click straight after it is safe — no pause of your own needed.
 
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 
@@ -78,13 +79,12 @@ Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
    too-fast retry can race a second `SaveChangesAsync` on the non-thread-safe `DbContext`
    (this produced a scary-but-spurious FOREIGN KEY crash once — it was not a real defect).
 
-3. **The first click right after the pin can be swallowed.** Pinning a freshly launched window
-   with `Pin-AppWindow` and clicking in the same breath lost the click: the pin had taken exactly
-   (`GetWindowRect` read `26,26 1200x700`), yet the app stayed on the Players tab, so the next click
-   landed on an unrelated control and the Display window never opened — a whole check ended in a
-   retry. Sleep about a second after `Pin-AppWindow` before the batch's first click, and where a
-   click is meant to change what is on screen, capture the rect afterwards and confirm the change
-   instead of assuming it landed.
+3. **A click fired in the same breath as the pin used to be swallowed.** A live check pinned a
+   freshly launched window and clicked immediately: the pin had taken exactly (`GetWindowRect` read
+   `26,26 1200x700`), yet the app stayed on the Players tab, the Display window never opened, and the
+   check needed a retry. `Pin-AppWindow` now waits about a second after the rect takes, so the
+   batch's first click is safe; if you ever pin by hand, add that pause yourself. Either way, where a
+   click is meant to change what is on screen, confirm the change instead of assuming it landed.
 
 4. **Verify behavior, not just appearance.** For every version bump the change log records
    an end-to-end manual verification. Match that bar: actually create/play a tournament,
