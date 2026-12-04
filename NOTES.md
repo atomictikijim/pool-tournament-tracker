@@ -633,29 +633,45 @@ misses. (2) `ShowWindow(h, SW_RESTORE)` and foreground-stealing by other windows
 resizing the app between capturing and clicking, and multi-monitor virtual-screen offsets made
 absolute coordinates unstable.
 
-**Fix:** In every PowerShell tool call that captures or clicks, call `SetProcessDPIAware()` **first**
-(before any GDI/cursor call) so capture and cursor share the physical-pixel space. Then pin the app
-window once with `MoveWindow(h, 0, 0, W, H, true)` + `SetWindowPos(h, HWND_TOPMOST, …, SWP_NOMOVE|
-SWP_NOSIZE)`, capture that exact rect at 1:1, and compute click coordinates directly from that
-screenshot. Keep it topmost across the click (don't drop to `HWND_NOTOPMOST` between capture and
-click, or another window reclaims the front). For a native modal (MessageBox) that isn't the pinned
-window, capture the full virtual screen and scale the displayed-image coordinates by the physical/
-displayed ratio shown in the image note. This got New Player → validate → save → confirm-delete
-clicking reliably. General lesson: for this app, coordinate clicks are fine but only after
-DPI-awareness + a one-time window pin; re-`ShowWindow`-ing every step just moves the target.
+**Fix:** Every PowerShell tool call that captures or clicks calls `SetProcessDPIAware()` **first**
+(before any GDI/cursor call) so capture and cursor share the physical-pixel space; the window is
+pinned once — restored, moved to a known rect, the rect read back, kept topmost — and click
+coordinates come straight off a 1:1 capture of that same rect. For a native modal (MessageBox) that
+isn't the pinned window, capture the full virtual screen and scale the displayed-image coordinates
+by the physical/displayed ratio shown in the image note. This got New Player → validate → save →
+confirm-delete clicking reliably. General lesson: for this app, coordinate clicks are fine but only
+after DPI-awareness + a one-time window pin; re-`ShowWindow`-ing every step just moves the target.
+
+All of that now lives in `.claude/skills/run-app/scripts/Pin-AppWindow.ps1` (`Pin-AppWindow`,
+`Save-AppWindowScreenshot`, `Invoke-AppClick`), so a check calls the helpers instead of writing the
+`Add-Type`, `SetCursorPos`/`mouse_event` and `CopyFromScreen` calls itself.
 
 **Instructions (do this every time you drive the app with clicks/screenshots):**
 
-1. In *every* PowerShell (or other) call that captures or clicks, call `SetProcessDPIAware()`
-   **before any GDI/cursor call** — capture and cursor must share the physical-pixel space.
-2. Pin the window once: restore it if needed (`ShowWindow(h, SW_RESTORE)`), then `MoveWindow(h, 0,
-   0, W, H, true)` — checking `GetWindowRect` afterward, see the 2026-12-04 entry below — then
-   `SetWindowPos(h, HWND_TOPMOST, 0,0,0,0, SWP_NOMOVE|SWP_NOSIZE)`. Do NOT re-`ShowWindow`/restore on
-   later steps.
-3. Capture that exact window rect at 1:1 and read click coordinates directly off the screenshot.
-4. Keep it topmost through the click (don't switch to HWND_NOTOPMOST between capture and click).
-5. For a native modal (MessageBox) not covered by the pinned rect, capture the full virtual
-   screen and scale displayed-image coordinates by the physical/displayed ratio.
+Dot-source the script in every call that captures or clicks and use its three helpers; the script
+holds the DPI call, the one `Add-Type`, and the cursor/capture code, so a check has none of its own:
+
+```powershell
+. "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
+$main = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
+Save-AppWindowScreenshot $main 'screenshots\.tmp-check\main-before.png'   # 1:1, physical pixels
+Invoke-AppClick $main 198 114                                             # pixel read off that image
+```
+
+1. `Pin-AppWindow` restores the window, moves it, reads `GetWindowRect` back, throws if the pin did
+   not take, and waits about a second before returning so the batch's first click is routed — pin
+   once per window and do NOT re-`ShowWindow`/restore on later steps.
+2. `Save-AppWindowScreenshot` captures the pinned rect at 1:1 in physical pixels (the dot-source made
+   the process DPI-aware), creates the target folder, and throws if the window moved or resized since
+   the pin.
+3. `Invoke-AppClick` takes the pinned object plus a pixel from that image and clicks at
+   `Left + x, Top + y`; it throws if the point is outside the window, which catches a screen
+   coordinate or a point measured on the other window.
+4. Keep the window topmost through the click — the pin sets it; don't switch to HWND_NOTOPMOST
+   between capture and click.
+5. For a native modal (MessageBox) not covered by a pinned rect, capture the full virtual
+   screen and scale displayed-image coordinates by the physical/displayed ratio — the helpers only
+   cover a pinned window.
 6. Remember TabControl tab-page content is invisible to UI Automation, so coordinate clicks are
    the only path for on-tab controls — which is why steps 1–4 are mandatory, not optional.
 
@@ -683,7 +699,7 @@ handle* rather than the coordinates, so both traps are worth knowing before the 
   The sequence that actually moved it: `ShowWindow(h, 9)` (`SW_RESTORE`) *once*, then
   `SetWindowPos(h, HWND_TOPMOST, x, y, w, h, SWP_NOZORDER)`; read the rect back to confirm before
   clicking. (Still don't re-`ShowWindow` between steps — the restore belongs to the one-time pin,
-  not to each click.)
+  not to each click. `Pin-AppWindow` is exactly this sequence.)
 
 General lesson: when a click lands somewhere unrelated and the coordinates were read off a fresh
 screenshot, suspect the window identity and its real rect before the arithmetic. Log the title and
