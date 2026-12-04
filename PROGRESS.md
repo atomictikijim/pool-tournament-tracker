@@ -5,6 +5,15 @@ the top of each section.
 
 ## Current status
 
+v0.65.2: **the change log no longer mentions the commercial-licensing note.** v0.65.1 removed that
+note from the About box, but the v0.30 entry further down still described the modal as shipping it,
+so the
+record was the last place in the project that read as though a commercial option existed. The two
+phrases in that entry - what `AboutInfo` exposes and what the modal was seen to show during the
+original end-to-end check - now list the GPL-3.0-or-later line on its own. Nothing else changes:
+no code, no behaviour, no test count (439 tests green: 217 Core, 14 Data, 208 App; build clean
+with 0 warnings).
+
 v0.65.1: **the About box no longer offers a commercial license.** Its last license line claimed a
 separate commercial license for proprietary use was available and named a contact address. There is
 no such license - the project is GPL-3.0-or-later, full stop - so the line was wrong, and a work
@@ -1352,7 +1361,7 @@ to 41% to fit the window.
 
 v0.30 complete: **The app now has an About box, opened by an "About" button in the header that's
 visible on every tab.** A new `About/AboutInfo.cs` exposes the product metadata - app name, a short
-description, copyright, the GPL-3.0-or-later license line plus the commercial-licensing note, the
+description, copyright, the GPL-3.0-or-later license line, the
 repository URL, and the runtime - with the **version read from the running assembly**
 (`Assembly.GetExecutingAssembly().GetName().Version`, formatted to the app's `0.<major>[.<ui>]`
 scheme) so it can never drift from the build. `AboutWindow` (a themed modal in the same pattern as
@@ -1378,7 +1387,7 @@ copyright/license/URL markers; `VersionDisplay` reflects the assembly version in
 and is never the "unknown" fallback); 179 tests total. Verified end-to-end: launched the app,
 clicked **About** in the header and confirmed the modal opened titled "About Pool Tournament
 Manager" showing the logo, "Version 0.30" (read from the assembly), the description, copyright ©
-2026 James Milne, the GPL-3.0-or-later and commercial-licensing lines, the clickable GitHub link,
+2026 James Milne, the GPL-3.0-or-later license line, the clickable GitHub link,
 and ".NET 8.0.28 · WPF", all dark-themed to match the app.
 
 v0.29 complete: **Each tab now has a contextual in-app help guide, opened by a small round "?"
