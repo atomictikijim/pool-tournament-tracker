@@ -47,7 +47,9 @@ hand-roll the lookup:
 . "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
 $main    = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
 $display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 40
-# capture each window's exact rect at 1:1 and click at (screenshot x + Left, screenshot y + Top)
+# capture each window's exact rect at 1:1, then click what you measured, window-relative:
+Invoke-AppClick $main 198 114        # Tournament tab
+Invoke-AppClick $main 598 153        # "Open Display Window" button
 ```
 
 It encodes both traps this repo has lost clicks to (NOTES.md, the 2026-12-04 addendum under
@@ -62,6 +64,13 @@ process — so dot-source it in *every* capture/click call, not only the first. 
 the app's own windows and a count only, never the user's desktop; `Get-AppWindowTitle` is there
 when you deliberately want the list. Once the rect has taken, the pin waits about a second before
 returning, so a click straight after it is safe — no pause of your own needed.
+
+Clicks go through `Invoke-AppClick <pinned window> <x> <y>`: pass the object the pin returned and the
+pixel you measured on that window's screenshot, so the pin's rect is the origin. Dot-sourcing already
+made the process DPI-aware, so the cursor lands in the screenshot's physical pixels. It **throws if the
+point is outside that window**, which is what catches a screen coordinate passed by mistake, or a point
+measured on the Display but clicked on the main window. Do not paste an `Add-Type`/`mouse_event` block
+into a check — the script holds the only one.
 
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 

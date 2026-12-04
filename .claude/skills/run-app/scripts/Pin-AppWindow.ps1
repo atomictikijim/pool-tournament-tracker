@@ -2,14 +2,16 @@
 #
 #   . "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
 #   $main = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
-#   # screenshot $main.Left,$main.Top,$main.Width,$main.Height at 1:1, then a click at
-#   # (screenshot x + $main.Left, screenshot y + $main.Top) in physical pixels
+#   # screenshot $main.Left,$main.Top,$main.Width,$main.Height at 1:1, then click the pixel you
+#   # measured on it, window-relative:
+#   Invoke-AppClick $main 198 114
 #
 # Why (NOTES.md, "Driving the app with synthetic mouse clicks" -> the 2026-12-04 addenda):
 # MainWindowHandle can answer with the Display window, a move can silently not take, and the pin is
 # the origin every click is computed from - so match the exact title, restore first, verify the rect.
 # The function then waits a moment: a click fired right after the pin was swallowed by the window
-# still settling, so the settle belongs here rather than in every caller.
+# still settling, so the settle belongs here rather than in every caller. Clicks use the pinned
+# object as their origin for the same reason, so a check never pastes its own Add-Type/mouse_event.
 #
 # Load-time side effects are deliberate and kept to two: SetProcessDPIAware() (it must run before any
 # GDI/cursor call in the process, which is why it is not inside a function) and one Add-Type.
@@ -31,6 +33,8 @@ public static class PtmWindowApi
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
     [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr insertAfter, int x, int y, int width, int height, uint flags);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr hWnd, out RECT rect);
+    [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, uint data, IntPtr extraInfo);
 
     [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left; public int Top; public int Right; public int Bottom; }
 }
@@ -137,4 +141,35 @@ function Pin-AppWindow {
         Width  = $actualWidth
         Height = $actualHeight
     }
+}
+
+# Click at a point on a pinned window, given the pixel you measured on its 1:1 screenshot. The pin
+# object is the origin, so a click cannot drift from the rect the screenshot came from; a point
+# outside that rect throws instead of clicking whatever else is at those screen coordinates (which
+# is what a screen coordinate, or a point from the other window, would otherwise hit).
+function Invoke-AppClick {
+    param(
+        [Parameter(Mandatory = $true)][pscustomobject]$Window,
+        [Parameter(Mandatory = $true)][int]$X,
+        [Parameter(Mandatory = $true)][int]$Y
+    )
+
+    if ($X -lt 0 -or $Y -lt 0 -or $X -ge $Window.Width -or $Y -ge $Window.Height) {
+        $message = "Click $X,$Y is outside pinned '$($Window.Title)' ($($Window.Width)x$($Window.Height)). " +
+                   "Pass the screenshot pixel measured from the window's top-left, not a screen coordinate."
+        throw $message
+    }
+
+    # Dot-sourcing made this process DPI-aware, so the cursor moves in the screenshot's physical
+    # pixels and the window's rect is the only offset needed.
+    $screenX = $Window.Left + $X
+    $screenY = $Window.Top + $Y
+    if (-not [PtmWindowApi]::SetCursorPos($screenX, $screenY)) {
+        throw "Could not move the cursor to $screenX,$screenY."
+    }
+    [PtmWindowApi]::mouse_event(0x0002, 0, 0, 0, [IntPtr]::Zero)   # LEFTDOWN
+    Start-Sleep -Milliseconds 40
+    [PtmWindowApi]::mouse_event(0x0004, 0, 0, 0, [IntPtr]::Zero)   # LEFTUP
+
+    return [pscustomobject]@{ X = $screenX; Y = $screenY }
 }
