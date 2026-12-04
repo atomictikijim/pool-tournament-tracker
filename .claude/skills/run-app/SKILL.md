@@ -37,6 +37,36 @@ migrated to head automatically — you do NOT need to apply migrations by hand b
 
 ## Driving the UI to verify (READ THIS before automating clicks)
 
+### Pin the window first, with the script
+
+Before any click or screenshot, dot-source
+[scripts/Pin-AppWindow.ps1](scripts/Pin-AppWindow.ps1) and pin each window you need — do not
+hand-roll the lookup:
+
+```powershell
+. "<repo>\.claude\skills\run-app\scripts\Pin-AppWindow.ps1"
+$main    = Pin-AppWindow -Title 'Pool Tournament Manager' -Width 1200 -Height 700
+$display = Pin-AppWindow -Title 'Pool Tournament Manager - Display' -X 1400 -Y 40
+# capture each window's exact rect at 1:1 and click at (screenshot x + Left, screenshot y + Top)
+```
+
+It contains both traps this repo has already lost clicks to, so the next check calls it instead
+of re-deriving them (background: NOTES.md, the 2026-12-04 addendum under "Driving the app with
+synthetic mouse clicks"):
+
+- It finds the window with `EnumWindows` + `GetWindowText` on an **exact title**, because
+  `(Get-Process PoolTournamentManager.App).MainWindowHandle` returns the process's first visible,
+  unowned top-level window — the **Display** window, once it is open — so "pin the main window"
+  otherwise moves the second screen instead.
+- It runs `ShowWindow(SW_RESTORE)` before `SetWindowPos`, because `MoveWindow` can return while
+  changing nothing, then reads `GetWindowRect` back and **throws if the pin did not take** — the
+  pin is the origin every click is computed from, so a silent miss must fail loudly.
+
+Loading the script also calls `SetProcessDPIAware()`, which is required before any GDI/cursor call
+in that process — so dot-source it in *every* PowerShell call that captures or clicks, not only
+the first. `Get-AppWindowTitle` lists the visible top-level titles when a match fails or when you
+suspect the app opened an unexpected window.
+
 Prior sessions hit real, time-wasting traps here — all documented in NOTES.md:
 
 1. **TabControl content is invisible to UI Automation.** After the custom `TabControl`
