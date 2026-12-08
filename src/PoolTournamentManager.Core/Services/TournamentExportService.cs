@@ -163,6 +163,39 @@ public static class TournamentExportService
         }
     }
 
+    /// <summary>
+    /// What each table did, as a table: matches run, average match length in whole minutes, and how
+    /// many of its matches had their result reopened. Null when the tournament has no tables or has
+    /// not finished a match on one yet - there is nothing to report before a match has been played,
+    /// and a sheet of zeros would read as a broken export.
+    /// </summary>
+    public static ExportTable? TableHistory(Tournament tournament)
+    {
+        if (tournament.Tables.Count == 0)
+        {
+            return null;
+        }
+
+        var history = TableHistoryService.Build(tournament);
+        if (!history.Any(table => table.MatchesRun > 0))
+        {
+            return null;
+        }
+
+        return new ExportTable(
+            "Table history",
+            new[] { "Table", "Matches run", "Average (min)", "Disputes" },
+            history.Select(table => (IReadOnlyList<string>)new[]
+            {
+                table.TableLabel,
+                table.MatchesRun.ToString(CultureInfo.InvariantCulture),
+                table.AverageDuration is { } average
+                    ? Math.Max(1, (int)Math.Round(average.TotalMinutes)).ToString(CultureInfo.InvariantCulture)
+                    : string.Empty,
+                table.Disputes.ToString(CultureInfo.InvariantCulture)
+            }).ToList());
+    }
+
     /// <summary>The export page's header for a tournament and the sections chosen for it.</summary>
     public static TournamentExportDocument BuildDocument(
         Tournament tournament,

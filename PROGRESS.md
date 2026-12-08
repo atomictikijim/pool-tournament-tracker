@@ -5,6 +5,37 @@ the top of each section.
 
 ## Current status
 
+v0.77: **the export can say what each table actually did.**
+
+A finished match keeps the table it played on, but nothing read that back: after the event there was
+no answer to "how many matches did Table 4 get through, and where were the slow ones?". **Table
+history** is a fourth Export section: one row per table with the matches it ran, its average match
+length in whole minutes, and how many of its matches had their result reopened.
+
+The numbers come from `Match.TableId` and the matches' own start and finish times - no new store, no
+recomputation of anything a panel already shows. The average uses the same rule as the PACE
+projection (`TournamentPaceService.MinimumCountedDuration`): completed played matches only, so a
+forfeit (which never went on a table) and a match stopped seconds after it started cannot make a
+table look faster than it is. A table that ran nothing is still listed with a blank average, and
+tables sort in board order - Table 2 before Table 10 - because that is how a director reads the room.
+
+**Disputes needed one piece of data that did not exist.** Reopening a result keeps its score and
+timestamps, so after a correction the match is indistinguishable from one that was never questioned.
+`Match.ReopenCount` (new column, migration `AddMatchReopenCount`) is incremented by
+`BracketGenerationService.ReopenMatch`, so the count survives the reload and the history can report
+it. A match counts once however many times it was reopened - the question is whether the result was
+challenged, not how many attempts the correction took. In the export the section is greyed out with
+a reason until a match has been played on a table, and in a CSV export it writes
+`...-table-history.csv` beside the other sections.
+
+574 tests green (273 Core, 21 Data, 280 App; 12 new), build clean with 0 warnings, version stamps
+agree at 0.77. The dialog was rendered off-screen from the real `ExportWindow` (the harness approach
+in NOTES.md): on the 8-player event with one finished match on Table 1, Table history is the only
+section offered - ticked, with the other three greyed and their hints in place - and Export is
+enabled; on the event with nothing played it is greyed with "Table history appears once a match has
+been played on a table." The extra row fits without pushing the buttons off, because the dialog is
+`SizeToContent` height.
+
 v0.76: **the Display tells the room who's next, not just who's on a table.**
 
 Now Playing answers "what is being played" - but a table with nothing on it just reads "Open", so
@@ -2095,8 +2126,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Next Up on the bracket Display** (done in v0.76): a strip of the matches ready to start, in
   play (or printed match-number) order with round and picked table, capped at six with an "and N more"
   count.
-- [ ] **Per-table history** - matches run, average duration, disputes - from `Match.TableId`, which is
-  already kept after a match finishes.
+- [x] **Per-table history** (done in v0.77): an Export section listing each table's matches run,
+  average match length and reopened (disputed) results, from `Match.TableId` and the new
+  `Match.ReopenCount`.
 - [ ] **Cross-tournament player history** (season standings, head-to-head, attendance) as a Players-tab
   drill-down; the data is in `TournamentEntrant` and the Match rows today.
 - [ ] **Lock a completed tournament** against edits until it is explicitly unlocked.

@@ -40,6 +40,11 @@
         <TextBlock Text="{Binding RoundSheetHint}" FontSize="11" Margin="20,0,0,10"
                    Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
 
+        <CheckBox Content="Table history" IsChecked="{Binding ExportTableHistory}"
+                  IsEnabled="{Binding HasTableHistory}" Margin="0,0,0,2" />
+        <TextBlock Text="{Binding TableHistoryHint}" FontSize="11" Margin="20,0,0,10"
+                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+
         <TextBlock Text="Format" FontWeight="Bold" Margin="0,4,0,6" />
         <RadioButton GroupName="ExportFormat" Content="Web page (printable)"
                      IsChecked="{Binding IsHtmlSelected}" Margin="0,0,0,2" />

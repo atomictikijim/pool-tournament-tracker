@@ -944,6 +944,9 @@ public class BracketGenerationService
 
         match.WinnerEntrantId = null;
         match.Status = MatchStatus.InProgress;
+        // The score and times are kept, so after the correction this match is indistinguishable from
+        // one that was never touched - the count is what lets the table history report it as disputed.
+        match.ReopenCount++;
         // Reopening is how a forfeit is undone: putting the match back in play clears the walkover
         // marker, so the box reads as a normal match waiting for its scores again.
         match.IsForfeit = false;

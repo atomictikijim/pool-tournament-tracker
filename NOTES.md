@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — a reopened result leaves no trace, so the table history needed a counter
+
+**Issue:** the item was "per-table history - matches run, average duration, disputes - from
+`Match.TableId`", and the first two fall out of the stored rows. The third does not: `ReopenMatch`
+keeps the score and the timestamps on purpose (a correction is not a replay), and it clears
+`IsForfeit`. After the corrected Finish the match is a normal Completed row, so no query can tell it
+from one that was never questioned.
+
+**Fix:** `Match.ReopenCount`, incremented in `BracketGenerationService.ReopenMatch` and mapped by EF
+as a plain int (migration `AddMatchReopenCount`, default 0 for every existing row - an old database
+simply reports no disputes, which is honest, because no earlier reopen was recorded). The table
+history counts a match once if the count is above zero.
+
+**Gotcha found by the new persistence test:** while a match is open for correction it is
+`InProgress`, not `Completed`, so a history built at that moment does not count it yet. That is the
+right rule - the result is not settled - but it is why the Data test has to re-Finish before it can
+assert a dispute.
+
+**Average rule:** reused `TournamentPaceService.MinimumCountedDuration` rather than a second
+threshold, so the export and the PACE line cannot disagree about what a match length is.
+
 ## 2026-12-08 — "Next up" is the ready match, not the next box
 
 **Issue:** the Display's Now Playing board answers what is on a table; a table with nothing on it just

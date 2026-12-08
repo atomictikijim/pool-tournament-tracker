@@ -692,6 +692,13 @@ the reason:
 - **Round table sheet** — the round being played, match by match: its number, who
   plays, the table it is on, and whether it is still to play or in progress. Available
   while the round has something left to play. This is the sheet to print for the room.
+- **Table history** — what each table did in the event: how many matches it ran, its
+  average match length in whole minutes, and how many of its matches had their result
+  reopened to correct it (counted as a dispute). It reads the table every finished match
+  keeps, and measures length by the same rule as the PACE projection, so a forfeit or a
+  match stopped seconds after it started does not drag the average down. A match counts as
+  one dispute however many times it was reopened. Available once a match has been played
+  on a table; a table that has run nothing is still listed, with a blank average.
 
 Then pick a format:
 
@@ -702,7 +709,8 @@ Then pick a format:
   hint line.
 - **CSV (spreadsheet)** writes one `.csv` file per ticked section, beside the file you
   choose and named after it — `...-final-results.csv`, `...-standings.csv`,
-  `...-round-sheet.csv` — so a spreadsheet opens each one as its own table instead of
+  `...-round-sheet.csv`, `...-table-history.csv` — so a spreadsheet opens each one as
+  its own table instead of
   three tables crammed into one sheet. The files are UTF-8 with a byte-order mark (Excel
   reads accented names correctly) and any cell containing a comma or quote is quoted the
   standard way.

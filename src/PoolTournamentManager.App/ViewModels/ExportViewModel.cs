@@ -39,10 +39,12 @@ public sealed partial class ExportViewModel : ObservableObject
         FinalResultsTable = TournamentExportService.FinalResults(tournament);
         StandingsTable = TournamentExportService.Standings(tournament);
         RoundSheetTable = BuildRoundSheetTable(roundSheet);
+        TableHistoryTable = TournamentExportService.TableHistory(tournament);
 
         _exportFinalResults = FinalResultsTable is not null;
         _exportStandings = StandingsTable is not null;
         _exportRoundSheet = RoundSheetTable is not null;
+        _exportTableHistory = TableHistoryTable is not null;
     }
 
     public string TournamentName => _tournament.Name;
@@ -59,11 +61,16 @@ public sealed partial class ExportViewModel : ObservableObject
 
     public ExportTable? RoundSheetTable { get; }
 
+    /// <summary>What each table ran, its average match length and its reopened results.</summary>
+    public ExportTable? TableHistoryTable { get; }
+
     public bool HasFinalResults => FinalResultsTable is not null;
 
     public bool HasStandings => StandingsTable is not null;
 
     public bool HasRoundSheet => RoundSheetTable is not null;
+
+    public bool HasTableHistory => TableHistoryTable is not null;
 
     /// <summary>Why "Final results" is greyed out, or empty when it is available.</summary>
     public string FinalResultsHint => HasFinalResults
@@ -78,6 +85,12 @@ public sealed partial class ExportViewModel : ObservableObject
         ? string.Empty
         : "There is no round left to play on the board.";
 
+    public string TableHistoryHint => HasTableHistory
+        ? string.Empty
+        : _tournament.Tables.Count == 0
+            ? "This tournament has no tables."
+            : "Table history appears once a match has been played on a table.";
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _exportFinalResults;
@@ -89,6 +102,10 @@ public sealed partial class ExportViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _exportRoundSheet;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanExport))]
+    private bool _exportTableHistory;
 
     [ObservableProperty]
     private ExportFormat _selectedFormat = ExportFormat.Html;
@@ -131,7 +148,8 @@ public sealed partial class ExportViewModel : ObservableObject
     public bool CanExport =>
         (ExportFinalResults && HasFinalResults)
         || (ExportStandings && HasStandings)
-        || (ExportRoundSheet && HasRoundSheet);
+        || (ExportRoundSheet && HasRoundSheet)
+        || (ExportTableHistory && HasTableHistory);
 
     /// <summary>The name the save dialog starts from: the tournament and its event date.</summary>
     public string DefaultFileName => TournamentExportService.DefaultFileName(
@@ -206,6 +224,11 @@ public sealed partial class ExportViewModel : ObservableObject
         if (ExportRoundSheet && RoundSheetTable is { } sheet)
         {
             tables.Add(("round-sheet", sheet));
+        }
+
+        if (ExportTableHistory && TableHistoryTable is { } history)
+        {
+            tables.Add(("table-history", history));
         }
 
         return tables;

@@ -206,6 +206,9 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Property<int?>("Player2Score")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int>("ReopenCount")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("RoundNumber")
                         .HasColumnType("INTEGER");
 

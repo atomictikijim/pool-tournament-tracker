@@ -71,8 +71,10 @@ live results on a second screen.
   entrants have actually paid, and the payout summary shows collected against budgeted, so an
   unpaid or comped entry reads as money still to come rather than silently shrinking the prizes.
 - **Export and print.** **Export...** on the Tournament tab writes the final results, the
-  standings and the round table sheet out as one printable HTML page (open it and Ctrl+P) or
-  as one CSV per section for a spreadsheet. Each tournament can carry a real **event date**,
+  standings, the round table sheet and the per-table history out as one printable HTML page
+  (open it and Ctrl+P) or as one CSV per section for a spreadsheet. Table history gives each
+  table's matches run, average match length and reopened (disputed) results, read from the
+  table every finished match keeps. Each tournament can carry a real **event date**,
   which the exports print instead of the day it was set up; a tournament without one exports the
   creation date and says so. The date can be set or corrected from the Tournament tab at any time -
   including while the event is running or after it has finished - without rebuilding the bracket.

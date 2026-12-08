@@ -31,6 +31,14 @@ public class Match
     public DateTime? StartedAtUtc { get; set; }
     public DateTime? FinishedAtUtc { get; set; }
 
+    /// <summary>
+    /// How many times this match's result has been reopened to correct it. Reopening keeps the scores
+    /// and timestamps, so after a correction the match looks like any other finished match - this is
+    /// the only lasting record that its result was ever in question. It is what the per-table history
+    /// counts as a dispute (see TableHistoryService).
+    /// </summary>
+    public int ReopenCount { get; set; }
+
     public TournamentEntrant? Player1Entrant { get; set; }
     public TournamentEntrant? Player2Entrant { get; set; }
     public Table? Table { get; set; }
