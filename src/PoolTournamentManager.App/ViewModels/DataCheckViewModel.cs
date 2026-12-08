@@ -159,7 +159,9 @@ public sealed partial class DataCheckViewModel : ObservableObject
         {
             try
             {
-                backup = new DatabaseBackupService(_databasePath).CreateBackup();
+                // Kept out of the twelve-copy clean-up until the app closes: a wrong repair may only be
+                // noticed an hour later, after the clean-up would have deleted its undo.
+                backup = new DatabaseBackupService(_databasePath).CreateBackup(keepUntilAppCloses: true);
             }
             catch (Exception ex)
             {

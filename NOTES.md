@@ -3,6 +3,26 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — a repair copy must outlive the clean-up
+
+**Issue:** the copy a repair took was an ordinary backup, so `Prune` deleted it once twelve newer copies
+existed. With a copy at startup, every ten minutes and at exit, that is about two hours - and a wrong
+repair is usually noticed later than that.
+
+**Fix:** `DatabaseBackupService.CreateBackup` takes `keepUntilAppCloses`. When it is set, the new path
+goes into a static set that `Prune` skips. The set is memory only, so closing the app removes the
+protection and the next start's clean-up treats the copy like any other - "until the app closes" is the
+process lifetime, not a flag on disk that would need its own clean-up.
+`DataCheckViewModel.RepairAllAsync` passes it for the copy it takes before its first write.
+
+**Why not renumber or rename the file:** a separate name would need a rule for when it stops being
+special, and a name on disk survives the close. A path set has no such state to get wrong.
+
+**Test shape:** `CreateBackup_KeepsARepairCopyUntilTheAppCloses` uses a three-copy limit, takes a kept
+copy, adds four newer ones, and asserts the kept copy still exists while three unkept copies remain.
+It then calls `ForgetSessionCopies` (what the process exit does) and checks the next backup deletes it.
+The data-check test asserts the repair's file reports as kept.
+
 ## 2026-12-08 — a repair must be undoable on the spot
 
 **Issue:** the data check's "Repair all" wrote straight to the live database. The copy that could undo it

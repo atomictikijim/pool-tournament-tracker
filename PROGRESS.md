@@ -5,6 +5,24 @@ the top of each section.
 
 ## Current status
 
+v0.84: **a repair's copy survives the clean-up until the app closes.**
+
+The copy a repair takes is an ordinary backup, so the twelve-copy pruning could delete it once twelve
+newer copies existed - about two hours of play with the ten-minute tick. A long evening is exactly
+when a wrong repair is noticed late, so the undo could be gone before it was needed.
+
+A repair copy is now kept out of the pruning for the rest of the run. The list of kept copies lives
+in memory only, so it dies with the app: after the next start the copy is an ordinary backup again
+and the usual count applies. Every other copy still prunes as before, and a kept copy does not push
+out the newest twelve.
+
+613 tests green (293 Core, 25 Data, 295 App; 1 new), build clean with 0 warnings, version stamps
+agree at 0.84.
+
+The new test creates a repair copy, adds four copies past a three-copy limit, checks the repair copy
+survives and is still reported as kept, then drops the kept list (what closing the app does) and
+checks the next clean-up takes it. The data-check test also asserts the repair's file is kept.
+
 v0.83: **a repair saves its own copy of the data first.**
 
 "Repair all" changes what a season's records say, and the copy that could undo it was the one the app
@@ -2298,6 +2316,8 @@ After v0.70, in value order (the four v0.70 items are done):
   unlocked, with the buttons and the board following the flag.
 - [x] **Repair takes its own backup** (done in v0.83): Repair all copies the database before its first
   change and shows the file, so a wrong repair is undone on the spot instead of from the startup copy.
+- [x] **Repair copy kept until close** (done in v0.84): the twelve-copy clean-up skips a repair's copy
+  for the rest of the run, so the undo cannot be pruned away before the app closes.
 - [x] **Status check narrowed** (done in v0.82): the status rule only moves a status forward, so a
   status ahead of the matches (or old data without timestamps, or a stray match) is never "repaired".
 - [x] **Data-integrity check** (done in v0.81): Backups → Check data scans every tournament for a

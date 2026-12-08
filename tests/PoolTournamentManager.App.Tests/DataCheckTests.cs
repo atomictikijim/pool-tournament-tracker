@@ -124,6 +124,8 @@ public class DataCheckTests : IDisposable
 
         var backup = Assert.Single(Directory.GetFiles(Path.Combine(_folder, "backups"), "*.db"));
         Assert.Equal(backup, viewModel.LastBackupPath);
+        // The clean-up leaves it alone until the app closes, so it is still there to restore.
+        Assert.True(DatabaseBackupService.IsKeptForSession(backup));
         Assert.Contains(backup, viewModel.StatusMessage);
 
         // The copy holds the state from before the repair, so it can undo it.
@@ -189,6 +191,7 @@ public class DataCheckTests : IDisposable
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        DatabaseBackupService.ForgetSessionCopies();
         try { Directory.Delete(_folder, recursive: true); } catch { }
     }
 }

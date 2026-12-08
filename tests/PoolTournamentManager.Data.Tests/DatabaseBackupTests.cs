@@ -106,6 +106,37 @@ public class DatabaseBackupTests : IDisposable
     }
 
     [Fact]
+    public void CreateBackup_KeepsARepairCopyUntilTheAppCloses()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Probe (Id INTEGER PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath, keepCount: 3);
+        var repair = service.CreateBackup(
+            new DateTime(2026, 12, 2, 10, 0, 0, DateTimeKind.Utc), keepUntilAppCloses: true);
+        Assert.NotNull(repair);
+
+        for (var minute = 1; minute <= 4; minute++)
+        {
+            service.CreateBackup(new DateTime(2026, 12, 2, 10, minute, 0, DateTimeKind.Utc));
+        }
+
+        // Four newer copies than the limit exist, so ordinary pruning would have deleted it.
+        Assert.True(File.Exists(repair!.Path));
+        Assert.True(DatabaseBackupService.IsKeptForSession(repair.Path));
+        Assert.Equal(3, service.ListBackups().Count(b => !DatabaseBackupService.IsKeptForSession(b.Path)));
+
+        // Closing the app drops the list that protected it, so the next clean-up can take it.
+        DatabaseBackupService.ForgetSessionCopies();
+        service.CreateBackup(new DateTime(2026, 12, 2, 10, 5, 0, DateTimeKind.Utc));
+
+        Assert.False(File.Exists(repair.Path));
+    }
+
+    [Fact]
     public void ListBackups_ReturnsNewestFirst()
     {
         using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
@@ -196,6 +227,7 @@ public class DatabaseBackupTests : IDisposable
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();
+        DatabaseBackupService.ForgetSessionCopies();
         try
         {
             Directory.Delete(_directory, recursive: true);

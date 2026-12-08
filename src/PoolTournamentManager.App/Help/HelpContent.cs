@@ -193,7 +193,7 @@ public static class HelpContentProvider
         .B("A copy is saved automatically before any upgrade touches your data when the app starts, again every ten minutes while it is open, and one more as it closes - so a crash costs the last few minutes of results, not the day. The twelve most recent copies are kept.")
         .B("Back up now takes an extra copy on demand (e.g. before a risky change), and Open backup folder shows the files so you can copy one to another drive.")
         .B("Restore selected… replaces your current players and tournaments with the chosen copy. The app saves the data it is replacing first, then closes so the restored data can be loaded - reopen it to continue.")
-        .B("Check data… (under Backups) lists old leftovers in your tournaments and offers the obvious repair. A repair saves its own copy of the database first and shows the file, so a repair you did not want is undone with Restore selected… without losing the play since the app started.")
+        .B("Check data… (under Backups) lists old leftovers in your tournaments and offers the obvious repair. A repair saves its own copy of the database first and shows the file, so a repair you did not want is undone with Restore selected… without losing the play since the app started. That copy is kept until you close the app, so the twelve-copy clean-up cannot take it during a long evening.")
         .Sub("Appearance")
         .P("The Appearance picker in the app header (next to Backups, reachable from every tab) sets the colour scheme for the whole app — every window, every dialog, and the Display window — and repaints instantly without a restart.")
         .B("Match Windows follows your Windows light/dark setting and keeps following it live; this is the default.")

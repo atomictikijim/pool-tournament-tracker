@@ -37,6 +37,15 @@ public sealed class DatabaseBackupService
     private const string FilePrefix = "tournaments-";
     private const string FileSearchPattern = FilePrefix + "*.db";
 
+    /// <summary>
+    /// Copies that the clean-up must leave alone for the rest of this run. A repair takes one because
+    /// twelve newer copies (about two hours of play, with a copy every ten minutes) would otherwise
+    /// delete the only file that can undo it. The list lives in memory, so it dies with the process
+    /// and the copy is an ordinary backup again after the next start.
+    /// </summary>
+    private static readonly HashSet<string> SessionKeptPaths = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly object SessionKeptLock = new();
+
     public DatabaseBackupService(string databasePath, int keepCount = DefaultKeepCount)
     {
         if (string.IsNullOrWhiteSpace(databasePath))
@@ -64,9 +73,10 @@ public sealed class DatabaseBackupService
     /// <summary>
     /// Copies the database into the backups folder and prunes old copies. Returns null when there is
     /// no database yet (a fresh install has nothing worth protecting, and inspecting it must not
-    /// create an empty file).
+    /// create an empty file). Set <paramref name="keepUntilAppCloses"/> for a copy that must not be
+    /// pruned during this run, such as the one taken before a repair.
     /// </summary>
-    public DatabaseBackupFile? CreateBackup(DateTime? nowUtc = null)
+    public DatabaseBackupFile? CreateBackup(DateTime? nowUtc = null, bool keepUntilAppCloses = false)
     {
         if (!File.Exists(DatabasePath))
         {
@@ -85,6 +95,11 @@ public sealed class DatabaseBackupService
             source.Open();
             destination.Open();
             source.BackupDatabase(destination);
+        }
+
+        if (keepUntilAppCloses)
+        {
+            KeepForSession(path);
         }
 
         Prune();
@@ -214,10 +229,46 @@ public sealed class DatabaseBackupService
         return candidate;
     }
 
+    /// <summary>True when this run's clean-up leaves the copy alone.</summary>
+    public static bool IsKeptForSession(string path)
+    {
+        lock (SessionKeptLock)
+        {
+            return SessionKeptPaths.Contains(Path.GetFullPath(path));
+        }
+    }
+
+    /// <summary>
+    /// Ends the protection early. The app never calls this - closing it drops the list - so this is
+    /// for tests that check what the next start does with a copy a repair took.
+    /// </summary>
+    public static void ForgetSessionCopies()
+    {
+        lock (SessionKeptLock)
+        {
+            SessionKeptPaths.Clear();
+        }
+    }
+
+    private static void KeepForSession(string path)
+    {
+        lock (SessionKeptLock)
+        {
+            SessionKeptPaths.Add(Path.GetFullPath(path));
+        }
+    }
+
     private void Prune()
     {
         foreach (var stale in ListBackups().Skip(KeepCount))
         {
+            // A repair's copy is only useful as an undo, so the clean-up must not take it while the
+            // director can still notice the mistake and restore it.
+            if (IsKeptForSession(stale.Path))
+            {
+                continue;
+            }
+
             try
             {
                 File.Delete(stale.Path);

@@ -77,9 +77,11 @@ until you confirm a repair.
 
 **Repair all** also copies the whole database into the backups folder before it changes
 anything, and the window shows the file with its full path. If the copy cannot be saved,
-no repair runs. The copy is an ordinary backup, so a repair you did not want is undone
-with **Backups → Restore selected…** - the data from before the repair, without losing
-the play since the app started.
+no repair runs. The copy is an ordinary backup in the folder, so a repair you did not
+want is undone with **Backups → Restore selected…** - the data from before the repair,
+without losing the play since the app started. The twelve-copy clean-up does not take
+this one: the repair copy stays until you close the app, so a long session cannot delete
+it before you notice the mistake.
 
 ### Update check
 
