@@ -5,6 +5,31 @@ the top of each section.
 
 ## Current status
 
+v0.80: **the app knows when a newer release has been published.**
+
+Every release is published on the project's GitHub page, and the app's only notice of one was a
+person checking the web. At startup the app now makes one request for the **latest published
+release**, compares its tag with the version the build was made with, and - only when the release is
+newer - shows **"Update v0.80 available"** in the header. The button opens that release's page in the
+browser. Nothing is downloaded or installed: the page is where the installer and the notes are.
+
+The check is quiet by design. No published release, no network, a slow answer, a proxy in the way or
+a body that is not JSON all end the same way: no notice, no dialog, and the app opens exactly as it
+does with a connection. Only a definite answer changes the header - a newer release shows the button,
+and a definite "up to date" clears an earlier notice (an app that was updated and reopened). The
+release API leaves out drafts and pre-releases, so a pre-release never offers itself as an update.
+
+The version it compares comes from the build's `<Version>` through `AppVersion`, which also fixes the
+About window: it read the fixed `<AssemblyVersion>` (0.70), so it had been showing "Version 0.70" for
+ten releases. Both now read the informational version, which is `0.80` for this build.
+
+596 tests green (282 Core, 24 Data, 290 App; 6 new), build clean with 0 warnings, version stamps
+agree at 0.80.
+The header was rendered off-screen from the real `MainWindow` (the harness approach in NOTES.md) at
+1180 px with a stub reporting v0.99: "Update v0.99 available" sits between Backups and About with the
+rest of the header unchanged and nothing clipped. The real window was not clicked, so the button's
+browser launch was not exercised - the URL it would open is asserted in the view-model test instead.
+
 v0.79: **a finished tournament can be locked, and stays exactly as it finished.**
 
 A completed event was still open to quiet changes: a result could be reopened, the event date moved,
@@ -2198,7 +2223,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Lock a completed tournament** (done in v0.79): a `Tournament.IsLocked` flag, offered only
   once the event is Completed, that refuses every result and record write until it is explicitly
   unlocked, with the buttons and the board following the flag.
-- [ ] **Update check** against the published releases.
+- [x] **Update check** (done in v0.80): one request at startup for the latest published GitHub
+  release, compared with the build's own `<Version>`; a newer one puts "Update vX available" in the
+  header and opens its page, while being offline or having no release stays silent.
 - [ ] **Data-integrity check** - two unfinished matches on one table, a match whose feeder never
   finished, a status mismatch - with the obvious repair offered. v0.65-v0.67 shipped three table-rule
   bugs, so old databases can still hold their leftovers.

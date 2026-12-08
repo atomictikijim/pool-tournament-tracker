@@ -43,6 +43,9 @@
         </TextBlock>
         <TextBlock Text="{Binding Runtime}" FontSize="12"
                    Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
+        <TextBlock Text="The app checks the project's published releases at startup; a newer one appears in the header."
+                   FontSize="12" TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,0,0,4" />
 
         <Button Content="Close" Click="Close_Click" IsDefault="True" IsCancel="True"
                 MinWidth="90" Padding="8,4" Margin="0,16,0,0" HorizontalAlignment="Right" />

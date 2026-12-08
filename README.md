@@ -123,6 +123,11 @@ live results on a second screen.
   tournament sits at Not Started until its first match starts - until then, its
   bracket can be reshuffled (a fresh 100% random draw) or its settings edited and
   saved in place, both from the Tournament tab. Once a match starts, both lock in.
+- **A quiet update check.** At startup the app asks GitHub for the project's latest
+  published release and compares it with its own version. If a newer one exists, a
+  button in the header says "Update vX available" and opens the release page with
+  the installer and notes. With no release yet or no connection, nothing is shown
+  and nothing is reported.
 - **Lock a finished tournament.** A Completed event can be locked from the Tournament
   tab (with a confirmation): from then on no result, date, table, entry fee or round
   start can change until it is explicitly unlocked. The board's Reopen button, the

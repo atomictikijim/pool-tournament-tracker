@@ -235,6 +235,14 @@
                 <TextBlock DockPanel.Dock="Left" Text="Pool Tournament Manager" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" />
                 <Button DockPanel.Dock="Right" Content="About" Style="{StaticResource SubtleButtonStyle}"
                         Click="AboutButton_OnClick" VerticalAlignment="Center" />
+                <!-- Appears only when the background check finds a newer published release; the
+                     button opens that release's page in the browser. Offline or no release yet
+                     means no button, and no message to dismiss. -->
+                <Button DockPanel.Dock="Right" Content="{Binding UpdateNotice}"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        Click="UpdateButton_OnClick" VerticalAlignment="Center" Margin="0,0,6,0"
+                        Visibility="{Binding HasUpdateNotice, Converter={StaticResource BoolToVisibilityConverter}}"
+                        ToolTip="A newer release is published - open its page in your browser" />
                 <Button DockPanel.Dock="Right" Content="Backups" Style="{StaticResource SubtleButtonStyle}"
                         Click="BackupsButton_OnClick" VerticalAlignment="Center" Margin="0,0,6,0" />
                 <!-- Appearance: pins one palette for the whole app (every window) or follows

@@ -3,6 +3,28 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — an update check must be quiet, and About was reading the wrong version
+
+**Issue:** the app had no notice of a published release. Adding one also exposed a stale number: the
+About window read `Assembly.GetName().Version`, which is the **fixed `<AssemblyVersion>0.70.0.0`**
+in the csproj - while `<Version>` had been climbing to 0.79. So About said "Version 0.70" for ten
+releases, and a check built on the same source would have offered every release as an update.
+
+**Fix:** `AppVersion` reads `AssemblyInformationalVersion` (the SDK sets it from `<Version>`), strips
+the `+build` metadata, and falls back to the assembly version only if that is missing. About now shows
+0.80, and `UpdateCheckService` compares the release tag against the same number.
+
+**Quiet failures:** `UpdateCheckService` catches everything and reports `Failed`; the view-model
+changes the header only for a definite result (`UpdateAvailable` shows the button, `UpToDate` clears
+it). `NoPublishedRelease` (GitHub's 404) and `Failed` leave the header as it is. That matters because
+the check runs fire-and-forget from `MainWindow_OnLoaded` - awaiting it would put a 6 s timeout in
+front of a window on a machine with no internet.
+
+**GitHub API details:** the request needs a `User-Agent` (the API refuses requests without one) and
+`Accept: application/vnd.github+json`; `/releases/latest` already excludes drafts and pre-releases.
+The shared `HttpClient` has a 6 s timeout, and tests use an injected client with a stub
+`HttpMessageHandler`, so no test touches the network.
+
 ## 2026-12-08 — the lock is a flag and a guard, not a hidden button
 
 **Issue:** a Completed tournament still accepted writes: a finished result could be reopened, the

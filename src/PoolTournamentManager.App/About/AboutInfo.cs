@@ -1,12 +1,11 @@
 using System;
-using System.Reflection;
 
 namespace PoolTournamentManager.App.About;
 
 /// <summary>
-/// The read-only facts shown in the About window. The version is read from the running assembly
-/// (driven by &lt;Version&gt; in the .csproj) so it can't drift out of sync with the build, and is
-/// formatted to the app's "0.&lt;major&gt;[.&lt;ui&gt;]" scheme. Everything else is static product
+/// The read-only facts shown in the About window. The version comes from <see cref="AppVersion"/>,
+/// which reads the build's &lt;Version&gt; (not the fixed &lt;AssemblyVersion&gt;, which would have
+/// shown 0.70 forever), formatted to the app's "0.&lt;major&gt;[.&lt;ui&gt;]" scheme. Everything else is static product
 /// metadata; keep the copyright/license lines in step with the LICENSE file and README.
 /// </summary>
 public sealed class AboutInfo
@@ -30,13 +29,5 @@ public sealed class AboutInfo
 
     public string Runtime => $".NET {Environment.Version.ToString(3)} · WPF";
 
-    public AboutInfo()
-    {
-        var version = Assembly.GetExecutingAssembly().GetName().Version;
-        VersionDisplay = version is null
-            ? "Version unknown"
-            : version.Build > 0
-                ? $"Version {version.Major}.{version.Minor}.{version.Build}"
-                : $"Version {version.Major}.{version.Minor}";
-    }
+    public AboutInfo() => VersionDisplay = $"Version {AppVersion.Label}";
 }

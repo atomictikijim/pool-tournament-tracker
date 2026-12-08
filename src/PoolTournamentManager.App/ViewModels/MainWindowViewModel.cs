@@ -12,6 +12,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly IPlayerRepository _playerRepository;
     private readonly ITeamRepository _teamRepository;
     private readonly ITournamentRepository _tournamentRepository;
+    private readonly IUpdateCheckService _updateCheck;
     private int _historyLoadVersion;
 
     public ObservableCollection<Player> Players { get; } = new();
@@ -41,6 +42,18 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private string? _statusMessage;
 
+    /// <summary>"Update v0.80 available" once a newer release is published, or null. The header
+    /// shows its button only while this has a value.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasUpdateNotice))]
+    private string? _updateNotice;
+
+    /// <summary>The published release's page - what the update button opens.</summary>
+    [ObservableProperty]
+    private string? _updateUrl;
+
+    public bool HasUpdateNotice => UpdateNotice is not null;
+
     /// <summary>Index of the selected tab on the main window's TabControl (0=Players, 1=Teams,
     /// 2=Tournament, 3=Tournament Settings). Set from code-behind when "Edit Tournament" is
     /// clicked, and automatically to 2 whenever a tournament is created or saved (see
@@ -54,14 +67,39 @@ public partial class MainWindowViewModel : ObservableObject
         ITeamRepository teamRepository,
         ITournamentRepository tournamentRepository,
         TournamentViewModel tournamentViewModel,
-        ThemeService themeService)
+        ThemeService themeService,
+        IUpdateCheckService? updateCheck = null)
     {
         _playerRepository = playerRepository;
         _teamRepository = teamRepository;
         _tournamentRepository = tournamentRepository;
+        _updateCheck = updateCheck ?? new UpdateCheckService();
         Tournament = tournamentViewModel;
         Theme = themeService;
         Tournament.TournamentReady += () => SelectedTabIndex = 2;
+    }
+
+    /// <summary>
+    /// Asks the published releases whether a newer version exists. Runs in the background at
+    /// startup; an offline machine, a timeout or a broken answer leaves the header exactly as it
+    /// was, because only a definitive answer is worth telling the user about. A definite "up to
+    /// date" clears an earlier notice (the app was updated and reopened, say).
+    /// </summary>
+    public async Task CheckForUpdatesAsync()
+    {
+        var result = await _updateCheck.CheckAsync(AppVersion.Current);
+
+        switch (result.Status)
+        {
+            case UpdateCheckStatus.UpdateAvailable when !string.IsNullOrWhiteSpace(result.ReleaseUrl):
+                UpdateUrl = result.ReleaseUrl;
+                UpdateNotice = $"Update v{result.LatestTag} available";
+                break;
+            case UpdateCheckStatus.UpToDate:
+                UpdateNotice = null;
+                UpdateUrl = null;
+                break;
+        }
     }
 
     /// <summary>

@@ -46,6 +46,19 @@ The **About** button in the top-right of the app header (shown on every tab) ope
 pop-up with the app's version, a short description, copyright and license information, and
 a link to the project page.
 
+### Update check
+
+Each time the app starts, it asks the project's GitHub page for the newest **published
+release**. If that release is newer than the version you are running, a button appears in
+the header: **Update vX available**. Click it to open the release page in your browser,
+where the installer and the release notes are. The app does not download or install
+anything itself.
+
+If you are offline, the check is slow or blocked, or no release has been published yet,
+nothing appears and nothing is reported as an error - the app opens normally. A
+pre-release never offers itself as an update. The version in the About window is the
+version you are actually running, and it is what the check compares.
+
 ## 2. Managing players (Players tab)
 
 The grid lists every player you've added. Above it is a toolbar with **New

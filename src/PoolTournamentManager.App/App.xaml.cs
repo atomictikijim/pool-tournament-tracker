@@ -128,6 +128,8 @@ public partial class App : Application
         // Prompts that guard a view-model action (e.g. stopping a match in progress by reopening its
         // feeder). Injected rather than called inline so the decision is testable without a window.
         services.AddSingleton<Services.IUserConfirmation, Services.MessageBoxUserConfirmation>();
+        // One shared HttpClient for the startup update check (the factory keeps its own 6 s timeout).
+        services.AddSingleton<Services.IUpdateCheckService>(_ => new Services.UpdateCheckService());
         services.AddTransient<ViewModels.TournamentViewModel>();
         services.AddTransient<ViewModels.MainWindowViewModel>();
         services.AddTransient<ViewModels.DisplayWindowViewModel>();

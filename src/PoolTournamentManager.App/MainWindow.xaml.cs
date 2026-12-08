@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -48,6 +49,10 @@ public partial class MainWindow : Window
         await _viewModel.LoadTeamsAsync();
         await _viewModel.Tournament.InitializeAsync();
         await _viewModel.LoadSelectedPlayerHistoryAsync();
+
+        // Not awaited: an update check must never hold up the window, and a machine with no network
+        // simply gets no notice (see UpdateCheckService - every failure is quiet).
+        _ = _viewModel.CheckForUpdatesAsync();
     }
 
     /// <summary>Opens the export dialog for the tournament on the board, then reports what was
@@ -337,6 +342,24 @@ public partial class MainWindow : Window
     {
         var window = new AboutWindow(_themeService) { Owner = this };
         window.ShowDialog();
+    }
+
+    /// <summary>Opens the newer release's page - the same browser launch the About link uses.</summary>
+    private void UpdateButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.UpdateUrl is not { } url)
+        {
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _viewModel.StatusMessage = $"Couldn't open the release page: {ex.Message}";
+        }
     }
 
     private bool Confirm(string message) =>
