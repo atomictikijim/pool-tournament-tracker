@@ -3,6 +3,30 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A table is held by any unfinished match, not just one being played
+
+**Issue:** v0.66 made a pre-round pick exclusive in the picker, but the same rule was written out
+in three places and two of them disagreed. `Start` looked only for another match *InProgress*, so a
+duplicate pick that got past the picker (old data, a hand-edited board) started a second match on
+one table. `Reopen` kept the finished match's `TableId` as history - right for the box's record, but
+it made the match hold that table again, and a finished match frees its table, so another match may
+have been given it in between: reopening put two unfinished matches on one table.
+
+**Fix:** `Core/Services/TableAssignmentService` now owns the rule (`HoldsTable`: `TableId` set and
+`Scheduled` or `InProgress`; `FindHolder(tournament, table, exceptMatchId)`), and the picker, Start and
+Reopen all call it. Start's refusal names the holder and how to free it instead of saying only "in
+use". Reopen releases the stale table rather than blocking the correction - a director fixing a bad
+score should not have to hunt for whichever table got reassigned, and the box's own picker can give
+it a table again.
+
+Two gaps on the picker side fixed with it: the picker has no blank entry, so a mistaken pre-round
+pick could only be swapped, never given up (Clear now releases it and refreshes every other box);
+and a running match had no picker at all, so a broken table could not be worked around (the
+in-progress row's table is now a picker, and a move leaves `StartedAtUtc` alone). `TableLabel` had to
+become a settable, change-notifying property for that: the board is not rebuilt on a pick (rebuilding
+it mid-selection is the v0.66 trap), so the row updates its own label and the service notifies the
+Display, whose Now Playing cards read the assignment from the match rather than from `Rounds`.
+
 ## 2026-12-04 — A picker must not be refreshed while it is committing the pick
 
 **Issue:** with the pick saving on pick, it still vanished: the box went back to blank, nothing

@@ -2031,12 +2031,17 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
-        var inUseBy = tournament.Matches.FirstOrDefault(m =>
-            m.Id != match.Id && m.TableId == match.TableId && m.Status == MatchStatus.InProgress);
-        if (inUseBy is not null)
+        // The same rule the picker's list is built from (see TableAssignmentService): a table is
+        // held by any unfinished match, not only one already being played. A pick made before the
+        // round started therefore blocks Start too - otherwise a duplicate pick left on the board
+        // would put two matches on one table the moment the second one was started.
+        var tableHolder = TableAssignmentService.FindHolder(tournament, match.TableId.Value, match.Id);
+        if (tableHolder is not null)
         {
             var tableLabel = tournament.Tables.FirstOrDefault(t => t.Id == match.TableId)?.Label ?? "That table";
-            StatusMessage = $"{tableLabel} is already in use by another match.";
+            StatusMessage = tableHolder.Status == MatchStatus.InProgress
+                ? $"{tableLabel} is already in use by another match."
+                : $"{tableLabel} is already picked for {DescribeMatchPlayers(tournament, tableHolder)} - clear that pick or pick another table there before starting this match.";
             return;
         }
 
@@ -2056,6 +2061,32 @@ public partial class TournamentViewModel : ObservableObject
         State.RebuildRounds();
         RefreshTournamentLifecycleFlags();
         await RefreshTournamentSummaryAsync();
+    }
+
+    /// <summary>
+    /// Releases a table picked before the round started. The picker's own list has no blank entry -
+    /// the table the box holds is what its ComboBox is showing - so without this a mistaken pick
+    /// could only be swapped for another table, never given up, and that table stayed held out of
+    /// every other box until the match finished. A running match moves table with its own picker
+    /// instead, so this is limited to a Scheduled match.
+    /// </summary>
+    [RelayCommand]
+    private async Task ClearTableAssignmentAsync(MatchRowViewModel? row)
+    {
+        if (row?.Match is null || State.ActiveTournament is null || row.Match.Status != MatchStatus.Scheduled)
+        {
+            return;
+        }
+
+        var label = row.Match.TableId is { } tableId
+            ? State.ActiveTournament.Tables.FirstOrDefault(t => t.Id == tableId)?.Label
+            : null;
+        row.SelectedTableId = null; // writes the match and tells the service to save and refresh
+        await State.TableAssignmentSave;
+
+        StatusMessage = label is null
+            ? "No table is assigned to that match."
+            : $"{label} cleared - it is available to every match again.";
     }
 
     [RelayCommand]
@@ -2208,6 +2239,19 @@ public partial class TournamentViewModel : ObservableObject
         try
         {
             _bracketService.ReopenMatch(tournament, row.Match);
+
+            // A finished match frees its table, so the table it played on may have been picked for
+            // another match in the meantime. Reopening puts this match back on the board, where it
+            // would hold that table again - two unfinished matches on one table. The stale pick is
+            // released instead; the box comes back unassigned and its own picker can give it a table.
+            var releasedTable = row.Match.TableId is { } reopenedTableId
+                ? TableAssignmentService.FindHolder(tournament, reopenedTableId, row.Match.Id)
+                : null;
+            if (releasedTable is not null)
+            {
+                row.Match.TableId = null;
+            }
+
             await _tournamentRepository.SaveChangesAsync();
 
             State.RebuildRounds();
@@ -2217,6 +2261,10 @@ public partial class TournamentViewModel : ObservableObject
             StatusMessage = warning is null
                 ? "Match reopened - correct the scores, then click Finish."
                 : "Match reopened - correct the scores, then click Finish. Later matches are only affected if the corrected score changes the winner.";
+            if (releasedTable is not null)
+            {
+                StatusMessage += " Its table was already picked for another match, so it is back without one - pick a table if it goes back on a table.";
+            }
         }
         catch (InvalidOperationException ex)
         {
@@ -2286,12 +2334,18 @@ public partial class TournamentViewModel : ObservableObject
     private static string DescribeInterruptedMatch(Tournament tournament, Match match)
     {
         var table = tournament.Tables.FirstOrDefault(t => t.Id == match.TableId)?.Label;
+        var players = DescribeMatchPlayers(tournament, match);
+        return table is null ? players : $"{table}: {players}";
+    }
+
+    /// <summary>"Ann Lee vs Ben Baker" - for a message that already names the table.</summary>
+    private static string DescribeMatchPlayers(Tournament tournament, Match match)
+    {
         var player1 = tournament.Entrants.FirstOrDefault(e => e.Id == match.Player1EntrantId)?.DisplayName ?? "TBD";
         var player2 = match.Player2EntrantId is { } player2Id
             ? tournament.Entrants.FirstOrDefault(e => e.Id == player2Id)?.DisplayName ?? "TBD"
             : "BYE";
-        var players = $"{player1} vs {player2}";
-        return table is null ? players : $"{table}: {players}";
+        return $"{player1} vs {player2}";
     }
 
     [RelayCommand]

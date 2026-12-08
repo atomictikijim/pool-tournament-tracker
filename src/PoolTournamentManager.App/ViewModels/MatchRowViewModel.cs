@@ -32,7 +32,7 @@ public class MatchRowViewModel : ObservableObject
 
     /// <summary>The table this match is assigned to ("Table 3"), shown alongside the live clock so
     /// the match can be called by its number and table together. Null before a table is picked.</summary>
-    public string? TableLabel { get; init; }
+    public string? TableLabel { get; private set; }
 
     /// <summary>
     /// The bracket node this row stands for - the key the bracket layout uses to find the box
@@ -51,6 +51,27 @@ public class MatchRowViewModel : ObservableObject
     public Guid? LoserFeedsNodeId { get; init; }
 
     public bool HasTableLabel => TableLabel is not null;
+
+    /// <summary>True while this box has a table picked or assigned, so its Clear button only offers
+    /// something to clear. Follows the same write-through the picker uses.</summary>
+    public bool HasSelectedTable => Match?.TableId is not null;
+
+    /// <summary>
+    /// Keeps the box's table label in step when the assignment changes on a live board - the board
+    /// rebuild sets it at construction, and a pick (including moving a match mid-rack) updates it on
+    /// the same row rather than rebuilding the board out from under the picker.
+    /// </summary>
+    public void SetTableLabel(string? label)
+    {
+        if (TableLabel == label)
+        {
+            return;
+        }
+
+        TableLabel = label;
+        OnPropertyChanged(nameof(TableLabel));
+        OnPropertyChanged(nameof(HasTableLabel));
+    }
 
     private readonly TournamentEntrant? _placeholderPlayer1;
     private readonly TournamentEntrant? _placeholderPlayer2;
@@ -121,6 +142,7 @@ public class MatchRowViewModel : ObservableObject
 
             Match.TableId = value;
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasSelectedTable));
             TablePicked?.Invoke(this, EventArgs.Empty);
         }
     }

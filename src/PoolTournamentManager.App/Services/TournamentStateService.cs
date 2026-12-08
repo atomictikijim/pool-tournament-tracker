@@ -277,14 +277,15 @@ public partial class TournamentStateService : ObservableObject
                     var row = n.Match is not null
                         ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem,
                               ComputeAvailableTables(tournament, n.Match.Id))
-                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel,
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel,
                              NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId }
                         : new MatchRowViewModel(
                             n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
                             n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
                             tournament.SeedingRatingSystem)
-                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel, TableLabel = tableLabel,
+                          { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel,
                              NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId };
+                    row.SetTableLabel(tableLabel);
                     row.TablePicked += OnRowTablePicked;
                     return row;
                 })
@@ -480,6 +481,9 @@ public partial class TournamentStateService : ObservableObject
             {
                 var row = new MatchRowViewModel(m, tournament.SeedingRatingSystem,
                     ComputeAvailableTables(tournament, m.Id));
+                row.SetTableLabel(m.TableId is { } tableId
+                    ? tournament.Tables.FirstOrDefault(t => t.Id == tableId)?.Label
+                    : null);
                 row.TablePicked += OnRowTablePicked;
                 return row;
             }).ToList();
@@ -573,14 +577,8 @@ public partial class TournamentStateService : ObservableObject
     /// </summary>
     private static List<Table> ComputeAvailableTables(Tournament tournament, Guid? forMatchId)
     {
-        var tablesTaken = tournament.Matches
-            .Where(m => m.Id != forMatchId
-                        && m.TableId is { } tableId
-                        && m.Status is MatchStatus.Scheduled or MatchStatus.InProgress)
-            .Select(m => m.TableId!.Value)
-            .ToHashSet();
         return tournament.Tables
-            .Where(t => !tablesTaken.Contains(t.Id))
+            .Where(t => TableAssignmentService.FindHolder(tournament, t.Id, forMatchId) is null)
             .OrderBy(TableLabelNumber)
             .ThenBy(t => t.Label, StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -600,7 +598,22 @@ public partial class TournamentStateService : ObservableObject
         // and write that half-made state straight back through the binding, undoing the pick the
         // director just made. It loses nothing by being skipped - its own table is in the list
         // either way; only the other boxes have one to drop.
-        RefreshAvailableTables(sender as MatchRowViewModel);
+        var row = sender as MatchRowViewModel;
+        RefreshAvailableTables(row);
+        if (row is not null)
+        {
+            // The box's table label is what the in-progress row and the Display read, and a moved
+            // match keeps the same row while its table changes - the board is not rebuilt on a pick.
+            row.SetTableLabel(row.Match?.TableId is { } tableId
+                ? ActiveTournament?.Tables.FirstOrDefault(t => t.Id == tableId)?.Label
+                : null);
+        }
+
+        // Table cards (the Display window's Now Playing board) read the assignment from the match
+        // rather than from Rounds, and a pick is neither a Rounds rebuild nor a table added - so
+        // tell them the assignment moved, or a match moved mid-rack keeps its old table on the
+        // projector until something else happens to rebuild that window.
+        OnPropertyChanged(nameof(Tables));
         TableAssignmentSave = SaveTableAssignmentAsync();
     }
 

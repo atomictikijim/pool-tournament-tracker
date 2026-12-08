@@ -5,6 +5,27 @@ the top of each section.
 
 ## Current status
 
+v0.67: **Start and Reopen now use the same table rule as the picker, and a table pick can be released
+or moved.** v0.66 made a pick exclusive in the picker, but left two ways round it and no way out of a
+pick once made. `Start` still refused only a table another match was *already playing* on, so a table
+picked for a scheduled match did not block a second Start; and `Reopen` put a finished match back on
+the board holding the table it played on, even when another match had been given that table since it
+finished - two unfinished matches on one table. Both now go through
+`Core/Services/TableAssignmentService` (the one rule: a table is held by any Scheduled or InProgress
+match, a completed one frees it), and Start's refusal names the match holding the table and what to
+do about it. On the other side, a pre-round pick can now be given up: **Clear** beside the picker
+releases it, so the box goes back to unassigned instead of the table staying held out of every other
+box until that match finished. A match that is already running shows its table **as a picker** too,
+so a broken table - or a match that has to shift mid-rack - can be moved; the move saves at once,
+leaves the running clock and `StartedAtUtc` alone, and returns the old table to the other boxes.
+Reopening a match whose table has been picked for another match since releases this match's table
+(the box comes back unassigned) rather than blocking a score correction or double-booking. 450 tests
+green (217 Core, 14 Data, 219 App; 6 new), build clean with 0 warnings; checked in the running app on
+**Tri-Cups Fall 2026** and **test payout**: picking Table 1 then Clear blanked the box, put "Table 1
+cleared" on the status line and listed the table again, a reopened match's own picker moved it from
+Table 1 to Table 2 ("Recorded 01:28" still readable), and the move was still there after restarting
+the app. The test database was copied aside first and restored afterwards.
+
 v0.66: **a table picked on a bracket box before the round starts is saved the moment it is picked,
 and one table can no longer be handed to two boxes.** Two faults sat behind one complaint. The pick
 only reached the database when Start ran, so reselecting the tournament - which reloads it - threw

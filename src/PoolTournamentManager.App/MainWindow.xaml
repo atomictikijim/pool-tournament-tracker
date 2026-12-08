@@ -103,12 +103,21 @@
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <ComboBox Grid.Column="0" Margin="0,0,6,0"
                                   ItemsSource="{Binding AvailableTables}"
                                   SelectedValuePath="Id" DisplayMemberPath="Label"
-                                  SelectedValue="{Binding SelectedTableId}" />
-                        <Button Grid.Column="1" Content="Start"
+                                  SelectedValue="{Binding SelectedTableId}"
+                                  ToolTip="Pick a table for this match" />
+                        <!-- Releases a pick made by mistake: the picker has no blank entry, so without
+                             this the table could only be swapped for another, never given up. -->
+                        <Button Grid.Column="1" Content="Clear" Padding="6,2" Margin="0,0,6,0"
+                                IsEnabled="{Binding HasSelectedTable}"
+                                Command="{Binding DataContext.ClearTableAssignmentCommand, ElementName=TournamentRoot}"
+                                CommandParameter="{Binding}"
+                                ToolTip="Clear this table pick - the table becomes available to every other match again" />
+                        <Button Grid.Column="2" Content="Start"
                                 Command="{Binding DataContext.StartMatchCommand, ElementName=TournamentRoot}"
                                 CommandParameter="{Binding}" Padding="8,2" />
                     </Grid>
@@ -121,12 +130,15 @@
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <!-- The table it is being played on, so the number at the top of this box and
-                             the table read together ("Match 12, Table 3"). -->
-                        <TextBlock Grid.Column="0" Text="{Binding TableLabel}" VerticalAlignment="Center"
-                                   FontWeight="Bold" Margin="0,0,10,0"
-                                   Foreground="{DynamicResource AccentPrimaryBrush}"
-                                   Visibility="{Binding HasTableLabel, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <!-- The table it is being played on, and the way to move it: a broken table
+                             or a match that has to shift mid-rack is a real thing at a venue, and a
+                             running match used to have no picker at all. Sized to the table labels
+                             rather than fixed, so a reopened match's "Recorded mm:ss" still fits. -->
+                        <ComboBox Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center"
+                                  ItemsSource="{Binding AvailableTables}"
+                                  SelectedValuePath="Id" DisplayMemberPath="Label"
+                                  SelectedValue="{Binding SelectedTableId}"
+                                  ToolTip="The table this match is on - pick another to move it mid-match" />
                         <TextBlock Grid.Column="1" Text="{Binding ElapsedLabel}" VerticalAlignment="Center"
                                    FontFamily="Consolas" Foreground="{DynamicResource TextSecondaryBrush}" />
                         <Button Grid.Column="2" Content="Finish"

@@ -171,6 +171,195 @@ public class TableAssignmentAvailabilityTests : IDisposable
         Assert.DoesNotContain(pickingRow.AvailableTables, t => t.Id == table2.Id);
     }
 
+    [Fact]
+    public async Task StartingAMatch_OnATableAnotherUnstartedMatchHasPicked_IsRefused()
+    {
+        using var f = await BuildTournamentAsync("Test Start Exclusivity");
+        var state = f.State;
+        var vm = f.ViewModel;
+
+        var round1 = state.Rounds.Single(r => r.RoundNumber == 1);
+        var first = round1.Matches[0];
+        var second = round1.Matches[1];
+        var table1 = state.ActiveTournament!.Tables.Single(t => t.Label == "Table 1");
+
+        // A duplicate pick of the kind v0.65 could leave behind: both boxes hold Table 1 even
+        // though only one of them can play on it.
+        first.Match!.TableId = table1.Id;
+        second.Match!.TableId = table1.Id;
+
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(first);
+
+        Assert.Equal(MatchStatus.Scheduled, first.Match.Status);
+        Assert.Null(first.Match.StartedAtUtc);
+        Assert.Equal(TournamentStatus.NotStarted, state.ActiveTournament.Status);
+        Assert.Contains("Table 1", vm.StatusMessage);
+        Assert.Contains("already picked for", vm.StatusMessage);
+
+        // Releasing the other box's pick frees the table, and the same Start then goes through -
+        // so the refusal is the rule, not a broken command.
+        await ((IAsyncRelayCommand)vm.ClearTableAssignmentCommand).ExecuteAsync(second);
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(first);
+
+        Assert.Equal(MatchStatus.InProgress, first.Match.Status);
+        Assert.NotNull(first.Match.StartedAtUtc);
+    }
+
+    [Fact]
+    public async Task StartingAMatch_OnATableAMatchInProgressHolds_IsRefused()
+    {
+        using var f = await BuildTournamentAsync("Test Start In Use");
+        var state = f.State;
+        var vm = f.ViewModel;
+
+        var round1 = state.Rounds.Single(r => r.RoundNumber == 1);
+        var first = round1.Matches[0];
+        var second = round1.Matches[1];
+        var table2 = state.ActiveTournament!.Tables.Single(t => t.Label == "Table 2");
+
+        first.SelectedTableId = table2.Id;
+        await state.TableAssignmentSave;
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(first);
+        Assert.Equal(MatchStatus.InProgress, first.Match!.Status);
+
+        second.Match!.TableId = table2.Id; // imposed directly, as an old or hand-edited board could
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(second);
+
+        Assert.Equal(MatchStatus.Scheduled, second.Match.Status);
+        Assert.Null(second.Match.StartedAtUtc);
+        Assert.Equal("Table 2 is already in use by another match.", vm.StatusMessage);
+    }
+
+    [Fact]
+    public async Task ClearingAPreRoundPick_ReleasesTheTableToEveryOtherBox()
+    {
+        using var f = await BuildTournamentAsync("Test Clear Table Pick");
+        var state = f.State;
+        var vm = f.ViewModel;
+
+        var round1 = state.Rounds.Single(r => r.RoundNumber == 1);
+        var first = round1.Matches[0];
+        var second = round1.Matches[1];
+        var table2 = state.ActiveTournament!.Tables.Single(t => t.Label == "Table 2");
+
+        first.SelectedTableId = table2.Id;
+        await state.TableAssignmentSave;
+        Assert.DoesNotContain(second.AvailableTables, t => t.Id == table2.Id);
+
+        await ((IAsyncRelayCommand)vm.ClearTableAssignmentCommand).ExecuteAsync(first);
+
+        Assert.Null(first.Match!.TableId);
+        Assert.False(first.HasSelectedTable);
+        Assert.Contains(second.AvailableTables, t => t.Id == table2.Id);
+        Assert.Contains("Table 2 cleared", vm.StatusMessage);
+
+        using var fresh = NewContext();
+        var reloaded = await new TournamentRepository(fresh).GetByIdAsync(state.ActiveTournament.Id);
+        Assert.Null(reloaded!.Matches.Single(m => m.Id == first.Match.Id).TableId);
+    }
+
+    [Fact]
+    public async Task MovingAMatchThatIsAlreadyRunning_ChangesItsTable_AndFreesTheOldOne()
+    {
+        using var f = await BuildTournamentAsync("Test Move Running Match");
+        var state = f.State;
+        var vm = f.ViewModel;
+
+        var round1 = state.Rounds.Single(r => r.RoundNumber == 1);
+        var first = round1.Matches[0];
+        var table1 = state.ActiveTournament!.Tables.Single(t => t.Label == "Table 1");
+        var table2 = state.ActiveTournament.Tables.Single(t => t.Label == "Table 2");
+
+        first.SelectedTableId = table1.Id;
+        await state.TableAssignmentSave;
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(first);
+
+        var running = state.Rounds.SelectMany(r => r.Matches).Single(m => m.IsInProgress);
+        var startedAt = running.Match!.StartedAtUtc;
+        Assert.Equal("Table 1", running.TableLabel);
+
+        // What the in-progress picker does when the director moves the match.
+        running.SelectedTableId = table2.Id;
+        await state.TableAssignmentSave;
+
+        Assert.Equal(table2.Id, running.Match.TableId);
+        Assert.Equal("Table 2", running.TableLabel);
+        Assert.Equal(MatchStatus.InProgress, running.Match.Status);
+        Assert.Equal(startedAt, running.Match.StartedAtUtc);
+
+        var waiting = state.Rounds.SelectMany(r => r.Matches).Single(m => m.IsStartable);
+        Assert.Contains(waiting.AvailableTables, t => t.Id == table1.Id);
+        Assert.DoesNotContain(waiting.AvailableTables, t => t.Id == table2.Id);
+
+        using var fresh = NewContext();
+        var reloaded = await new TournamentRepository(fresh).GetByIdAsync(state.ActiveTournament.Id);
+        var reloadedMatch = reloaded!.Matches.Single(m => m.Id == running.Match.Id);
+        Assert.Equal(table2.Id, reloadedMatch.TableId);
+        Assert.Equal(MatchStatus.InProgress, reloadedMatch.Status);
+    }
+
+    [Fact]
+    public async Task ReopeningAFinishedMatch_ReleasesATableAnotherMatchHasPickedSince()
+    {
+        using var f = await BuildTournamentAsync("Test Reopen Releases Table");
+        var state = f.State;
+        var vm = f.ViewModel;
+
+        var round1 = state.Rounds.Single(r => r.RoundNumber == 1);
+        var first = round1.Matches[0];
+        var table1 = state.ActiveTournament!.Tables.Single(t => t.Label == "Table 1");
+
+        first.SelectedTableId = table1.Id;
+        await state.TableAssignmentSave;
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(first);
+        first.Match!.Player1Score = 5;
+        first.Match.Player2Score = 3;
+        await ((IAsyncRelayCommand)vm.FinishMatchCommand).ExecuteAsync(first);
+        Assert.Equal(MatchStatus.Completed, first.Match.Status);
+
+        // Finishing freed Table 1, and the other first-round box was given it before the correction.
+        var other = state.Rounds.Single(r => r.RoundNumber == 1)
+            .Matches.Single(m => m.Match is not null && m.Match.Id != first.Match.Id);
+        Assert.True(other.IsStartable);
+        other.Match!.TableId = table1.Id;
+
+        await ((IAsyncRelayCommand)vm.ReopenMatchCommand).ExecuteAsync(first);
+
+        Assert.Null(first.Match.TableId);
+        Assert.Equal(table1.Id, other.Match.TableId);
+        Assert.Contains("back without one", vm.StatusMessage);
+
+        using var fresh = NewContext();
+        var reloaded = await new TournamentRepository(fresh).GetByIdAsync(state.ActiveTournament.Id);
+        Assert.Null(reloaded!.Matches.Single(m => m.Id == first.Match.Id).TableId);
+        Assert.Equal(table1.Id, reloaded.Matches.Single(m => m.Id == other.Match.Id).TableId);
+    }
+
+    [Fact]
+    public async Task ReopeningAFinishedMatch_KeepsItsTable_WhenNoOtherMatchHoldsIt()
+    {
+        using var f = await BuildTournamentAsync("Test Reopen Keeps Table");
+        var state = f.State;
+        var vm = f.ViewModel;
+
+        var round1 = state.Rounds.Single(r => r.RoundNumber == 1);
+        var first = round1.Matches[0];
+        var table3 = state.ActiveTournament!.Tables.Single(t => t.Label == "Table 3");
+
+        first.SelectedTableId = table3.Id;
+        await state.TableAssignmentSave;
+        await ((IAsyncRelayCommand)vm.StartMatchCommand).ExecuteAsync(first);
+        first.Match!.Player1Score = 5;
+        first.Match.Player2Score = 2;
+        await ((IAsyncRelayCommand)vm.FinishMatchCommand).ExecuteAsync(first);
+
+        await ((IAsyncRelayCommand)vm.ReopenMatchCommand).ExecuteAsync(first);
+
+        // The table was free, so the reopened match keeps the table it played on as its history.
+        Assert.Equal(table3.Id, first.Match.TableId);
+        Assert.DoesNotContain("back without one", vm.StatusMessage);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

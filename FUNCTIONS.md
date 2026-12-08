@@ -406,10 +406,21 @@ To play a match:
      table already picked for another match is gone even if that match hasn't started yet.
    - The pick is saved as soon as you choose it, so it survives reselecting the
      tournament - you can set tables for a whole round before starting any of them.
-   - You can't start a match without picking a table.
-2. While in progress, the box shows the table it is running on, a live running timer
-   (mm:ss) and a **Finish** button - so the number at the top of the box, its table and
-   its clock read as one line when you call the match out ("Match 12, Table 3").
+   - **Clear** beside the picker takes a pick back before the match starts: the box goes
+     back to unassigned and the table is available to every other match again. The picker
+     itself has no blank entry - the table it shows is the one it holds - so this is the way
+     to give one up if you picked the wrong table, or the match isn't ready to play after all.
+   - You can't start a match without picking a table, and **Start refuses a table another
+     unfinished match already holds** even when that match hasn't begun - the status line names
+     it ("Table 3 is already picked for Ann Lee vs Ben Baker - clear that pick or pick another
+     table there before starting this match."). Clear that pick (or give it another table) to free
+     it, or pick a different table here.
+2. While in progress, the box shows the table it is running on **as a picker**, a live running
+   timer (mm:ss) and a **Finish** button - so the number at the top of the box, its table and
+   its clock read as one line when you call the match out ("Match 12, Table 3"). Choosing
+   another table there **moves the match** - useful when a table breaks or a match has to shift
+   mid-rack - and the move saves immediately, leaves the clock and start time alone, and takes
+   the old table back into every other box's picker.
 3. Enter both players'/teams' scores in the score boxes, then click **Finish**.
    - The winner is highlighted (bold, accent color) in the bracket immediately, and
      they automatically advance to their next match.

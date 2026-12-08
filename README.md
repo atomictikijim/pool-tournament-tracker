@@ -68,8 +68,11 @@ live results on a second screen.
   percentage host cut, and split the remaining prize pool across any number of
   finishing places by percentage - shown live on the Tournament tab and Display window
   as entrants are decided.
-- **Live match operation.** Assign tables, start/finish matches with a live elapsed
-  timer, and report scores — the bracket, standings, or ledger update immediately.
+- **Live match operation.** Assign tables (saved on pick, and releasable with **Clear** before
+  the match starts), start/finish matches with a live elapsed timer, and report scores — the
+  bracket, standings, or ledger update immediately. Start and Reopen enforce the same
+  one-unfinished-match-per-table rule the picker lists, and a match that is already running can
+  be moved to another table from its own box.
 - **Unfinished-only view.** A toolbar toggle (on the Tournament tab and the Display
   window) strips every finished match off the bracket, leaving the matches on tables
   and still to come, with the rounds that have played out closed up behind them -
