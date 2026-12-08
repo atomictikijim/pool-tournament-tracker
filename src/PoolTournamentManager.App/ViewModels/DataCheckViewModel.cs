@@ -1,0 +1,193 @@
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Linq;
+using System.Threading.Tasks;
+using CommunityToolkit.Mvvm.ComponentModel;
+using PoolTournamentManager.Core.Services;
+using PoolTournamentManager.Data.Persistence;
+
+namespace PoolTournamentManager.App.ViewModels;
+
+/// <summary>One listed problem: the words the window shows and the issue the repair applies.</summary>
+public sealed class IntegrityIssueRow
+{
+    public IntegrityIssueRow(IntegrityIssue issue)
+    {
+        Issue = issue;
+    }
+
+    public IntegrityIssue Issue { get; }
+
+    public string TournamentName => Issue.TournamentName;
+
+    public string KindLabel => Issue.Kind switch
+    {
+        IntegrityIssueKind.TableDoubleBooked => "Table double-booked",
+        IntegrityIssueKind.FeederUnfinished => "Feeder not finished",
+        IntegrityIssueKind.StatusMismatch => "Status mismatch",
+        _ => Issue.Kind.ToString(),
+    };
+
+    public string Description => Issue.Description;
+
+    public string RepairLabel => Issue.RepairLabel;
+}
+
+/// <summary>
+/// The Data check window's state. It reads every tournament without change tracking, lists what the
+/// integrity rules find, and repairs each tournament in its own short-lived context: the tournament on
+/// the board keeps its tracked rows, and a repair only saves what it actually changed. The window
+/// owns the confirmation dialog; this stays testable against a temp database.
+/// </summary>
+public sealed partial class DataCheckViewModel : ObservableObject
+{
+    private readonly string _databasePath;
+
+    public DataCheckViewModel(string? databasePath = null)
+    {
+        _databasePath = databasePath ?? PoolTournamentDbContextFactory.GetDefaultDatabasePath();
+    }
+
+    public ObservableCollection<IntegrityIssueRow> Issues { get; } = new();
+
+    [ObservableProperty]
+    private string _summary = "Checking…";
+
+    [ObservableProperty]
+    private string? _statusMessage;
+
+    [ObservableProperty]
+    private bool _isBusy;
+
+    public bool HasIssues => Issues.Count > 0;
+
+    public bool CanRepair => HasIssues && !IsBusy;
+
+    public bool IsNotBusy => !IsBusy;
+
+    public string DatabasePath => _databasePath;
+
+    partial void OnIsBusyChanged(bool value)
+    {
+        OnPropertyChanged(nameof(CanRepair));
+        OnPropertyChanged(nameof(IsNotBusy));
+    }
+
+    /// <summary>Reads the database and lists every problem. A read failure is shown, never thrown.</summary>
+    public Task CheckAsync() => CheckCoreAsync(note: null);
+
+    private async Task CheckCoreAsync(string? note)
+    {
+        IsBusy = true;
+        try
+        {
+            using var context = PoolTournamentDbContextFactory.Create(_databasePath);
+            var repository = new TournamentRepository(context);
+            var tournaments = await repository.GetIntegritySnapshotAsync();
+            var issues = TournamentIntegrityService.CheckAll(tournaments);
+
+            Issues.Clear();
+            foreach (var issue in issues)
+            {
+                Issues.Add(new IntegrityIssueRow(issue));
+            }
+
+            OnPropertyChanged(nameof(HasIssues));
+            OnPropertyChanged(nameof(CanRepair));
+
+            var tournamentsWithIssues = issues.Select(issue => issue.TournamentId).Distinct().Count();
+            var locked = tournaments.Count(tournament => tournament.IsLocked);
+
+            Summary = issues.Count == 0
+                ? "No problems found."
+                : $"{issues.Count} {(issues.Count == 1 ? "problem" : "problems")} in "
+                    + $"{tournamentsWithIssues} {(tournamentsWithIssues == 1 ? "tournament" : "tournaments")}.";
+
+            var lockedNote = locked == 0
+                ? null
+                : $"{locked} {(locked == 1 ? "locked tournament was" : "locked tournaments were")} "
+                    + "not checked - unlock one to check it.";
+            StatusMessage = (note, lockedNote) switch
+            {
+                (null, null) => null,
+                (null, _) => lockedNote,
+                (_, null) => note,
+                _ => $"{note} {lockedNote}",
+            };
+        }
+        catch (Exception ex)
+        {
+            Issues.Clear();
+            Summary = "The check could not be finished.";
+            StatusMessage = ex.Message;
+            OnPropertyChanged(nameof(HasIssues));
+            OnPropertyChanged(nameof(CanRepair));
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Applies every listed repair, one tournament at a time in a fresh context, then checks again so
+    /// the list shows what is left. A repair that no longer applies is counted as not repaired.
+    /// </summary>
+    public async Task RepairAllAsync()
+    {
+        var issues = Issues.Select(row => row.Issue).ToList();
+        if (issues.Count == 0)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        var repaired = 0;
+        string? note = null;
+        try
+        {
+            foreach (var group in issues.GroupBy(issue => issue.TournamentId))
+            {
+                using var context = PoolTournamentDbContextFactory.Create(_databasePath);
+                var repository = new TournamentRepository(context);
+                var tournament = await repository.GetByIdAsync(group.Key);
+                if (tournament is null)
+                {
+                    continue;
+                }
+
+                var changed = false;
+                foreach (var issue in group)
+                {
+                    if (!TournamentIntegrityService.Repair(tournament, issue))
+                    {
+                        continue;
+                    }
+
+                    repaired++;
+                    changed = true;
+                }
+
+                if (changed)
+                {
+                    await repository.SaveChangesAsync();
+                }
+            }
+
+            note = repaired == issues.Count
+                ? $"Repaired {repaired} {(repaired == 1 ? "problem" : "problems")}."
+                : $"Repaired {repaired} of {issues.Count} problems; the rest could not be changed.";
+        }
+        catch (Exception ex)
+        {
+            note = $"The repair stopped: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+
+        await CheckCoreAsync(note);
+    }
+}

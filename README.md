@@ -123,6 +123,12 @@ live results on a second screen.
   tournament sits at Not Started until its first match starts - until then, its
   bracket can be reshuffled (a fresh 100% random draw) or its settings edited and
   saved in place, both from the Tournament tab. Once a match starts, both lock in.
+- **A data check for old leftovers.** Backups → Check data scans every tournament for
+  a table picked for two unfinished matches, a match finished before its feeder, and
+  a status that disagrees with the matches. It lists each problem with the obvious
+  repair: release the extra table picks, reopen the impossible result, or set the
+  status the matches describe. Locked tournaments are left alone, and nothing else
+  is changed.
 - **A quiet update check.** At startup the app asks GitHub for the project's latest
   published release and compares it with its own version. If a newer one exists, a
   button in the header says "Update vX available" and opens the release page with

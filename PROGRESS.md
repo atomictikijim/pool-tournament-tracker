@@ -5,6 +5,36 @@ the top of each section.
 
 ## Current status
 
+v0.81: **old leftovers can be found, and the obvious repair offered.**
+
+Three table-rule bugs shipped between v0.65 and v0.67. A database that lived through them can still
+hold their leftovers, and nothing in the app looked for them. **Backups → Check data…** now scans every
+tournament, without change tracking, for the three things that can be wrong:
+
+- **A table picked for two unfinished matches.** The match already on the table keeps it (one in progress
+  first, then the earliest start), and the others lose their table pick.
+- **A match finished before its feeder.** A result cannot stand when the match that feeds it never
+  finished, so the completed match is reopened: the score and times stay, the winner is cleared, and it
+  waits for a Finish it can actually have.
+- **A status that disagrees with the matches.** The status is set from the matches: Completed once every
+  played match is in, In Progress once anything started, Not Started before that. Ring Game and Chip
+  Tournament keep their status from their own game state, so they are not judged by matches.
+
+Each row names the tournament, the kind of problem, what is wrong and the repair. **Repair all** applies
+them after a confirmation, one tournament at a time in its own context and save, then checks again and
+shows what is left. Nothing else is changed: names, scores and entrants stay as they are.
+
+A **locked** tournament is not checked at all, and the dialog says how many were skipped: its record is
+final by the director's decision, and a repair is an edit. Unlock it, then check again. A database that
+cannot be read is reported in the window, not thrown.
+
+607 tests green (290 Core, 24 Data, 293 App; 11 new), build clean with 0 warnings, version stamps
+agree at 0.81.
+The dialog was rendered off-screen with two seeded leftovers: two rows ("Table double-booked" and
+"Status mismatch") with their repair lines, the summary "2 problems in 2 tournaments.", and the note
+about the one locked tournament. The real window was not clicked, so the confirmation and the repair
+button were not exercised through the UI - the repair is covered by the view-model and SQLite tests.
+
 v0.80: **the app knows when a newer release has been published.**
 
 Every release is published on the project's GitHub page, and the app's only notice of one was a
@@ -2223,6 +2253,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Lock a completed tournament** (done in v0.79): a `Tournament.IsLocked` flag, offered only
   once the event is Completed, that refuses every result and record write until it is explicitly
   unlocked, with the buttons and the board following the flag.
+- [x] **Data-integrity check** (done in v0.81): Backups → Check data scans every tournament for a
+  table held by two unfinished matches, a match finished before its feeder, and a status that
+  disagrees with the matches, and offers the obvious repair. Locked tournaments are left alone.
 - [x] **Update check** (done in v0.80): one request at startup for the latest published GitHub
   release, compared with the build's own `<Version>`; a newer one puts "Update vX available" in the
   header and opens its page, while being offline or having no release stays silent.

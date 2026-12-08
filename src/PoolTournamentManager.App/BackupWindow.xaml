@@ -27,6 +27,7 @@
             A copy of your database is saved automatically each time the app starts, and the last few are kept.
             Restoring replaces your current players and tournaments with the chosen copy; a safety copy of the
             current data is taken first, and the app closes so the restored data can be loaded.
+            The data check looks for leftover problems in old tournaments and offers the obvious repair.
         </TextBlock>
 
         <Border Grid.Row="2" Background="{DynamicResource CardBackgroundBrush}"
@@ -64,6 +65,8 @@
                     IsEnabled="{Binding HasSelection}" Click="RestoreButton_OnClick" />
             <Button DockPanel.Dock="Left" Content="Open backup folder" Padding="10,3" Margin="8,0,0,0"
                     Click="OpenFolderButton_OnClick" />
+            <Button DockPanel.Dock="Left" Content="Check data…" Padding="10,3" Margin="8,0,0,0"
+                    Click="DataCheckButton_OnClick" />
             <Button DockPanel.Dock="Right" Content="Close" Padding="14,3" IsCancel="True" IsDefault="True"
                     Click="CloseButton_OnClick" />
         </DockPanel>

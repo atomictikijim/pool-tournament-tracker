@@ -46,6 +46,32 @@ The **About** button in the top-right of the app header (shown on every tab) ope
 pop-up with the app's version, a short description, copyright and license information, and
 a link to the project page.
 
+### Data check
+
+**Backups → Check data…** looks through every tournament in the database for the
+three things that can be wrong after an old table or bracket problem:
+
+- a table picked or in use by two unfinished matches;
+- a finished match whose feeder match never finished - its entrants were not decided
+  when it was played;
+- a tournament status that does not match its matches (for example, Completed while
+  a match is still open).
+
+Each problem is listed with the tournament, what is wrong and the repair. **Repair
+all** applies them after a confirmation:
+
+- a table pick is released from the later match - the match already on the table
+  keeps it;
+- the impossible result is reopened, so it waits for a result it can have - the
+  score and times stay, and the table history marks it as a dispute;
+- the status is set from the matches: Completed when every played match is in, In
+  Progress once one has started.
+
+Nothing else is touched: names, scores, entrants and prizes stay as they are. A
+locked tournament is not checked - unlock it first if you want it checked. Ring Game
+and Chip Tournament status is left to their own game state. The check is read-only
+until you confirm a repair.
+
 ### Update check
 
 Each time the app starts, it asks the project's GitHub page for the newest **published

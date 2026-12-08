@@ -15,11 +15,13 @@ namespace PoolTournamentManager.App;
 public partial class BackupWindow : Window
 {
     private readonly BackupsViewModel _viewModel;
+    private readonly ThemeService _themeService;
 
     public BackupWindow(BackupsViewModel viewModel, ThemeService themeService)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _themeService = themeService;
         DataContext = viewModel;
         SourceInitialized += (_, _) => themeService.ApplyTitleBar(this);
     }
@@ -63,6 +65,12 @@ public partial class BackupWindow : Window
             MessageBoxButton.OK,
             MessageBoxImage.Information);
         Application.Current.Shutdown();
+    }
+
+    private void DataCheckButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var window = new DataCheckWindow(new DataCheckViewModel(), _themeService) { Owner = this };
+        window.ShowDialog();
     }
 
     private void OpenFolderButton_OnClick(object sender, RoutedEventArgs e)

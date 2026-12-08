@@ -3,6 +3,38 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — the data check repairs only what is obvious
+
+**Why it exists:** v0.65-v0.67 shipped three table-rule bugs. A database that lived through them keeps
+their leftovers, and a re-run of the rules cannot clean them up. The check is a read-only scan with a
+small, separate repair.
+
+**Rules:**
+- **Tables:** matches with a table that are not Completed and not byes, grouped by table. A bye is not a
+  match on a table, and a finished match frees its table (the same rule the picker uses).
+- **Feeders:** a Completed node whose feeder has a match that is not Completed and not a bye. The
+  target's own match cannot legitimately exist before the feeder's result, so the result cannot stand.
+  A phantom feeder has no match and is skipped.
+- **Status:** read from the non-bye matches. No played match means nothing to compare, so the status is
+  left alone (an empty or all-bye bracket is not flagged). Ring Game and Chip Tournament are skipped:
+  their matches list is empty by design and their status comes from the game state.
+
+**Locked:** the scan skips a locked tournament, and `Repair` refuses one too. The dialog says how many
+were skipped. That keeps the lock's meaning: a locked record is final until it is unlocked.
+
+**Repair and persistence:** the scan uses `GetIntegritySnapshotAsync` (AsNoTracking, split query: tables,
+matches, entrants + player, bracket nodes + their match). A repair opens a fresh context, loads that one
+tournament tracked, applies the repairs and saves. The tournament on the board keeps its tracked rows,
+so a scan never disturbs it. `Repair` returns false when nothing changed, so "Repaired N of M" is
+honest.
+
+**Reopen side effect:** a feeder repair uses `ReopenMatch`, which increments `ReopenCount` and marks the
+result as a dispute in the table history. That is correct: the result was in question. It also throws on
+a locked tournament, which `Repair` has already filtered out.
+
+**Test gotcha:** a seeded match needs real `TournamentEntrant` rows for both sides, because those columns
+are foreign keys. Random Guids fail with "FOREIGN KEY constraint failed" at SaveChanges.
+
 ## 2026-12-08 — an update check must be quiet, and About was reading the wrong version
 
 **Issue:** the app had no notice of a published release. Adding one also exposed a stale number: the

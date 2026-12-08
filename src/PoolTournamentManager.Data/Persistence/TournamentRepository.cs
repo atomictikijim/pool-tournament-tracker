@@ -67,6 +67,23 @@ public class TournamentRepository : ITournamentRepository
             .ToListAsync();
     }
 
+    public async Task<List<Tournament>> GetIntegritySnapshotAsync()
+    {
+        // AsNoTracking for the same reason the season read uses it: this scan loads every event's
+        // graph, and the app shares one tracked DbContext with the tournament on the board. Only what
+        // the checks read is loaded - no prizes, no ring/chip details, no round schedule.
+        return await _dbContext.Tournaments
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(t => t.Entrants).ThenInclude(e => e.Player)
+            .Include(t => t.Tables)
+            .Include(t => t.Matches)
+            .Include(t => t.Bracket).ThenInclude(b => b!.Nodes).ThenInclude(n => n.Match)
+            .OrderBy(t => t.CreatedAtUtc)
+            .ThenBy(t => t.Id)
+            .ToListAsync();
+    }
+
     public async Task AddAsync(Tournament tournament)
     {
         _dbContext.Tournaments.Add(tournament);

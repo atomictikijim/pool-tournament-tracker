@@ -16,6 +16,13 @@ public interface ITournamentRepository
     /// events are included - they still happened.
     /// </summary>
     Task<List<Tournament>> GetHistoryAsync();
+
+    /// <summary>
+    /// Every tournament with the rows the data check reads - tables, matches, entrants and the
+    /// bracket graph - read without change tracking, so a scan never disturbs the tournament open on
+    /// the board. A repair loads the one tournament it is fixing again, tracked, in its own context.
+    /// </summary>
+    Task<List<Tournament>> GetIntegritySnapshotAsync();
     Task AddAsync(Tournament tournament);
 
     /// <summary>
