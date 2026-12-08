@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A second copy of the app could write the same database
+
+**Issue:** nothing stopped the app running twice. Two windows on one `tournaments.db` race each
+other: SQLite allows a single writer, so a pick or Finish in the second copy fails with "database is
+locked", and the copy the director isn't watching looks like it silently lost the work. It also runs
+the startup backup and migrations twice.
+
+**Fix:** `Services/SingleInstanceGuard` holds a named mutex for the app's lifetime, taken as the first
+thing `OnStartup` does - before the backup and the migration, so the second copy never reaches the
+database. `Services/RunningInstanceWindow` then finds the running copy's main window by exact title
+(not `Process.MainWindowHandle`, which can answer with the Display window and is cached), restores it
+with `SW_RESTORE` if minimized, and hands it focus with the `AttachThreadInput` trick (Windows only
+lets the foreground process hand focus over, and a copy launched from a terminal isn't it). The
+second copy exits 0.
+
+Two traps worth keeping: `WaitOne(0)` rather than `new Mutex(initiallyOwned: true, ..., out createdNew)`,
+because a mutex left by a killed copy still exists but is unowned - `createdNew` would refuse to
+start even though no window is running; `WaitOne` raises `AbandonedMutexException` and takes
+ownership instead. And a mutex is re-entrant for its owning thread, so the guard's `TryAcquire` is
+idempotent and the tests hold the lock from a second thread.
+
 ## 2026-12-08 — A table is held by any unfinished match, not just one being played
 
 **Issue:** v0.66 made a pre-round pick exclusive in the picker, but the same rule was written out

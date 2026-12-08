@@ -894,6 +894,12 @@ Players, teams and tournaments live in a single SQLite database in
 `%LOCALAPPDATA%\PoolTournamentManager` (`tournaments.db`), not next to the exe, so
 upgrading or reinstalling the app never touches your data.
 
+**One copy at a time.** The app runs a single copy: if it is already running, launching it
+again brings the running window to the front and the new copy closes itself. The second
+copy stops before it touches the database — it doesn't take a backup or run an upgrade step — so
+two windows can never write the same `tournaments.db` at once, which is the one way a
+pick or a result could be silently lost.
+
 **Automatic backups.** Each time the app starts it first saves a timestamped copy of the
 database to a `backups` folder beside it, *before* any upgrade step runs. The five most
 recent copies are kept and older ones are deleted automatically, so the folder can't grow

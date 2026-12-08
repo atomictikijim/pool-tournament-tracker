@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Threading;
@@ -11,12 +12,26 @@ namespace PoolTournamentManager.App;
 
 public partial class App : Application
 {
+    private const string MainWindowTitle = "Pool Tournament Manager";
+
+    private readonly Services.SingleInstanceGuard _singleInstance = new();
     private ServiceProvider? _serviceProvider;
     private IServiceScope? _appScope;
     private Services.ThemeService? _themeService;
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        // One copy at a time, and this comes first: a second launch must not even take the startup
+        // backup or run migrations, because two processes writing one tournaments.db is what this
+        // prevents. The second copy brings the running window forward and quits.
+        if (!_singleInstance.TryAcquire(Services.SingleInstanceGuard.DefaultName))
+        {
+            Services.RunningInstanceWindow.Focus(
+                Process.GetCurrentProcess().ProcessName, MainWindowTitle, TimeSpan.FromSeconds(5));
+            Shutdown(0);
+            return;
+        }
+
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnAppDomainUnhandledException;
 
@@ -145,6 +160,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _singleInstance.Dispose();
         _themeService?.Stop();
         _appScope?.Dispose();
         _serviceProvider?.Dispose();

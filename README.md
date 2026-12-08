@@ -73,6 +73,9 @@ live results on a second screen.
   bracket, standings, or ledger update immediately. Start and Reopen enforce the same
   one-unfinished-match-per-table rule the picker lists, and a match that is already running can
   be moved to another table from its own box.
+- **One copy at a time.** Starting the app while it is already running brings the existing
+  window forward and closes the new copy before it touches the database, so two windows can
+  never write the same `tournaments.db`.
 - **Unfinished-only view.** A toolbar toggle (on the Tournament tab and the Display
   window) strips every finished match off the bracket, leaving the matches on tables
   and still to come, with the rounds that have played out closed up behind them -

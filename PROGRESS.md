@@ -5,6 +5,22 @@ the top of each section.
 
 ## Current status
 
+v0.68: **Two copies of the app can no longer write the same `tournaments.db`.** Nothing stopped a second
+copy starting - double-clicking the exe again, or launching from a shortcut while the window was
+behind something else - and two processes against one SQLite file race each other: SQLite takes one
+writer, so the second copy's pick or Finish fails with "database is locked", and work typed into the
+window the director isn't looking at looks lost. The app now takes a named mutex at the very start of
+`OnStartup`, before the startup backup or migrations, so a second copy never touches the database at
+all. When it can't take the lock it finds the running copy's main window, restores it if minimized and
+brings it to the front (the Display window is a second top-level window, so the window is found by its
+exact title rather than `MainWindowHandle`), then exits with code 0 - no error box, nothing to dismiss.
+The lock is taken with `WaitOne(0)` rather than "createdNew", so a mutex left behind by a killed or
+crashed copy is reclaimed rather than locking the app out of its own data, and it is released on exit.
+452 tests green (217 Core, 14 Data, 221 App; 2 new); build clean with 0 warnings; checked with two real
+processes: with the first copy minimized and another app in front, the second copy exited 0, the first
+window came back restored and focused, and no extra startup backup was taken - then closing the first
+and launching again started normally.
+
 v0.67: **Start and Reopen now use the same table rule as the picker, and a table pick can be released
 or moved.** v0.66 made a pick exclusive in the picker, but left two ways round it and no way out of a
 pick once made. `Start` still refused only a table another match was *already playing* on, so a table
