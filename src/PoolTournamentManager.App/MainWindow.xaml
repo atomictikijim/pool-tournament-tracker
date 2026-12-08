@@ -370,12 +370,15 @@
                                 Tag="Tournament" Click="HelpButton_OnClick" />
                     </DockPanel>
 
-                    <!-- Status filter: hides rows in the list by status (All / In Progress /
-                         Completed) via the collection view, without changing the underlying list. -->
+                    <!-- Status filter: hides rows in the list by status (All / Not Started / In Progress /
+                         Completed / Archived) via the collection view, without changing the underlying
+                         list. Archived is a flag rather than a status: an archived tournament keeps
+                         its status but only shows under Archived. -->
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,6">
                         <TextBlock Text="Status:" VerticalAlignment="Center" Margin="0,0,8,0" />
                         <ComboBox Width="150" ItemsSource="{Binding AvailableStatusFilters}"
-                                  SelectedItem="{Binding TournamentStatusFilter}" />
+                                  SelectedItem="{Binding TournamentStatusFilter}"
+                                  ToolTip="Archived tournaments are kept with their results but left out of All and the status choices - pick Archived to see or restore them" />
                     </StackPanel>
 
                     <ListBox Grid.Row="2" ItemsSource="{Binding State.Tournaments}"
@@ -390,16 +393,28 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <!-- Permanently deletes the selected tournament (with all its matches/bracket/
-                         entrant links). Confirmation is handled in code-behind before anything is
-                         removed; only enabled once a tournament is selected. "Edit Tournament" only
-                         shows while the selected tournament is still NotStarted (see
-                         CanEditSelectedTournament) - reopens it on the Tournament Settings tab. -->
+                    <!-- Archive is the recoverable way to put a tournament away: it keeps the
+                         tournament and every result and only hides it from this list (restore it
+                         from the Archived status filter). Delete is still there for a permanent
+                         removal; both confirm in code-behind first. "Edit Tournament" only shows
+                         while the selected tournament is still NotStarted and not archived (see
+                         CanEditSelectedTournament) - reopens it on the Tournament Settings tab.
+                         A WrapPanel so the buttons fold onto a second line instead of running off
+                         the 340 px column at larger font sizes. -->
                     <StackPanel Grid.Row="3" Margin="0,8,0,0">
-                        <StackPanel Orientation="Horizontal">
+                        <WrapPanel>
                             <Button Content="Delete Tournament" Padding="8,4"
                                     Click="DeleteTournamentButton_OnClick"
-                                    IsEnabled="{Binding SelectedTournamentSummary, Converter={StaticResource NotNullToBoolConverter}}" />
+                                    IsEnabled="{Binding SelectedTournamentSummary, Converter={StaticResource NotNullToBoolConverter}}"
+                                    ToolTip="Remove the selected tournament and all of its data for good" />
+                            <Button Content="Archive" Padding="8,4" Margin="8,0,0,0"
+                                    Click="ArchiveTournamentButton_OnClick"
+                                    IsEnabled="{Binding CanArchiveSelectedTournament}"
+                                    ToolTip="Keep the tournament and its results but take it out of the list - restore it any time from the Archived filter" />
+                            <Button Content="Restore" Padding="8,4" Margin="8,0,0,0"
+                                    Click="RestoreTournamentButton_OnClick"
+                                    Visibility="{Binding CanRestoreSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    ToolTip="Put this archived tournament back in the list, exactly as it was" />
                             <Button Content="Edit Tournament" Padding="8,4" Margin="8,0,0,0"
                                     Click="EditTournamentButton_OnClick"
                                     Visibility="{Binding CanEditSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}" />
@@ -408,7 +423,7 @@
                                     Click="ExportButton_OnClick"
                                     IsEnabled="{Binding CanExportTournament}"
                                     ToolTip="Save the final results, the standings or the round table sheet as a printable page or a CSV" />
-                        </StackPanel>
+                        </WrapPanel>
 
                         <!-- The event date, editable at any point in the tournament's life - including
                              once matches have started or it has finished. Unlike Edit Tournament (which

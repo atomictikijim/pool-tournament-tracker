@@ -212,19 +212,36 @@ being available the moment its first match starts — see **Reshuffle Bracket** 
 
 ### Filtering the list by status
 
-Above the list is a **Status** drop-down. Leave it on **All** to see every
+Above the list is a **Status** drop-down. Leave it on **All** to see every live
 tournament, or pick **Not Started**, **In Progress**, or **Completed** to show only
-tournaments in that state. This just hides rows from view — it doesn't change or
+tournaments in that state. **Archived** is different: it shows only the tournaments
+you've put away (see below), and archived tournaments are left out of **All** and of
+the three status choices. This just hides rows from view — it doesn't change or
 delete anything, and any selection you had is untouched when you change the filter.
+
+### Archiving and restoring a tournament
+
+The recoverable way to get a tournament off the list is **Archive**, beside **Delete
+Tournament**. It hides the tournament from the list and takes it off the board (so the
+Display window stops showing it), but it keeps the tournament and every result
+exactly as it was — bracket, matches, tables, entrants and scores are untouched, and
+nothing is copied or rebuilt. A confirmation runs first.
+
+To find it again, set the **Status** filter to **Archived**; selecting it there loads
+it back onto the board for viewing or exporting. Click **Restore** to clear the
+archive and put it straight back into the normal list, exactly as it was. Use this
+for a mis-click on the wrong row, a tournament you want out of the way for now, or a
+finished event whose results you still want on file.
 
 ### Deleting a tournament
 
-Select a tournament in the left-hand list and click **Delete Tournament** (below the
-list) to remove it permanently. You'll be asked to confirm first — deletion can't be
-undone. This deletes the tournament along with its bracket, matches, tables, and
-entrant list, but it does **not** delete the Players or Teams themselves (they stay
-on their rosters for use in other tournaments). The button is disabled until you've
-selected a tournament.
+**Delete Tournament** is the permanent option: select a tournament in the left-hand
+list and click it (below the list) to remove the tournament for good. You'll be asked
+to confirm first — deletion can't be undone, so **Archive** is the better choice when
+you only want the tournament out of the way. Deleting removes the tournament along
+with its bracket, matches, tables, and entrant list, but it does **not** delete the
+Players or Teams themselves (they stay on their rosters for use in other
+tournaments). The button is disabled until you've selected a tournament.
 
 ### Editing a tournament's settings
 

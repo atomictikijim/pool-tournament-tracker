@@ -3,6 +3,32 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — Archiving is a flag, not a move or a copy
+
+**Issue:** "delete" was the only way to get a tournament off the Tournament tab's list, and it removes
+the tournament's whole owned graph (`DeleteAsync` loads it and `Remove()`s it). One click on the wrong
+row, or a delete the director regrets a minute later, took the bracket and every recorded score with
+it; the only way back was a database backup, which also rolls back everything else done since.
+
+**Fix:** `Tournament.IsArchived` (+ `ArchivedAtUtc`) is a flag on the tournament row. Archiving writes
+those two columns, so the tournament, its bracket and its results never leave their tables, and
+restore is instantaneous and lossless - the tests assert the match and entrant ids are identical
+before and after a round trip. Two alternatives were rejected on purpose: copying the tournament into
+an archive table would give the same results two homes and two id spaces, and moving its rows would be
+the same delete with extra steps (and would break every foreign key pointing at those ids).
+
+**The hiding is a view concern, not a query one.** `GetAllAsync` still returns archived rows, because
+restore needs the row loaded and the board only ever shows what is selected; the Tournament tab's
+`ICollectionView` filter excludes archived rows from All and every status choice and shows them only
+under the new Archived choice. Archiving the tournament on the board also clears the board, otherwise
+the Display would keep projecting an event the director just put away.
+
+**Test note:** the view-model tests drive the real `ICollectionView`, and that view is owned by the
+thread that created it - an `await Task.Delay` in the middle of a test resumes on another pool thread,
+and the next `LoadTournamentsAsync` then throws "does not support changes to its SourceCollection from
+a thread different from the Dispatcher thread". Order the test so list reloads happen before any
+delay, and only poll for async board loads afterwards.
+
 ## 2026-12-08 — A date is a label, not a reason to redraw the bracket
 
 **Issue:** the event date was editable only through Tournament Settings, and that form is offered only

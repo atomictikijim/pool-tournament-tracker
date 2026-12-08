@@ -56,6 +56,23 @@ public class TournamentRepository : ITournamentRepository
         await _dbContext.SaveChangesAsync();
     }
 
+    public async Task SetArchivedAsync(Guid tournamentId, bool archived)
+    {
+        // FindAsync (not GetByIdAsync) on purpose: archiving only changes two columns on the
+        // tournament row, so there is no reason to load the bracket graph and every match with it.
+        // The app's shared context already tracks the list rows, in which case this returns that
+        // same instance and the caller's selection sees the new flag immediately.
+        var tournament = await _dbContext.Tournaments.FindAsync(tournamentId);
+        if (tournament is null)
+        {
+            return;
+        }
+
+        tournament.IsArchived = archived;
+        tournament.ArchivedAtUtc = archived ? DateTime.UtcNow : null;
+        await _dbContext.SaveChangesAsync();
+    }
+
     public async Task DeleteAsync(Guid tournamentId)
     {
         // Load the whole owned graph first so every child (matches, bracket nodes, tables,

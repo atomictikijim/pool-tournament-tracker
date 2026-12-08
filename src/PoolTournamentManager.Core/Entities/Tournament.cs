@@ -23,6 +23,18 @@ public class Tournament
     public GameType GameType { get; set; }
     public TournamentFormat Format { get; set; }
     public TournamentStatus Status { get; set; } = TournamentStatus.NotStarted;
+
+    /// <summary>
+    /// True once the director has archived this tournament instead of deleting it: everything it owns
+    /// - bracket, matches, tables, entrants and results - stays exactly where it is, but the
+    /// tournament is hidden from the working list until it is restored. Archiving is a flag on the
+    /// row, not a move or a copy, so restoring is instantaneous and cannot lose a result.
+    /// </summary>
+    public bool IsArchived { get; set; }
+
+    /// <summary>When it was archived (UTC), so an archived event can be told how long it has been put
+    /// away. Null while the tournament is not archived.</summary>
+    public DateTime? ArchivedAtUtc { get; set; }
     public RatingSystem? SeedingRatingSystem { get; set; }
     public bool UsesTeams { get; set; }
 

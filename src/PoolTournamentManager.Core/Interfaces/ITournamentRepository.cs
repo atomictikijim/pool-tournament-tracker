@@ -4,9 +4,19 @@ namespace PoolTournamentManager.Core.Interfaces;
 
 public interface ITournamentRepository
 {
+    /// <summary>Every tournament, archived ones included - the Tournament tab's list is what hides
+    /// archived rows (behind its Archived status filter), so restore never needs a second query.</summary>
     Task<List<Tournament>> GetAllAsync();
     Task<Tournament?> GetByIdAsync(Guid id);
     Task AddAsync(Tournament tournament);
+
+    /// <summary>
+    /// Archives a tournament (hides it from the working list) or restores it, by flipping
+    /// <see cref="Tournament.IsArchived"/> and stamping/clearing <see cref="Tournament.ArchivedAtUtc"/>.
+    /// Nothing else is touched: the bracket, matches, tables, entrants and results stay exactly as
+    /// they were, so a mis-click can always be undone. No-op if the id doesn't exist.
+    /// </summary>
+    Task SetArchivedAsync(Guid tournamentId, bool archived);
 
     /// <summary>
     /// Permanently deletes a tournament and all of its owned data (entrants, tables, matches,

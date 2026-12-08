@@ -115,10 +115,15 @@ live results on a second screen.
   tournament sits at Not Started until its first match starts - until then, its
   bracket can be reshuffled (a fresh 100% random draw) or its settings edited and
   saved in place, both from the Tournament tab. Once a match starts, both lock in.
+- **Archive a tournament instead of deleting it.** Archive on the Tournament tab
+  (with a confirmation) takes a tournament out of the working list — and off the
+  board — while keeping it and every result exactly as it was. Archived events are
+  found again under the **Archived** status filter, where **Restore** puts them back
+  in the list unchanged, so a mis-click never costs a tournament its history.
 - **Delete a tournament** you no longer need from the Tournament tab (with a
   confirmation prompt); its bracket/matches/tables are removed while the players and
   teams stay on their rosters. The tournament list can also be filtered by status
-  (All / Not Started / In Progress / Completed).
+  (All / Not Started / In Progress / Completed / Archived).
 - **Final results and payouts.** When a tournament completes, a Final Results column
   lists every entrant in finishing order with any prize their place earned — shown on
   the Tournament tab and the Display window, and working even when no prizes are set.

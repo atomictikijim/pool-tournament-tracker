@@ -46,9 +46,14 @@ public partial class TournamentViewModel : ObservableObject
     public const string StatusFilterInProgress = "In Progress";
     public const string StatusFilterCompleted = "Completed";
 
+    /// <summary>Shows only archived tournaments. Unlike the other choices it is a flag rather than a
+    /// status: an archived tournament keeps the status it finished with, and "All" deliberately
+    /// leaves archived rows out - putting an event away is the point of archiving it.</summary>
+    public const string StatusFilterArchived = "Archived";
+
     /// <summary>Choices for the tournament-list status filter on the Tournament tab.</summary>
     public ObservableCollection<string> AvailableStatusFilters { get; } =
-        new() { StatusFilterAll, StatusFilterNotStarted, StatusFilterInProgress, StatusFilterCompleted };
+        new() { StatusFilterAll, StatusFilterNotStarted, StatusFilterInProgress, StatusFilterCompleted, StatusFilterArchived };
 
     /// <summary>Distinct Division values currently in TeamCandidates, for the Division filter
     /// drop-down, plus the leading "(All)" option.</summary>
@@ -175,9 +180,16 @@ public partial class TournamentViewModel : ObservableObject
     /// event date can be corrected at any status, unlike the settings form.</summary>
     public bool HasActiveTournament => State.ActiveTournament is not null;
 
-    /// <summary>True while the tournament selected in the Tournament tab's list is NotStarted,
-    /// so its settings can still be safely edited/rebuilt - gates the "Edit Tournament" button.</summary>
-    public bool CanEditSelectedTournament => SelectedTournamentSummary?.Status == TournamentStatus.NotStarted;
+    /// <summary>True while the tournament selected in the Tournament tab's list is NotStarted and
+    /// not archived, so its settings can still be safely edited/rebuilt - gates the "Edit Tournament"
+    /// button. An archived event is out of the working list; restore it first.</summary>
+    public bool CanEditSelectedTournament => SelectedTournamentSummary is { IsArchived: false, Status: TournamentStatus.NotStarted };
+
+    /// <summary>Gates the Archive button: something is selected and it isn't already put away.</summary>
+    public bool CanArchiveSelectedTournament => SelectedTournamentSummary is { IsArchived: false };
+
+    /// <summary>Gates the Restore button - only an archived selection can be brought back.</summary>
+    public bool CanRestoreSelectedTournament => SelectedTournamentSummary is { IsArchived: true };
 
     public IEnumerable<GameType> GameTypes { get; } = Enum.GetValues<GameType>();
     public IEnumerable<TournamentFormat> Formats { get; } = Enum.GetValues<TournamentFormat>();
@@ -542,11 +554,20 @@ public partial class TournamentViewModel : ObservableObject
             return true;
         }
 
+        // Archived is its own view of the list: it hides a tournament from every other choice
+        // (including All), and the Archived choice shows nothing else. That is what makes
+        // "archive" take an event out of the way without deleting a single result.
+        if (tournament.IsArchived)
+        {
+            return TournamentStatusFilter == StatusFilterArchived;
+        }
+
         return TournamentStatusFilter switch
         {
             StatusFilterNotStarted => tournament.Status == TournamentStatus.NotStarted,
             StatusFilterInProgress => tournament.Status == TournamentStatus.InProgress,
             StatusFilterCompleted => tournament.Status == TournamentStatus.Completed,
+            StatusFilterArchived => false,
             _ => true,
         };
     }
@@ -1182,6 +1203,8 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(CanEditSelectedTournament));
+        OnPropertyChanged(nameof(CanArchiveSelectedTournament));
+        OnPropertyChanged(nameof(CanRestoreSelectedTournament));
         _ = SelectTournamentAsync(value?.Id);
     }
 
@@ -1311,7 +1334,11 @@ public partial class TournamentViewModel : ObservableObject
                 or TournamentFormat.ModifiedSingleElimination or TournamentFormat.RoundRobin;
         OnPropertyChanged(nameof(CanReshuffleBracket));
 
-        OnPropertyChanged(nameof(CanEditSelectedTournament));
+                OnPropertyChanged(nameof(CanEditSelectedTournament));
+        OnPropertyChanged(nameof(CanArchiveSelectedTournament));
+        OnPropertyChanged(nameof(CanRestoreSelectedTournament));
+
+
         OnPropertyChanged(nameof(CanExportTournament));
         OnPropertyChanged(nameof(HasActiveTournament));
 
@@ -2210,6 +2237,49 @@ public partial class TournamentViewModel : ObservableObject
         await State.LoadTournamentsAsync();
         SelectedTournamentSummary = State.Tournaments.FirstOrDefault(t => t.Id == tournament.Id);
         TournamentReady?.Invoke();
+    }
+
+    /// <summary>
+    /// Archives the given tournament: it, its bracket and every result stay in the database exactly
+    /// as they are, but the tournament drops out of the working list (it is only shown under the
+    /// Archived filter). The caller confirms first. Clears the board if the archived tournament was
+    /// the one loaded, since the Display and the bracket should not keep showing an event that was
+    /// just put away - selecting it under Archived loads it straight back for viewing or export.
+    /// </summary>
+    public async Task ArchiveTournamentAsync(Tournament tournament)
+    {
+        var name = tournament.Name;
+        var wasActive = State.ActiveTournament?.Id == tournament.Id;
+
+        await _tournamentRepository.SetArchivedAsync(tournament.Id, true);
+
+        if (wasActive)
+        {
+            await State.SelectTournamentAsync(null);
+        }
+
+        SelectedTournamentSummary = null;
+        await State.LoadTournamentsAsync();
+        StatusMessage = $"Archived tournament '{name}' - its results are kept. Pick Archived in the Status filter to see or restore it.";
+    }
+
+    /// <summary>
+    /// Brings an archived tournament back into the working list by clearing the flag - no data is
+    /// rebuilt or copied, so its bracket and results are the same rows they always were. Switches the
+    /// list to All and re-selects it, since an Archived-filtered list would hide it the instant it is
+    /// restored.
+    /// </summary>
+    public async Task RestoreTournamentAsync(Tournament tournament)
+    {
+        var name = tournament.Name;
+        var id = tournament.Id;
+
+        await _tournamentRepository.SetArchivedAsync(id, false);
+
+        TournamentStatusFilter = StatusFilterAll;
+        await State.LoadTournamentsAsync();
+        SelectedTournamentSummary = State.Tournaments.FirstOrDefault(t => t.Id == id);
+        StatusMessage = $"Restored tournament '{name}'.";
     }
 
     /// <summary>

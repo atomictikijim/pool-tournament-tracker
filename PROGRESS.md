@@ -5,6 +5,34 @@ the top of each section.
 
 ## Current status
 
+v0.73: **a tournament can be put away instead of destroyed, and brought back unchanged.**
+
+Deleting a tournament was the only way to get one off the list, and it took the bracket, the matches,
+the tables and every result with it - so a mis-click on the wrong row cost a whole event's history,
+recoverable only from a database backup (which also rolls back everything else done since). Archiving
+is that same "get it out of the way" without the loss. `Tournament.IsArchived` (+ `ArchivedAtUtc`, one
+migration) is a flag on the row itself, so `TournamentRepository.SetArchivedAsync` writes those two
+columns and nothing else: every match, entrant, table and bracket node stays exactly where it was, and
+restore cannot rebuild or lose a result. It is deliberately not a copy or a move - a copied tournament
+would give the same results a second home, and a move would be the delete it replaces.
+
+**Archive** sits beside **Delete Tournament** on the Tournament tab and confirms first ("nothing is
+deleted"). Archiving leaves the tournament off the working list *and* off the board, so the Display
+falls back to "No tournament selected" rather than projecting an event that was just put away. It is
+reachable again through a new **Archived** choice in the Status filter: archived rows are excluded
+from All and from every status choice, which is what makes putting an event away mean something.
+Selecting one under Archived loads it back for viewing or exporting, and **Restore** clears the flag,
+switches the filter back to All and re-selects it - in the same rows it always had. Edit Tournament
+stays unavailable while archived, since that path rewrites the tournament. Permanent delete is still
+there for what really should go, with its cannot-be-undone confirmation.
+
+545 tests green (262 Core, 19 Data, 264 App; 8 new), build clean with 0 warnings, version stamps
+agree at 0.73. The new buttons and filter were not rendered or clicked: the Tournament tab's toolbar
+is now a `WrapPanel` because the fixed 340 px column cannot hold four buttons at once (~275 px for
+Delete + Archive + Export, with Edit Tournament folding onto a second line while it is offered), so it
+fits by construction rather than by eye. The migration was applied to scratch SQLite databases by the
+new tests; the app was not started against the real database this time.
+
 v0.72: **a half-run event can still be dated, and the Display now says whether the room is running
 late.**
 
@@ -1986,8 +2014,9 @@ After v0.70, in value order (the four v0.70 items are done):
   matches left across the tables, the projected finish, and - for a published round - how far past its
   sudden-death time the round is projecting. The same release let a running or completed event's date
   be corrected from the Tournament tab without rebuilding the bracket.
-- [ ] **Archive instead of permanent delete.** Deleting a tournament removes its results for good; a
-  soft delete with archive/restore makes a mis-click recoverable without a whole-database restore.
+- [x] **Archive instead of permanent delete** (done in v0.73): a flag on the tournament row keeps the
+  bracket and every result in place while hiding the event from the working list, with an Archived
+  status filter and a Restore that puts it back unchanged.
 - [ ] **Assign a round's tables in one action.** The round table sheet (v0.69) still needs one picker
   per match; an *Assign tables* button can fill the round's unassigned matches across the free tables
   under the same `TableAssignmentService` rule.

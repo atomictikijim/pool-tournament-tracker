@@ -242,6 +242,35 @@ public partial class MainWindow : Window
         }
     }
 
+    // ----- Tournament tab: archive / restore the selected tournament, with confirmation -----
+
+    private async void ArchiveTournamentButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var selected = _viewModel.Tournament.SelectedTournamentSummary;
+        if (selected is null)
+        {
+            return;
+        }
+
+        if (Confirm($"Archive tournament \"{selected.Name}\"?\n\n" +
+                    "Its bracket, matches and results are kept. It is just taken out of the list - " +
+                    "pick Archived in the Status filter to see it again or restore it. Nothing is deleted."))
+        {
+            await _viewModel.Tournament.ArchiveTournamentAsync(selected);
+        }
+    }
+
+    private async void RestoreTournamentButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var selected = _viewModel.Tournament.SelectedTournamentSummary;
+        if (selected is null)
+        {
+            return;
+        }
+
+        await _viewModel.Tournament.RestoreTournamentAsync(selected);
+    }
+
     /// <summary>Reopens the selected NotStarted tournament on the Tournament Settings tab for
     /// editing - only visible while CanEditSelectedTournament is true.</summary>
     private void EditTournamentButton_OnClick(object sender, RoutedEventArgs e)
