@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — a status check must only move forward
+
+**What the four real flags were:** RR Robin and Rating Test were In Progress with every match still
+Scheduled and no start time; DblElim Reset Test had five Completed matches with no timestamps at all;
+Test Single Elim was Completed with one Scheduled match that no bracket node referenced. None was set
+by hand - there is no manual status action; the app sets the status from play only.
+
+**Why the old rule was wrong:** it compared the status with a status derived from *started* matches,
+so a Completed match without timestamps read as "not started", and it read every match, including a
+match left behind by an earlier bracket. It also flagged statuses that were ahead of the board and
+"repaired" them backwards, which can undo a director's decision.
+
+**The rule now:** derive progress from the matches the event still uses (bracket formats read only the
+matches a node points at), count a Completed match as played even with no timestamps, and correct the
+status only when the derived one is later in the flow (Not Started < In Progress < Completed).
+`Repair` recomputes and refuses a backward move, so even a stale row cannot push a status back.
+
+**Test shape:** the old "Completed with an open match goes back to In Progress" test was the bug, so it
+was replaced by `AStatusAheadOfTheMatches_IsNeverMovedBack`, plus one test each for the no-timestamp,
+stray-match and forward-completion cases.
+
 ## 2026-12-08 — the data check repairs only what is obvious
 
 **Why it exists:** v0.65-v0.67 shipped three table-rule bugs. A database that lived through them keeps

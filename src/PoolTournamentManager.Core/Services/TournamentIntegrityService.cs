@@ -40,6 +40,9 @@ public sealed record IntegrityIssue(
 ///
 /// Ring Game and Chip Tournament keep no matches, so their status comes from their own game state and
 /// is left alone; the table and feeder checks simply find nothing there.
+///
+/// A status that is AHEAD of its matches (In Progress with nothing played) is never reported: only a
+/// status that has fallen behind is corrected, so a repair can never undo a status the director chose.
 /// </summary>
 public static class TournamentIntegrityService
 {
@@ -119,8 +122,8 @@ public static class TournamentIntegrityService
 
             case IntegrityIssueKind.StatusMismatch:
             {
-                var expected = ExpectedStatus(tournament);
-                if (expected == tournament.Status)
+                var expected = StatusFromMatches(tournament);
+                if (!IsForward(expected, tournament.Status))
                 {
                     return false;
                 }
@@ -204,6 +207,13 @@ public static class TournamentIntegrityService
         }
     }
 
+    /// <summary>
+    /// Flags a status that is BEHIND its matches, and never one that is ahead. The check may only
+    /// move a status forward (Not Started -> In Progress -> Completed): a status ahead of the board is
+    /// left alone, because the app cannot tell an old leftover from a director's own decision, and a
+    /// repair that moved it back could undo that decision. This is why an event marked In Progress with
+    /// nothing played, or Completed with a stray match still open, is no longer reported.
+    /// </summary>
     private static IntegrityIssue? CheckStatus(Tournament tournament)
     {
         if (tournament.Format is TournamentFormat.RingGame or TournamentFormat.ChipTournament)
@@ -211,51 +221,76 @@ public static class TournamentIntegrityService
             return null;
         }
 
-        var expected = ExpectedStatus(tournament);
-        if (expected == tournament.Status)
+        var expected = StatusFromMatches(tournament);
+        if (!IsForward(expected, tournament.Status))
         {
             return null;
         }
-
-        var open = tournament.Matches.Count(match => !match.IsBye && match.Status != MatchStatus.Completed);
-        var reason = tournament.Status == TournamentStatus.Completed
-            ? $"says Completed but {open} {(open == 1 ? "match is" : "matches are")} still open"
-            : $"says {Label(tournament.Status)} but its matches say {Label(expected)}";
 
         return new IntegrityIssue(
             tournament.Id,
             tournament.Name,
             IntegrityIssueKind.StatusMismatch,
-            $"The tournament {reason} - it should be {Label(expected)}.",
+            $"The tournament says {Label(tournament.Status)}, but its matches have moved on to "
+                + $"{Label(expected)} - the status should be {Label(expected)}.",
             Array.Empty<Guid>(),
             $"Set the status to {Label(expected)}");
     }
 
     /// <summary>
-    /// What the status should be, read from the matches alone: Completed once every played match is
-    /// in, In Progress once anything has started, Not Started before that. A tournament with no
-    /// played match to read keeps the status it has - there is nothing to correct it against.
+    /// What the matches say about progress: Completed once every read match is in, In Progress once
+    /// one is finished or running, Not Started before that. A finished match counts even when it has
+    /// no timestamps (old rows were saved that way, and a bye can finish without them). For a bracket
+    /// format only the matches the bracket still owns are read - a match left behind by an earlier
+    /// bracket would otherwise make a finished event look unfinished.
     /// </summary>
-    private static TournamentStatus ExpectedStatus(Tournament tournament)
+    private static TournamentStatus StatusFromMatches(Tournament tournament)
     {
-        var played = tournament.Matches.Where(match => !match.IsBye).ToList();
-        if (played.Count == 0)
+        var read = MatchesInUse(tournament);
+        if (read.Count == 0)
         {
             return tournament.Status;
         }
 
-        if (played.All(match => match.Status == MatchStatus.Completed))
+        if (read.All(match => match.Status == MatchStatus.Completed))
         {
             return TournamentStatus.Completed;
         }
 
-        if (played.Any(match => match.Status == MatchStatus.InProgress || match.StartedAtUtc is not null))
+        if (read.Any(match => match.Status is MatchStatus.Completed or MatchStatus.InProgress
+                || match.StartedAtUtc is not null))
         {
             return TournamentStatus.InProgress;
         }
 
         return TournamentStatus.NotStarted;
     }
+
+    private static List<Match> MatchesInUse(Tournament tournament)
+    {
+        var played = tournament.Matches.Where(match => !match.IsBye);
+        if (tournament.Bracket is not { } bracket)
+        {
+            return played.ToList();
+        }
+
+        var inBracket = bracket.Nodes
+            .Where(node => node.MatchId is not null)
+            .Select(node => node.MatchId!.Value)
+            .ToHashSet();
+        return played.Where(match => inBracket.Contains(match.Id)).ToList();
+    }
+
+    /// <summary>True when <paramref name="next"/> is later in the normal flow than <paramref name="current"/>.</summary>
+    private static bool IsForward(TournamentStatus next, TournamentStatus current) => Rank(next) > Rank(current);
+
+    private static int Rank(TournamentStatus status) => status switch
+    {
+        TournamentStatus.NotStarted => 0,
+        TournamentStatus.InProgress => 1,
+        TournamentStatus.Completed => 2,
+        _ => 0,
+    };
 
     private static string Describe(Tournament tournament, Match match)
     {

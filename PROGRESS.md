@@ -5,6 +5,30 @@ the top of each section.
 
 ## Current status
 
+v0.82: **the status check only moves a status forward.**
+
+v0.81's check flagged four old events in a real database as status mismatches. Checked one by one,
+none was a status anyone set: the app has no action that sets a status by hand. Two were marked
+In Progress with nothing played (a leftover of an old rule), one had finished matches saved without
+timestamps (so the check read them as "not started"), and one had a stray match left behind by an
+earlier bracket (so a finished event looked unfinished). All four were the check reading too much
+into the data, and the repair would have moved a status *back*.
+
+The rule now matches the normal flow:
+
+- a status is only corrected when it has fallen **behind** its matches - Not Started -> In Progress
+  once a match is finished or running, and -> Completed once every match in the bracket is in;
+- a status that is **ahead** of its matches is never reported: a repair cannot undo a status the
+  director chose, which also means an event marked Completed with a match still open is left alone;
+- a finished match counts even without timestamps, because old rows and byes were saved that way;
+- for a bracket format only the matches the bracket still owns are read, so a stray match from an
+  earlier bracket cannot hold the status back.
+
+610 tests green (293 Core, 24 Data, 293 App; 3 new), build clean with 0 warnings, version stamps
+agree at 0.82.
+Checked against a copy of the real database (the live file was not opened): all four events now come
+back clean, and the copy's check reports no problems at all.
+
 v0.81: **old leftovers can be found, and the obvious repair offered.**
 
 Three table-rule bugs shipped between v0.65 and v0.67. A database that lived through them can still
@@ -2253,6 +2277,8 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Lock a completed tournament** (done in v0.79): a `Tournament.IsLocked` flag, offered only
   once the event is Completed, that refuses every result and record write until it is explicitly
   unlocked, with the buttons and the board following the flag.
+- [x] **Status check narrowed** (done in v0.82): the status rule only moves a status forward, so a
+  status ahead of the matches (or old data without timestamps, or a stray match) is never "repaired".
 - [x] **Data-integrity check** (done in v0.81): Backups → Check data scans every tournament for a
   table held by two unfinished matches, a match finished before its feeder, and a status that
   disagrees with the matches, and offers the obvious repair. Locked tournaments are left alone.

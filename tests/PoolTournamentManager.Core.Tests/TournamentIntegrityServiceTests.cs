@@ -150,20 +150,80 @@ public class TournamentIntegrityServiceTests
     }
 
     [Fact]
-    public void ACompletedTournamentWithAnOpenMatch_GoesBackToInProgress()
+    public void AStatusAheadOfTheMatches_IsNeverMovedBack()
     {
-        var tournament = NewTournament(status: TournamentStatus.Completed);
-        var played = NewMatch(tournament, MatchStatus.Completed);
+        // A director's Completed (or In Progress) must never be undone by Repair all, even when a
+        // match is still open: only a status that fell behind its matches is corrected.
+        var completed = NewTournament(status: TournamentStatus.Completed);
+        var played = NewMatch(completed, MatchStatus.Completed);
         played.StartedAtUtc = Start;
         played.FinishedAtUtc = Start.AddMinutes(5);
+        NewMatch(completed, MatchStatus.Scheduled);
+        Assert.Empty(TournamentIntegrityService.Check(completed));
+
+        var inProgress = NewTournament();
+        NewMatch(inProgress, MatchStatus.Scheduled);
+        Assert.Empty(TournamentIntegrityService.Check(inProgress));
+    }
+
+    [Fact]
+    public void AFinishedMatchWithoutTimestamps_StillCountsAsPlayed()
+    {
+        // Old rows saved Completed matches with no times at all; In Progress is right for them.
+        var tournament = NewTournament();
+        var finished = NewMatch(tournament, MatchStatus.Completed);
+        finished.WinnerEntrantId = finished.Player1EntrantId;
         NewMatch(tournament, MatchStatus.Scheduled);
+
+        Assert.Empty(TournamentIntegrityService.Check(tournament));
+    }
+
+    [Fact]
+    public void AnInProgressTournamentWithEveryBracketMatchDone_IsRaisedToCompleted()
+    {
+        var tournament = NewTournament(format: TournamentFormat.SingleElimination);
+        var bracket = new BracketDetail { TournamentId = tournament.Id, Kind = BracketKind.SingleElimination };
+        tournament.Bracket = bracket;
+        var final = NewMatch(tournament, MatchStatus.Completed);
+        final.WinnerEntrantId = final.Player1EntrantId;
+        bracket.Nodes.Add(new BracketNode
+        {
+            BracketDetailId = bracket.Id,
+            Side = BracketSide.Winners,
+            RoundNumber = 1,
+            PositionInRound = 0,
+            MatchId = final.Id,
+            Match = final,
+        });
 
         var issue = Assert.Single(TournamentIntegrityService.Check(tournament));
         Assert.Equal(IntegrityIssueKind.StatusMismatch, issue.Kind);
-        Assert.Contains("still open", issue.Description);
 
         Assert.True(TournamentIntegrityService.Repair(tournament, issue));
-        Assert.Equal(TournamentStatus.InProgress, tournament.Status);
+        Assert.Equal(TournamentStatus.Completed, tournament.Status);
+    }
+
+    [Fact]
+    public void AStrayMatchLeftOutOfTheBracket_DoesNotHoldTheStatusBack()
+    {
+        // A match from an earlier bracket is not part of this event any more.
+        var tournament = NewTournament(format: TournamentFormat.SingleElimination, status: TournamentStatus.Completed);
+        var bracket = new BracketDetail { TournamentId = tournament.Id, Kind = BracketKind.SingleElimination };
+        tournament.Bracket = bracket;
+        var final = NewMatch(tournament, MatchStatus.Completed);
+        final.WinnerEntrantId = final.Player1EntrantId;
+        NewMatch(tournament, MatchStatus.Scheduled); // not in any node
+        bracket.Nodes.Add(new BracketNode
+        {
+            BracketDetailId = bracket.Id,
+            Side = BracketSide.Winners,
+            RoundNumber = 1,
+            PositionInRound = 0,
+            MatchId = final.Id,
+            Match = final,
+        });
+
+        Assert.Empty(TournamentIntegrityService.Check(tournament));
     }
 
     [Fact]

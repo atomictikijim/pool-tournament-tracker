@@ -64,8 +64,11 @@ all** applies them after a confirmation:
   keeps it;
 - the impossible result is reopened, so it waits for a result it can have - the
   score and times stay, and the table history marks it as a dispute;
-- the status is set from the matches: Completed when every played match is in, In
-  Progress once one has started.
+- the status is moved **forward** to match the matches: In Progress once a match is
+  finished or running, Completed when every match in the bracket is in. A status that
+  is ahead of its matches (for example Completed with a match still open) is never
+  moved back, so a repair cannot undo a status you chose. Finished matches without
+  times still count, and a match left out of the bracket is not read.
 
 Nothing else is touched: names, scores, entrants and prizes stay as they are. A
 locked tournament is not checked - unlock it first if you want it checked. Ring Game
