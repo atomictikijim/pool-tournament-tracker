@@ -191,6 +191,9 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Property<DateTime?>("FinishedAtUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<bool>("IsForfeit")
+                        .HasColumnType("INTEGER");
+
                     b.Property<Guid>("Player1EntrantId")
                         .HasColumnType("TEXT");
 
@@ -459,10 +462,16 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Property<int>("ChipAdjustment")
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal>("EntryFeePaid")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsEliminated")
                         .HasColumnType("INTEGER");
 
                     b.Property<bool>("IsWaitlisted")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsWithdrawn")
                         .HasColumnType("INTEGER");
 
                     b.Property<Guid?>("PlayerId")

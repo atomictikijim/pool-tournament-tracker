@@ -107,6 +107,28 @@ public partial class TournamentViewModel : ObservableObject
     /// <summary>Roster teams not already entered in the active tournament, for the "Add Team" picker.</summary>
     public ObservableCollection<Team> AddableTeams { get; } = new();
 
+    /// <summary>
+    /// The active tournament's field, one row per entrant: the entry fee collected from them and whether
+    /// they are still in it. Rebuilt when the field changes rather than on every match, so a tick in the
+    /// Paid column is never pulled out from under the checkbox that is committing it (the v0.66 trap).
+    /// </summary>
+    public ObservableCollection<EntrantRosterRowViewModel> Entrants { get; } = new();
+
+    /// <summary>True while there is a field to show - any format that takes an entry fee, once it has
+    /// entrants. Ring Game is left out: its money is its own buy-in ledger, not an entry fee.</summary>
+    public bool HasEntrantRoster => Entrants.Count > 0;
+
+    /// <summary>"$360 of $400 collected · 2 unpaid · 1 withdrawn" for the roster's header.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EntrantRosterHeader))]
+    private string _entrantRosterSummary = string.Empty;
+
+    public string EntrantRosterHeader => $"Entries & entry fees — {EntrantRosterSummary}";
+
+    /// <summary>The pending save for a Paid tick, so a test can wait for the write the same way
+    /// <see cref="TournamentStateService.TableAssignmentSave"/> lets it wait for a table pick.</summary>
+    public Task EntryFeeSave { get; private set; } = Task.CompletedTask;
+
     [ObservableProperty]
     private Player? _selectedPlayerToAdd;
 
@@ -1211,6 +1233,107 @@ public partial class TournamentViewModel : ObservableObject
         OnPropertyChanged(nameof(CanReshuffleBracket));
 
         OnPropertyChanged(nameof(CanEditSelectedTournament));
+
+        // The field itself - who is in it, what they have paid, who has withdrawn - follows the same
+        // lifecycle points (a selection, a new entrant, a withdrawal), so it is refreshed here.
+        RebuildEntrantRoster();
+    }
+
+    /// <summary>
+    /// Rebuilds the entry roster for the active tournament. Separate from the board rebuild on purpose:
+    /// a Paid tick changes money, not a match, and rebuilding this collection while its own checkbox is
+    /// committing would undo the tick (the v0.66 picker trap, in a CheckBox).
+    /// </summary>
+    private void RebuildEntrantRoster()
+    {
+        Entrants.Clear();
+        var tournament = State.ActiveTournament;
+        if (tournament is not null && tournament.Format != TournamentFormat.RingGame)
+        {
+            // A withdrawal needs a match to forfeit, and a completed event's results are final until it
+            // is reopened - so the button is only offered where it can actually do its job.
+            var canWithdraw = tournament.Status != TournamentStatus.Completed
+                && tournament.Format is TournamentFormat.SingleElimination or TournamentFormat.DoubleElimination
+                    or TournamentFormat.ModifiedSingleElimination or TournamentFormat.RoundRobin;
+
+            foreach (var entrant in tournament.Entrants
+                         .OrderBy(e => e.IsWaitlisted)
+                         .ThenBy(e => e.SeedNumber ?? int.MaxValue)
+                         .ThenBy(e => e.DisplayName, StringComparer.OrdinalIgnoreCase))
+            {
+                var row = new EntrantRosterRowViewModel(entrant, tournament.EntryFee, canWithdraw);
+                row.PaidChanged += OnRosterPaidChanged;
+                Entrants.Add(row);
+            }
+        }
+
+        UpdateEntrantRosterSummary();
+        OnPropertyChanged(nameof(HasEntrantRoster));
+    }
+
+    /// <summary>"$360 of $400 collected · 2 unpaid · 1 withdrawn", or just the field size for a free
+    /// tournament. Waitlisted entrants don't count as unpaid - they aren't in the bracket yet.</summary>
+    private void UpdateEntrantRosterSummary()
+    {
+        var tournament = State.ActiveTournament;
+        if (tournament is null)
+        {
+            EntrantRosterSummary = string.Empty;
+            return;
+        }
+
+        var parts = new List<string>();
+        if (tournament.EntryFee > 0)
+        {
+            var collected = PrizePayoutService.TotalEntryFeesCollected(tournament);
+            var expected = PrizePayoutService.TotalEntryFees(tournament);
+            var unpaid = tournament.Entrants.Count(e => !e.IsWaitlisted && e.EntryFeePaid <= 0);
+            parts.Add($"{collected:C0} of {expected:C0} collected");
+            if (unpaid > 0)
+            {
+                parts.Add(unpaid == 1 ? "1 unpaid" : $"{unpaid} unpaid");
+            }
+        }
+        else
+        {
+            var count = tournament.Entrants.Count;
+            parts.Add(count == 1 ? "1 entrant" : $"{count} entrants");
+        }
+
+        var withdrawn = tournament.Entrants.Count(e => e.IsWithdrawn);
+        if (withdrawn > 0)
+        {
+            parts.Add(withdrawn == 1 ? "1 withdrawn" : $"{withdrawn} withdrawn");
+        }
+
+        EntrantRosterSummary = string.Join("  ·  ", parts);
+    }
+
+    private void OnRosterPaidChanged(object? sender, EventArgs e) =>
+        EntryFeeSave = SaveEntryFeeAsync(sender as EntrantRosterRowViewModel);
+
+    private async Task SaveEntryFeeAsync(EntrantRosterRowViewModel? row)
+    {
+        if (State.ActiveTournament is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _tournamentRepository.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Couldn't save the entry fee: {ex.Message}";
+            return;
+        }
+
+        UpdateEntrantRosterSummary();
+        State.RefreshMoneySummary();
+        StatusMessage = row is null
+            ? "Entry fee updated."
+            : $"{row.DisplayName}: {(row.IsPaid ? "entry fee recorded as paid" : "entry fee marked unpaid")}.";
     }
 
     private static bool ComputeCanAddEntrant(Tournament? tournament)
@@ -2038,6 +2161,17 @@ public partial class TournamentViewModel : ObservableObject
         var tournament = State.ActiveTournament;
         var match = row.Match!; // IsStartable guarantees a materialized Match.
 
+        // A withdrawn entrant has no match to play; their remaining matches are recorded as forfeits as
+        // soon as they withdraw, so reaching here means the board holds a stale box (a reload would fix
+        // it). Refusing is what keeps a walkover from being started as though it were a match.
+        var withdrawnEntrant = tournament.Entrants.FirstOrDefault(e => e.IsWithdrawn
+            && (e.Id == match.Player1EntrantId || e.Id == match.Player2EntrantId));
+        if (withdrawnEntrant is not null)
+        {
+            StatusMessage = $"{withdrawnEntrant.DisplayName} has withdrawn - this match is a forfeit, not a match to start.";
+            return;
+        }
+
         if (tournament.Format != TournamentFormat.RingGame && tournament.Tables.Count == 0)
         {
             StatusMessage = "Add at least one table before starting matches.";
@@ -2108,6 +2242,105 @@ public partial class TournamentViewModel : ObservableObject
             : $"{label} cleared - it is available to every match again.";
     }
 
+    /// <summary>
+    /// Withdraws one entrant: their remaining matches are recorded as forfeits to the opponent, so the
+    /// bracket advances and the standings stay true without anyone typing a score nobody played. The
+    /// entrant keeps their place in the field and their entry fee - only their matches are settled.
+    /// </summary>
+    [RelayCommand]
+    private async Task WithdrawEntrantAsync(EntrantRosterRowViewModel? row)
+    {
+        if (row is null || State.ActiveTournament is not { } tournament)
+        {
+            return;
+        }
+
+        var pending = tournament.Matches.Count(m => m.Status != MatchStatus.Completed
+            && m.Player2EntrantId is not null
+            && (m.Player1EntrantId == row.Entrant.Id || m.Player2EntrantId == row.Entrant.Id));
+        var question = pending == 0
+            ? $"Withdraw {row.DisplayName}? They have no matches left to play, so nothing is forfeited."
+            : $"Withdraw {row.DisplayName}? Their {pending} unfinished match{(pending == 1 ? string.Empty : "es")} will be recorded as forfeits and their opponents will advance.";
+        if (!_userConfirmation.Confirm(question + "\n\nTheir entry fee stays in the prize pool.", "Withdraw this entrant?"))
+        {
+            return;
+        }
+
+        try
+        {
+            var outcome = EntrantWithdrawalService.Withdraw(tournament, row.Entrant.Id, _bracketService);
+            TrackWithdrawalOutcome(outcome);
+            await _tournamentRepository.SaveChangesAsync();
+
+            State.RebuildRounds();
+            RefreshTournamentLifecycleFlags();
+            await RefreshTournamentSummaryAsync();
+
+            StatusMessage = outcome.Forfeited.Count == 0
+                ? $"{row.DisplayName} withdrawn - they had no unfinished matches."
+                : $"{row.DisplayName} withdrawn - {outcome.Forfeited.Count} match{(outcome.Forfeited.Count == 1 ? string.Empty : "es")} recorded as forfeit{(outcome.Forfeited.Count == 1 ? string.Empty : "s")}.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            StatusMessage = ex.Message;
+        }
+    }
+
+    /// <summary>
+    /// Puts a withdrawn entrant back in the field. Matches already recorded as forfeits stay recorded -
+    /// reopening one (its box's Reopen) is what puts it back on a table - so this is the undo for a
+    /// mistaken withdrawal, not a rewind of the results it produced.
+    /// </summary>
+    [RelayCommand]
+    private async Task ReinstateEntrantAsync(EntrantRosterRowViewModel? row)
+    {
+        if (row is null || State.ActiveTournament is not { } tournament)
+        {
+            return;
+        }
+
+        try
+        {
+            EntrantWithdrawalService.Reinstate(tournament, row.Entrant.Id);
+            await _tournamentRepository.SaveChangesAsync();
+
+            State.RebuildRounds();
+            RefreshTournamentLifecycleFlags();
+            await RefreshTournamentSummaryAsync();
+
+            StatusMessage = $"{row.DisplayName} is back in the field. Matches already forfeited stay recorded - reopen one to put it back on the board.";
+        }
+        catch (InvalidOperationException ex)
+        {
+            StatusMessage = ex.Message;
+        }
+    }
+
+    /// <summary>Persists the entities a withdrawal created or discarded (a bracket can materialize an
+    /// opponent's next match while a walkover is being recorded).</summary>
+    private void TrackWithdrawalOutcome(WithdrawalOutcome outcome)
+    {
+        foreach (var match in outcome.NewMatches)
+        {
+            _tournamentRepository.TrackNew(match);
+        }
+
+        foreach (var node in outcome.NewNodes)
+        {
+            _tournamentRepository.TrackNew(node);
+        }
+
+        foreach (var match in outcome.RemovedMatches)
+        {
+            _tournamentRepository.TrackRemoved(match);
+        }
+
+        foreach (var node in outcome.RemovedNodes)
+        {
+            _tournamentRepository.TrackRemoved(node);
+        }
+    }
+
     [RelayCommand]
     private async Task FinishMatchAsync(MatchRowViewModel? row)
     {
@@ -2129,6 +2362,21 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        // A wrong result advances through every later round and decides who gets paid, so the two
+        // scores are checked before they become one: impossible scores are refused, and a score far
+        // above the game's range is confirmed rather than silently accepted as a typo.
+        if (MatchScoreGuard.Validate(match.Player1Score.Value, match.Player2Score.Value) is { } scoreError)
+        {
+            StatusMessage = scoreError;
+            return;
+        }
+
+        if (MatchScoreGuard.DescribeUnusual(tournament.GameType, match.Player1Score.Value, match.Player2Score.Value) is { } unusual
+            && !_userConfirmation.Confirm(unusual, "Record this score?"))
+        {
+            return;
+        }
+
         try
         {
             var outcome = _bracketService.ApplyMatchResult(tournament, match, match.Player1Score.Value, match.Player2Score.Value);
@@ -2143,6 +2391,10 @@ public partial class TournamentViewModel : ObservableObject
             {
                 _tournamentRepository.TrackNew(newNode);
             }
+
+            // A withdrawn entrant's next match only materializes when this result fills its other slot -
+            // settle that walkover now, so the board never offers a match nobody can play.
+            TrackWithdrawalOutcome(EntrantWithdrawalService.ForfeitOutstanding(tournament, _bracketService));
 
             // Only a corrected score that changes the winner discards later matches; a typo fix that
             // keeps the winner comes back with nothing here and every later result stands.

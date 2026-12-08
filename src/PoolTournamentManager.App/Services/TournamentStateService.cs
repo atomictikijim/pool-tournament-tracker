@@ -458,14 +458,38 @@ public partial class TournamentStateService : ObservableObject
 
         var totalFees = PrizePayoutService.TotalEntryFees(tournament).ToString("C0");
         var pool = PrizePayoutService.PrizePool(tournament).ToString("C0");
+        // What has actually been taken, beside what the pool is budgeted from: a comped or still-unpaid
+        // entrant does not shrink the advertised prizes, so the gap is shown rather than hidden.
+        var collectedLine = string.Empty;
+        if (tournament.EntryFee > 0)
+        {
+            var collected = PrizePayoutService.TotalEntryFeesCollected(tournament);
+            var outstanding = PrizePayoutService.OutstandingEntryFees(tournament);
+            collectedLine = outstanding > 0
+                ? $"  ·  {collected:C0} collected ({outstanding:C0} outstanding)"
+                : $"  ·  {collected:C0} collected";
+        }
+
         PrizePoolSummaryLine = tournament.HostFeePercentage > 0
-            ? $"Entry fees {totalFees}  ·  Host cut ({tournament.HostFeePercentage:0.##}%) {PrizePayoutService.HostCut(tournament):C0}  ·  Prize pool {pool}"
-            : $"Entry fees {totalFees}  ·  Prize pool {pool}";
+            ? $"Entry fees {totalFees}{collectedLine}  ·  Host cut ({tournament.HostFeePercentage:0.##}%) {PrizePayoutService.HostCut(tournament):C0}  ·  Prize pool {pool}"
+            : $"Entry fees {totalFees}{collectedLine}  ·  Prize pool {pool}";
 
         PrizePayouts = new ObservableCollection<PrizePayoutRowViewModel>(
             PrizePayoutService.ComputePayouts(tournament)
                 .OrderBy(r => r.PlaceRangeStart)
                 .Select(r => new PrizePayoutRowViewModel(r)));
+    }
+
+    /// <summary>
+    /// Re-reads the money projections without rebuilding the board - used when the director ticks an
+    /// entrant's Paid box, which changes the collected total but says nothing new about the rounds.
+    /// </summary>
+    public void RefreshMoneySummary()
+    {
+        if (ActiveTournament is { } tournament)
+        {
+            RebuildPrizePayouts(tournament);
+        }
     }
 
     private void RebuildRoundRobinRounds(Tournament tournament)

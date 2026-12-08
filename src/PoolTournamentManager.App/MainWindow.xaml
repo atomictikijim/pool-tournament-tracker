@@ -158,7 +158,13 @@
                         <TextBlock Grid.Column="0" Text="{Binding ElapsedDisplay, StringFormat='Finished in {0}'}"
                                    VerticalAlignment="Center" FontSize="10"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
-                                   Visibility="{Binding HasFinishedDuration, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                   Visibility="{Binding ShowFinishedDuration, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <!-- A walkover: the opponent withdrew or didn't show. It shares the footer slot with
+                             the duration, because the box has a fixed height and a third line would clip. -->
+                        <TextBlock Grid.Column="0" Text="Forfeit - no score"
+                                   VerticalAlignment="Center" FontSize="10"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Visibility="{Binding IsForfeit, Converter={StaticResource BoolToVisibilityConverter}}" />
                         <!-- The command asks first (through IUserConfirmation) when a match
                              downstream is being played right now, so it can be tested headlessly. -->
                         <Button Grid.Column="1" Content="Reopen" Padding="8,2"
@@ -458,25 +464,86 @@
                     </StackPanel>
                     </ScrollViewer>
 
-                    <!-- Add players/teams while the tournament is still pre-play; hidden once any
-                         match/game has actually started (see TournamentViewModel.CanAddEntrant).
-                         Which picker shows depends on whether the active tournament uses Teams. -->
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10"
-                                Visibility="{Binding CanAddEntrant, Converter={StaticResource BoolToVisibilityConverter}}">
-                        <StackPanel Orientation="Horizontal"
-                                    Visibility="{Binding ActiveTournamentUsesPlayers, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="Add Player:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Bold" />
-                            <ComboBox Width="200" ItemsSource="{Binding AddablePlayers}" DisplayMemberPath="FullName"
-                                      SelectedItem="{Binding SelectedPlayerToAdd}" />
-                            <Button Content="Add" Command="{Binding AddEntrantCommand}" Padding="6,2" Margin="6,0,0,0" />
+                    <StackPanel Grid.Row="1" Margin="0,0,0,10">
+                        <!-- Add players/teams while the tournament is still pre-play; hidden once any
+                             match/game has actually started (see TournamentViewModel.CanAddEntrant).
+                             Which picker shows depends on whether the active tournament uses Teams. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8"
+                                    Visibility="{Binding CanAddEntrant, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding ActiveTournamentUsesPlayers, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Text="Add Player:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Bold" />
+                                <ComboBox Width="200" ItemsSource="{Binding AddablePlayers}" DisplayMemberPath="FullName"
+                                          SelectedItem="{Binding SelectedPlayerToAdd}" />
+                                <Button Content="Add" Command="{Binding AddEntrantCommand}" Padding="6,2" Margin="6,0,0,0" />
+                            </StackPanel>
+                            <StackPanel Orientation="Horizontal"
+                                        Visibility="{Binding ActiveTournamentUsesTeams, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <TextBlock Text="Add Team:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Bold" />
+                                <ComboBox Width="200" ItemsSource="{Binding AddableTeams}" DisplayMemberPath="Name"
+                                          SelectedItem="{Binding SelectedTeamToAdd}" />
+                                <Button Content="Add" Command="{Binding AddEntrantCommand}" Padding="6,2" Margin="6,0,0,0" />
+                            </StackPanel>
                         </StackPanel>
-                        <StackPanel Orientation="Horizontal"
-                                    Visibility="{Binding ActiveTournamentUsesTeams, Converter={StaticResource BoolToVisibilityConverter}}">
-                            <TextBlock Text="Add Team:" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Bold" />
-                            <ComboBox Width="200" ItemsSource="{Binding AddableTeams}" DisplayMemberPath="Name"
-                                      SelectedItem="{Binding SelectedTeamToAdd}" />
-                            <Button Content="Add" Command="{Binding AddEntrantCommand}" Padding="6,2" Margin="6,0,0,0" />
-                        </StackPanel>
+
+                        <!-- The field itself: who is in it, what each entrant has paid, and the way out of
+                             the field when someone leaves. Collapsed to its summary so a tournament that
+                             never touches the fees still reads at a glance; a Paid tick and a Withdraw
+                             both save at once, like a table pick. -->
+                        <Expander IsExpanded="False"
+                                  Visibility="{Binding HasEntrantRoster, Converter={StaticResource BoolToVisibilityConverter}}"
+                                  Foreground="{DynamicResource TextPrimaryBrush}">
+                            <Expander.Header>
+                                <TextBlock Text="{Binding EntrantRosterHeader}" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}" />
+                            </Expander.Header>
+                            <Border Margin="0,4,0,0" Padding="8" BorderThickness="1" CornerRadius="5"
+                                    Background="{DynamicResource CardBackgroundBrush}"
+                                    BorderBrush="{DynamicResource AppBorderBrush}">
+                                <StackPanel>
+                                    <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,0,0,6"
+                                               Foreground="{DynamicResource TextSecondaryBrush}"
+                                               Text="Tick Paid when an entrant's entry fee is in hand. Withdrawing records every match they had left as a forfeit to their opponent, so the bracket and standings stay true without a score nobody played." />
+                                    <DataGrid ItemsSource="{Binding Entrants}" AutoGenerateColumns="False"
+                                              IsReadOnly="False" CanUserAddRows="False" HeadersVisibility="Column"
+                                              MaxHeight="180">
+                                        <DataGrid.Columns>
+                                            <DataGridTextColumn Header="Entrant" Binding="{Binding DisplayName}" Width="*" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Seed" Binding="{Binding SeedLabel}" Width="50" IsReadOnly="True" />
+                                            <DataGridTextColumn Header="Fee" Binding="{Binding FeeDisplay}" Width="60" IsReadOnly="True" />
+                                            <DataGridTemplateColumn Header="Paid" Width="55">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <CheckBox IsChecked="{Binding IsPaid, UpdateSourceTrigger=PropertyChanged}"
+                                                                  IsEnabled="{Binding CanMarkPaid}"
+                                                                  HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                                  ToolTip="Tick when this entrant's entry fee has been collected" />
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                            <DataGridTemplateColumn Header="" Width="150">
+                                                <DataGridTemplateColumn.CellTemplate>
+                                                    <DataTemplate>
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <Button Content="Withdraw" Padding="6,1" FontSize="11"
+                                                                    Visibility="{Binding CanWithdraw, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                    Command="{Binding DataContext.WithdrawEntrantCommand, ElementName=TournamentRoot}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip="The entrant has left: record every match they had left as a forfeit" />
+                                                            <Button Content="Reinstate" Padding="6,1" FontSize="11"
+                                                                    Visibility="{Binding IsWithdrawn, Converter={StaticResource BoolToVisibilityConverter}}"
+                                                                    Command="{Binding DataContext.ReinstateEntrantCommand, ElementName=TournamentRoot}"
+                                                                    CommandParameter="{Binding}"
+                                                                    ToolTip="Put them back in the field. Matches already forfeited stay recorded." />
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </DataGridTemplateColumn.CellTemplate>
+                                            </DataGridTemplateColumn>
+                                        </DataGrid.Columns>
+                                    </DataGrid>
+                                </StackPanel>
+                            </Border>
+                        </Expander>
                     </StackPanel>
 
                     <Border Grid.Row="2" Margin="0,0,0,10" Padding="8"

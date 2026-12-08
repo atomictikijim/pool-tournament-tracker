@@ -586,9 +586,9 @@ public class BracketGenerationService
             throw new InvalidOperationException("Start the match before finishing it.");
         }
 
-        if (player1Score == player2Score)
+        if (MatchScoreGuard.Validate(player1Score, player2Score) is { } scoreError)
         {
-            throw new InvalidOperationException("A match cannot end in a tie; one player must win.");
+            throw new InvalidOperationException(scoreError);
         }
 
         var newWinner = player1Score > player2Score ? match.Player1EntrantId : match.Player2EntrantId.Value;
@@ -633,11 +633,13 @@ public class BracketGenerationService
         match.Player2Score = player2Score;
         match.WinnerEntrantId = newWinner;
         match.Status = MatchStatus.Completed;
+        // A score recorded through the normal Finish path is a played result, even if this box was
+        // reopened from a forfeit first (ReopenMatch clears the flag; this is belt and braces).
+        match.IsForfeit = false;
         // `??=` rather than an assignment: a correction keeps the match's original finish time, so its
         // recorded duration doesn't silently become the length of the correction.
         match.FinishedAtUtc ??= DateTime.UtcNow;
 
-        var newMatches = new List<Match>();
         if (bracket is null || node is null)
         {
             return new MatchRecordResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
@@ -650,6 +652,76 @@ public class BracketGenerationService
             tournament.Status = TournamentStatus.Completed;
         }
 
+        var advanced = AdvanceFrom(tournament, bracket, node, match, newWinner, newLoser);
+        return new MatchRecordResult
+        {
+            NewMatches = advanced.NewMatches,
+            NewNodes = advanced.NewNodes,
+            RemovedMatches = removedMatches,
+            RemovedNodes = removedNodes
+        };
+    }
+
+    /// <summary>
+    /// Records a walkover: <paramref name="winnerEntrantId"/> takes the match without it being played
+    /// because their opponent withdrew or didn't show. The result advances exactly like a played win -
+    /// the winner moves on, and a winners-bracket loser still drops into the consolation bracket - but
+    /// no scores are set and the match is marked a forfeit. Called by EntrantWithdrawalService, which is
+    /// what a director actually invokes.
+    /// </summary>
+    public MatchRecordResult ApplyForfeit(Tournament tournament, Match match, Guid winnerEntrantId)
+    {
+        if (match.Player2EntrantId is null)
+        {
+            throw new InvalidOperationException("A bye can't be forfeited - it's filled in automatically from the field size.");
+        }
+
+        if (match.Status == MatchStatus.Completed)
+        {
+            throw new InvalidOperationException("That match is already finished.");
+        }
+
+        if (winnerEntrantId != match.Player1EntrantId && winnerEntrantId != match.Player2EntrantId)
+        {
+            throw new InvalidOperationException("The winner has to be one of the two entrants in the match.");
+        }
+
+        var loserId = winnerEntrantId == match.Player1EntrantId
+            ? match.Player2EntrantId
+            : match.Player1EntrantId;
+
+        match.Player1Score = null;
+        match.Player2Score = null;
+        match.WinnerEntrantId = winnerEntrantId;
+        match.Status = MatchStatus.Completed;
+        match.IsForfeit = true;
+        // A scheduled walkover has no start time and keeps none, so the box shows the forfeit rather
+        // than a match length nobody played.
+        match.FinishedAtUtc ??= DateTime.UtcNow;
+
+        var bracket = tournament.Bracket;
+        var node = bracket?.Nodes.FirstOrDefault(n => n.Id == match.BracketNodeId);
+        if (bracket is null || node is null)
+        {
+            return new MatchRecordResult();
+        }
+
+        return AdvanceFrom(tournament, bracket, node, match, winnerEntrantId, loserId);
+    }
+
+    /// <summary>
+    /// Advances the bracket once <paramref name="match"/> has been decided: settles (or re-decides) a
+    /// Grand Final, then propagates the winner - and, for a winners-bracket match, the loser's drop.
+    /// Shared by a played result and a walkover, so a forfeit moves the bracket exactly as a score does.
+    /// </summary>
+    private MatchRecordResult AdvanceFrom(
+        Tournament tournament,
+        BracketDetail bracket,
+        BracketNode node,
+        Match match,
+        Guid newWinner,
+        Guid? newLoser)
+    {
         if (node.Side == BracketSide.GrandFinal)
         {
             if (node.IsGrandFinalReset || newWinner == match.Player1EntrantId)
@@ -657,7 +729,7 @@ public class BracketGenerationService
                 // Either this was already the decider, or the winners-bracket champion (slot 1)
                 // won it straight through - either way, the tournament is over.
                 tournament.Status = TournamentStatus.Completed;
-                return new MatchRecordResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
+                return new MatchRecordResult();
             }
 
             // The losers-bracket champion (slot 2) beat the previously-undefeated player. If an
@@ -668,7 +740,7 @@ public class BracketGenerationService
                 tournament.Status = existingDecider.Match is { Status: MatchStatus.Completed }
                     ? TournamentStatus.Completed
                     : TournamentStatus.InProgress;
-                return new MatchRecordResult { RemovedMatches = removedMatches, RemovedNodes = removedNodes };
+                return new MatchRecordResult();
             }
 
             // Both now have exactly one loss, so a single decider match settles the tournament.
@@ -676,12 +748,11 @@ public class BracketGenerationService
             return new MatchRecordResult
             {
                 NewMatches = new[] { resetMatch },
-                NewNodes = new[] { resetNode },
-                RemovedMatches = removedMatches,
-                RemovedNodes = removedNodes
+                NewNodes = new[] { resetNode }
             };
         }
 
+        var newMatches = new List<Match>();
         newMatches.AddRange(PropagateWinner(tournament, bracket, node, newWinner));
 
         if (node.Side == BracketSide.Winners && node.FeedsIntoLoserNodeId is not null && newLoser is { } loserEntrantId)
@@ -689,12 +760,7 @@ public class BracketGenerationService
             newMatches.AddRange(PropagateLoser(tournament, bracket, node, loserEntrantId));
         }
 
-        return new MatchRecordResult
-        {
-            NewMatches = newMatches,
-            RemovedMatches = removedMatches,
-            RemovedNodes = removedNodes
-        };
+        return new MatchRecordResult { NewMatches = newMatches };
     }
 
     /// <summary>
@@ -878,6 +944,9 @@ public class BracketGenerationService
 
         match.WinnerEntrantId = null;
         match.Status = MatchStatus.InProgress;
+        // Reopening is how a forfeit is undone: putting the match back in play clears the walkover
+        // marker, so the box reads as a normal match waiting for its scores again.
+        match.IsForfeit = false;
 
         if (tournament.Status == TournamentStatus.Completed)
         {

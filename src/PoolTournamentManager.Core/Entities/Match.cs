@@ -20,6 +20,14 @@ public class Match
     public Guid? WinnerEntrantId { get; set; }
     public MatchStatus Status { get; set; } = MatchStatus.Scheduled;
 
+    /// <summary>
+    /// True when this match was decided without being played - the entrant withdrew or didn't show,
+    /// so their opponent was given the win (see EntrantWithdrawalService). A forfeit is a real
+    /// result: the winner advances through the bracket exactly as a played win does, but no scores
+    /// are recorded, and the box says so instead of showing a "Finished in ..." time.
+    /// </summary>
+    public bool IsForfeit { get; set; }
+
     public DateTime? StartedAtUtc { get; set; }
     public DateTime? FinishedAtUtc { get; set; }
 

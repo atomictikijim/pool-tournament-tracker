@@ -15,9 +15,12 @@ public partial class App : Application
     private const string MainWindowTitle = "Pool Tournament Manager";
 
     private readonly Services.SingleInstanceGuard _singleInstance = new();
+    private readonly Services.BackupSchedule _backupSchedule = new(Services.BackupSchedule.DefaultInterval);
     private ServiceProvider? _serviceProvider;
     private IServiceScope? _appScope;
     private Services.ThemeService? _themeService;
+    private DispatcherTimer? _backupTimer;
+    private bool _backupRunning;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -41,9 +44,12 @@ public partial class App : Application
         _appScope = _serviceProvider.CreateScope();
 
         // Copy the database before migrations touch it: a bad migration is the one failure that
-        // would take the season's data with it. A backup problem must never block startup, so
-        // TryCreateStartupBackup logs and continues.
-        TryCreateStartupBackup();
+        // would take the season's data with it. A backup problem must never block startup, so the
+        // copy logs and continues.
+        if (TryTakeBackup())
+        {
+            _backupSchedule.MarkTaken(DateTime.UtcNow);
+        }
 
         var dbContext = _appScope.ServiceProvider.GetRequiredService<PoolTournamentDbContext>();
         dbContext.Database.Migrate();
@@ -55,6 +61,43 @@ public partial class App : Application
 
         var mainWindow = _appScope.ServiceProvider.GetRequiredService<MainWindow>();
         mainWindow.Show();
+
+        // The startup copy protects the state the app opened with; a copy every few minutes protects
+        // the tournament being run in it.
+        StartPeriodicBackups();
+    }
+
+    /// <summary>
+    /// Checks once a minute whether a copy is due. The copy itself runs off the UI thread so a large
+    /// database never stutters a click, and two ticks can't overlap.
+    /// </summary>
+    private void StartPeriodicBackups()
+    {
+        _backupTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _backupTimer.Tick += (_, _) => TryRunPeriodicBackup();
+        _backupTimer.Start();
+    }
+
+    private async void TryRunPeriodicBackup()
+    {
+        if (_backupRunning || !_backupSchedule.ShouldTake(DateTime.UtcNow))
+        {
+            return;
+        }
+
+        _backupRunning = true;
+        try
+        {
+            var taken = await Task.Run(TryTakeBackup);
+            if (taken)
+            {
+                _backupSchedule.MarkTaken(DateTime.UtcNow);
+            }
+        }
+        finally
+        {
+            _backupRunning = false;
+        }
     }
 
     private static void ConfigureServices(ServiceCollection services)
@@ -127,17 +170,20 @@ public partial class App : Application
         return current.Message;
     }
 
-    /// <summary>Timestamped copy in %LOCALAPPDATA%\PoolTournamentManager\backups (never throws).</summary>
-    private static void TryCreateStartupBackup()
+    /// <summary>Timestamped copy in %LOCALAPPDATA%\PoolTournamentManager\backups (never throws).
+    /// Returns true when a copy was written.</summary>
+    private static bool TryTakeBackup()
     {
         try
         {
             var databasePath = PoolTournamentDbContextFactory.GetDefaultDatabasePath();
             new DatabaseBackupService(databasePath).CreateBackup();
+            return true;
         }
         catch (Exception ex)
         {
             LogException(ex);
+            return false;
         }
     }
 
@@ -160,6 +206,11 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        // The session's last state, taken before anything is disposed: closing the app is exactly the
+        // moment the last few results would otherwise sit only in the live file.
+        _backupTimer?.Stop();
+        TryTakeBackup();
+
         _singleInstance.Dispose();
         _themeService?.Stop();
         _appScope?.Dispose();

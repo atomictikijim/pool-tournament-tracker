@@ -26,7 +26,13 @@ public sealed record DatabaseBackupFile(string Path, DateTime CreatedUtc, long S
 /// </summary>
 public sealed class DatabaseBackupService
 {
-    public const int DefaultKeepCount = 5;
+    /// <summary>
+    /// How many copies are kept. The app takes one at startup and then every ten minutes while it is
+    /// open (see App.xaml.cs), so twelve copies cover a couple of hours of play - enough to recover
+    /// from a crash in the middle of a tournament rather than only from the moment it began. Each copy
+    /// is a whole small database, so a dozen is still a handful of megabytes.
+    /// </summary>
+    public const int DefaultKeepCount = 12;
 
     private const string FilePrefix = "tournaments-";
     private const string FileSearchPattern = FilePrefix + "*.db";

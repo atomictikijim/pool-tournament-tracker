@@ -5,6 +5,65 @@ the top of each section.
 
 ## Current status
 
+v0.70: **a walkover, the entry money, a day's backups, and a score that can't be a result.** Four
+gaps that each let a real event go wrong in a way it could not recover from. There was no way to
+say "this player left" - the only route was to type a fake score, which wrote a result that was
+never played into the bracket, the standings and the payout list. The prize pool was computed from
+the published fee times the field, but nothing recorded what had actually been collected, so a
+comped or unpaid entrant made every prize number on screen quietly wrong. The only backup was the
+one taken at startup, so a crash at 6pm lost the whole day, and the restore that recovered it threw
+away everything newer. And a Finish accepted any two numbers, so a 51 typed for a race to 5 set the
+wrong winner and carried it through every later round.
+
+**Withdrawals/forfeits.** `TournamentEntrant.IsWithdrawn` and `Match.IsForfeit` (one migration with
+the fee column), and the Tournament tab's new **Entries & entry fees** panel lists the field with a
+**Withdraw** button per entrant. `Core/Services/EntrantWithdrawalService` records every match the
+entrant had left as a forfeit to the opponent: `BracketGenerationService.ApplyForfeit` sets a winner
+with no scores and then runs the *same* advance a played result does, so a winners-bracket loser
+still drops. A withdrawal can need more than one walkover - the drop is a second match they can't
+play - so the service sweeps until no unfinished match holds a withdrawn entrant, and the same sweep
+runs after every recorded result because an opponent's later win is what materialises the next one.
+Round Robin's remaining matches are settled the same way (a win and a loss, no games), and the
+sweep completes that format once nothing is left. A withdrawn entrant can't be started, keeps their
+place and fee, is refused on a completed tournament, and can be **Reinstated** (recorded forfeits
+stay; reopening one puts it back on the board). `ReopenMatch` clears the forfeit flag, so the
+correction path works on a walkover too. The box shows "Forfeit - no score" in its footer slot and
+the Display board carries a **Forfeit** chip.
+
+**Entry money actually collected.** `TournamentEntrant.EntryFeePaid`, a **Paid** tick per roster row
+(saved on the tick, with `EntryFeeSave` so a test can wait for the write), and
+`PrizePayoutService.TotalEntryFeesCollected` / `OutstandingEntryFees`. The roster header reads
+"$10 of $40 collected · 3 unpaid · 1 withdrawn", and the Prize Payouts summary now says "Entry fees
+$40 · $10 collected ($30 outstanding) · ...". The pool itself is still budgeted from the published
+fee times the field, so an unpaid or comped entry shows as money to come rather than silently
+shrinking the advertised prizes; waitlisted entrants are excluded exactly as they are from the pool.
+
+**Backups through the day.** `Services/BackupSchedule` holds the cadence (every ten minutes, first
+copy immediate, a clock that goes backwards simply waits); `App` checks it once a minute and copies
+on a background thread without overlapping ticks, takes one more on exit, and the retained copies go
+from five to twelve. Startup/migrations/one-copy-at-a-time behaviour is unchanged.
+
+**Score sanity.** `Core/Services/MatchScoreGuard` refuses a tie (one message now, shared with the
+bracket service) and a negative score, and asks before recording a score far above the game's range
+(15 games for 8/10-Ball, 75 points for 9-Ball, which the APA scores by points) - a prompt, not a
+refusal, because a director may be running a longer race than the app assumes. `FinishMatchAsync`
+runs both checks before anything is written.
+
+492 tests green (240 Core, 14 Data, 238 App; 35 new), build clean with 0 warnings, version stamps
+agree at 0.70. **Visual check without taking the screen:** the machine was in a video call, so
+`Pin-AppWindow`'s topmost assertion refused (as it did for v0.69) and focus-stealing would have
+dropped the call. Instead a throwaway off-screen harness (the approach NOTES.md documents) hosted the
+real `MainWindow` in a real `Application` with the app's own theme dictionaries, seeded a four-player
+bracket, ticked one Paid box and withdrew one player, and rendered it with `RenderTargetBitmap`: the
+panel shows "$10 of $40 collected · 3 unpaid · 1 withdrawn", four rows with the Paid tick and the
+Reinstate/Withdraw buttons, the status line "Alice Anderson withdrawn - 1 match recorded as
+forfeit.", the board's forfeited semifinal reading "Forfeit - no score", and the real Display window
+carrying the Forfeit chip. That render caught a clipped third line in the fixed-height operator box,
+which was moved into the footer slot before shipping. The app was then launched and closed against
+the real database: it migrated cleanly (no error window) and wrote two backups, one at startup and
+one on exit. Not checked: clicking through the live window (the user was on the call), and no
+installer was built.
+
 v0.69: **the round being played is a table sheet on the Tournament tab.** Working a round meant
 finding each box in a bracket column (or across a scrollable canvas) to pick its table and start it,
 and nothing on the operating tab said which tables were free; v0.66-v0.68 made the table rules sound,
@@ -1842,6 +1901,42 @@ elbow connectors, winner rows highlighted, and winners/losers/grand-final
 sections for double elimination.
 
 ## Next steps
+
+After v0.70, in value order (the four v0.70 items are done):
+
+- [ ] **Export/print.** CSV/HTML of Final Results, standings and the round table sheet, plus a print
+  path for the sheet. Any league-facing export also needs a real event date - `Tournament` only carries
+  `CreatedAtUtc` today.
+- [ ] **"Running late" pacing on the Display.** Every match already stores `StartedAtUtc` and
+  `FinishedAtUtc` and each round has a published start, so an average-match-time projection (estimated
+  finish, minutes behind schedule) needs no new data.
+- [ ] **Archive instead of permanent delete.** Deleting a tournament removes its results for good; a
+  soft delete with archive/restore makes a mis-click recoverable without a whole-database restore.
+- [ ] **Assign a round's tables in one action.** The round table sheet (v0.69) still needs one picker
+  per match; an *Assign tables* button can fill the round's unassigned matches across the free tables
+  under the same `TableAssignmentService` rule.
+- [ ] **Duplicate a tournament as next week's setup** - format, tables, fee, host cut, payout
+  structure and roster, without matches or results.
+- [ ] **Next Up on the bracket Display** (the Chip board already has one): the next ready matches in
+  match-number order, so the room knows who to call.
+- [ ] **Per-table history** - matches run, average duration, disputes - from `Match.TableId`, which is
+  already kept after a match finishes.
+- [ ] **Cross-tournament player history** (season standings, head-to-head, attendance) as a Players-tab
+  drill-down; the data is in `TournamentEntrant` and the Match rows today.
+- [ ] **Lock a completed tournament** against edits until it is explicitly unlocked.
+- [ ] **Update check** against the published releases.
+- [ ] **Data-integrity check** - two unfinished matches on one table, a match whose feeder never
+  finished, a status mismatch - with the obvious repair offered. v0.65-v0.67 shipped three table-rule
+  bugs, so old databases can still hold their leftovers.
+- [ ] **Restart/resume note** - in-progress matches already persist, but reopening a tournament says
+  nothing about the matches it found still on tables.
+- [ ] **Skill-based race-to** for APA handicap play (a per-league rule table first).
+- [ ] **Real-picker UI regression test**, so a drop-down commit can't silently undo a pick again (the
+  v0.65/v0.66 trap) without a windowed test noticing.
+- [ ] **Duplicate player merge** - the roster allows two "John Smith" rows, which splits a player's
+  history and seeding.
+- [ ] **Per-tournament audit trail** (started, finished, table moved, score corrected, withdrawn) for
+  disputes and for a printable report.
 
 - [x] Auto-clear the Display window when no tournament is selected / the shown one is deleted
   (done in v0.33.1). Investigation found the **bracket itself already cleared** on both windows

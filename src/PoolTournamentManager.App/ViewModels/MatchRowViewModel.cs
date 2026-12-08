@@ -96,6 +96,12 @@ public class MatchRowViewModel : ObservableObject
     public bool IsComplete => Match?.Status == MatchStatus.Completed;
 
     /// <summary>
+    /// True when this match was a walkover rather than played - an entrant withdrew or didn't show, so
+    /// their opponent was given the win. Its box shows a winner and a forfeit note instead of scores.
+    /// </summary>
+    public bool IsForfeit => Match?.IsForfeit == true;
+
+    /// <summary>
     /// True for a completed match whose score a director may still correct. Byes are excluded: they
     /// are filled in automatically from the field size and never have a score to fix.
     /// </summary>
@@ -104,6 +110,13 @@ public class MatchRowViewModel : ObservableObject
     /// <summary>True only for a completed match that was actually timed (not an auto-completed
     /// bye, which never gets a StartedAtUtc) - gates the "Finished in ..." duration display.</summary>
     public bool HasFinishedDuration => IsComplete && Match?.StartedAtUtc is not null;
+
+    /// <summary>
+    /// The completed box's footer line: a played match's duration, and a walkover's forfeit note in the
+    /// same place. The box has a fixed height, so the walkover text takes the slot rather than adding a
+    /// line that would be clipped.
+    /// </summary>
+    public bool ShowFinishedDuration => HasFinishedDuration && !IsForfeit;
 
     /// <summary>
     /// True while a completed match has been reopened for correction: it is back In Progress but still

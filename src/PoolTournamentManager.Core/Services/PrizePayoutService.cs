@@ -41,6 +41,18 @@ public static class PrizePayoutService
     /// <summary>The portion of total entry fees kept by the tournament host.</summary>
     public static decimal HostCut(Tournament tournament) => TotalEntryFees(tournament) * (tournament.HostFeePercentage / 100m);
 
+    /// <summary>The entry fees actually taken so far: what each playing entrant has paid. Waitlisted
+    /// entrants never compete, so they are left out here exactly as they are from the pool.</summary>
+    public static decimal TotalEntryFeesCollected(Tournament tournament) =>
+        tournament.Entrants.Where(e => !e.IsWaitlisted).Sum(e => e.EntryFeePaid);
+
+    /// <summary>What is still to collect: the published fee minus what each playing entrant has paid,
+    /// counting only entrants who are short - an overpayment never cancels someone else's debt.</summary>
+    public static decimal OutstandingEntryFees(Tournament tournament) =>
+        tournament.Entrants
+            .Where(e => !e.IsWaitlisted)
+            .Sum(e => Math.Max(0m, tournament.EntryFee - e.EntryFeePaid));
+
     /// <summary>What's left to award across the configured prize places, in whole dollars: prizes are
     /// paid as exact dollar amounts, so any final cents left after the host's cut stay with the host
     /// instead of being divided into sub-dollar fractions.</summary>

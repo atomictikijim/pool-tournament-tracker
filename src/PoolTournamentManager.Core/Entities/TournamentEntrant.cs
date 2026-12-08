@@ -11,6 +11,22 @@ public class TournamentEntrant
     public int? SeedNumber { get; set; }
     public bool IsEliminated { get; set; }
 
+    /// <summary>
+    /// True when the entrant has pulled out (or never showed). Their unfinished matches are recorded
+    /// as forfeits to the opponent (see EntrantWithdrawalService), and every list that shows the field
+    /// marks them so the placement list doesn't read as though they were beaten on a table.
+    /// </summary>
+    public bool IsWithdrawn { get; set; }
+
+    /// <summary>
+    /// The entry fee actually collected from this entrant, in the tournament's currency. 0 means
+    /// nothing has been taken yet; the roster's Paid tick writes the tournament's full fee here.
+    /// The prize pool is still budgeted from the published fee times the field (see
+    /// PrizePayoutService.TotalEntryFees), so a comped or unpaid entrant shows up as an outstanding
+    /// amount rather than silently shrinking the advertised prizes.
+    /// </summary>
+    public decimal EntryFeePaid { get; set; }
+
     /// <summary>Double elimination only: true when this entrant is currently on the waitlist rather
     /// than in the playing bracket. The bracket always runs at a power of two, so any entrants above
     /// the largest power of two that fits sit here (the lowest seeds) until enough more join to reach

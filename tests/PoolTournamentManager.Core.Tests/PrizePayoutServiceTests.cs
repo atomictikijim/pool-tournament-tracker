@@ -29,6 +29,30 @@ public class PrizePayoutServiceTests
     }
 
     [Fact]
+    public void CollectedAndOutstandingEntryFees_CountWhatWasTaken_AndOnlyTheShortfalls()
+    {
+        var tournament = new Tournament { Name = "Test", Format = TournamentFormat.RoundRobin, EntryFee = 10m };
+        var paid = new TournamentEntrant { TournamentId = tournament.Id, PlayerId = Guid.NewGuid(), EntryFeePaid = 10m };
+        var partPaid = new TournamentEntrant { TournamentId = tournament.Id, PlayerId = Guid.NewGuid(), EntryFeePaid = 5m };
+        var unpaid = new TournamentEntrant { TournamentId = tournament.Id, PlayerId = Guid.NewGuid() };
+        var overpaid = new TournamentEntrant { TournamentId = tournament.Id, PlayerId = Guid.NewGuid(), EntryFeePaid = 20m };
+        var waitlisted = new TournamentEntrant
+        {
+            TournamentId = tournament.Id,
+            PlayerId = Guid.NewGuid(),
+            EntryFeePaid = 10m,
+            IsWaitlisted = true
+        };
+        tournament.Entrants.AddRange(new[] { paid, partPaid, unpaid, overpaid, waitlisted });
+
+        // The waitlisted entrant's money is not part of this event's pot; an overpayment is not a credit
+        // against someone else's debt; and the budgeted total is still the published fee times the field.
+        Assert.Equal(35m, PrizePayoutService.TotalEntryFeesCollected(tournament));
+        Assert.Equal(15m, PrizePayoutService.OutstandingEntryFees(tournament));
+        Assert.Equal(40m, PrizePayoutService.TotalEntryFees(tournament));
+    }
+
+    [Fact]
     public void ComputePayouts_ReturnsEmpty_WhenNoPrizePlacesConfigured()
     {
         var tournament = new Tournament { Name = "Test", Format = TournamentFormat.RoundRobin, EntryFee = 10m };

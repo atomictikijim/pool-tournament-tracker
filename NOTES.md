@@ -3,6 +3,60 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A walkover is a match the bracket still has to play
+
+**Issue:** a player leaving mid-event had no representation at all. The only workaround was to type
+a score for a match nobody played, which wrote a result - and a game difference - into the bracket,
+the standings and the prize list. On double elimination it also gets the drop wrong: the entrant
+loses the losers-bracket match they never reached.
+
+**Fix:** model the entrant (`TournamentEntrant.IsWithdrawn`) and the result (`Match.IsForfeit`) rather
+than inventing numbers, and route the walkover through the same advance a played result uses
+(`BracketGenerationService.AdvanceFrom`, extracted from `ApplyMatchResult`). The subtlety is the
+sweep: forfeiting a winners-bracket match hands the opponent a win, and `ApplyMatchResult` may then
+create the match the withdrawn entrant would have dropped into - a match with no opponent, which is
+another walkover. So `EntrantWithdrawalService.ForfeitOutstanding` repeats until no unfinished match
+holds a withdrawn entrant, and it must also run after *every* recorded result, because a third
+party's later win is what materialises the next walkover. Round Robin is the same idea with a
+different shape: the remaining matches are settled (a win and a loss, no games) and the format
+completes once nothing is left. Consequences worth keeping: reinstating an entrant does not erase
+the forfeits already recorded (reopen one to correct it), `ReopenMatch` clears `IsForfeit`, and a
+withdrawal is refused once the tournament is completed.
+
+**Layout gotcha:** the first version added "Forfeit - no score" as a third line in the operator box
+and as a line in the Display card. Both boxes are a fixed height (the board's layout is geometry,
+not a stack), so the render clipped the text at the box edge. The operator footer has a slot that is
+empty on a walkover (no `StartedAtUtc`), so the note and "Finished in mm:ss" share it
+(`ShowFinishedDuration`); the Display has no footer line at all, so the walkover gets a chip in the
+row gap above the card, where the sudden-death chip already lives (a forfeit is completed, so the
+two can never collide). Rendering the window off-screen is what caught this; the tests could not.
+
+## 2026-12-08 — A backup taken only at startup protects yesterday
+
+**Issue:** `DatabaseBackupService` ran once, during startup, and kept five copies. A crash or a
+bad edit at 7pm lost the whole evening, and the restore that fixed it rolled back to the morning.
+
+**Fix:** split the *policy* from the *copy*. `Services/BackupSchedule` is a pure object (interval,
+next-due, clock) tested without files; `App` ticks it once a minute from a `DispatcherTimer`, copies
+on a background thread, and skips a tick if the previous copy is still running, so a slow disk can't
+stack copies. One more copy is taken on exit (the day's last results are the most valuable, and the
+app is otherwise idle), and retention went from five to twelve so twelve intervals and a startup
+copy cover a full event day without overwriting the morning. A clock that jumps backwards just
+defers to a later tick rather than copying in a loop.
+
+## 2026-12-08 — A score far above the race is a question, not an error
+
+**Issue:** Finish accepted any two non-negative numbers. A 51 typed for a race to 5 set the wrong
+winner, and every later round inherited it.
+
+**Fix:** `Core/Services/MatchScoreGuard` owns the rules: a tie and a negative score are refused with
+a message (the tie message moved out of `BracketGenerationService`, which now takes it from the
+guard so both paths say the same thing), while a score far above the game's range - 15 games for
+8/10-Ball, 75 points for 9-Ball, which APA scores by points - raises a confirmation through
+`IUserConfirmation` instead of a refusal. A prompt rather than a hard cap because a director may be
+running a longer race than the app assumes; the point is that a 51 has to be meant. Only two scores
+for a game format are guaranteed sane, so the guard is a range check, not a game-by-game model.
+
 ## 2026-12-08 — A round of tables is a list job, not a map job
 
 **Issue:** the board is a map: a round is a column of boxes, and on a big bracket or a multi-band

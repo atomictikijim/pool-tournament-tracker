@@ -67,12 +67,19 @@ live results on a second screen.
   Elimination (a no-prize qualifier) can charge a per-entrant entry fee, take a
   percentage host cut, and split the remaining prize pool across any number of
   finishing places by percentage - shown live on the Tournament tab and Display window
-  as entrants are decided.
+  as entrants are decided. The Tournament tab's **Entries & entry fees** roster records which
+  entrants have actually paid, and the payout summary shows collected against budgeted, so an
+  unpaid or comped entry reads as money still to come rather than silently shrinking the prizes.
 - **Live match operation.** Assign tables (saved on pick, and releasable with **Clear** before
   the match starts), start/finish matches with a live elapsed timer, and report scores — the
   bracket, standings, or ledger update immediately. Start and Reopen enforce the same
   one-unfinished-match-per-table rule the picker lists, and a match that is already running can
   be moved to another table from its own box.
+- **Withdrawals and forfeits.** When an entrant leaves - a no-show or a walkout - **Withdraw** on the
+  Tournament tab's entry roster records every match they had left as a forfeit to their opponent,
+  with no invented score: the bracket advances, the standings stay true, and the box says "Forfeit -
+  no score". Double Elimination's later losers-bracket walkover is settled as it appears, and
+  **Reinstate** undoes a mistaken withdrawal.
 - **Round table sheet.** The live round as one working list above the board: every unfinished match
   in match order with its table picker and **Start**, and a strip of every table marked free, picked
   or live - so a whole round can be assigned and started from one place, and the sheet moves on to the
@@ -91,7 +98,9 @@ live results on a second screen.
   the score and click Finish again, and the bracket re-advances from the corrected
   winner. Any later match that depended on the old result is cleared and re-created as
   **Scheduled** so it can't stand on a result that changed, and Round Robin standings,
-  Final Results and prize payouts all recompute.
+  Final Results and prize payouts all recompute. A score that can't be a result (a tie or a
+  negative) is refused before it is recorded, and one far above the game's normal range is
+  confirmed first, so a stray digit can't quietly decide a match.
 - **Not Started tournaments can be reshuffled or edited.** A bracket/Round Robin
   tournament sits at Not Started until its first match starts - until then, its
   bracket can be reshuffled (a fresh 100% random draw) or its settings edited and
@@ -111,10 +120,10 @@ live results on a second screen.
   once a big board is fitted to the screen, and clicking a match traces its path - the matches
   that fed it, its winner's route and its loser's drop - while the rest of the board dims.
 - **Automatic backups and restore.** A timestamped copy of the database is saved before
-  every startup (the last five are kept), and a **Backups** button in the header takes an
-  extra copy on demand, restores an earlier one (the replaced data is kept as a safety
-  copy), or opens the folder. Everything stays under `%LOCALAPPDATA%`, never beside the
-  exe.
+  every startup and every ten minutes while the app is open (plus one on exit; the last
+  twelve are kept), and a **Backups** button in the header takes an extra copy on demand,
+  restores an earlier one (the replaced data is kept as a safety copy), or opens the
+  folder. Everything stays under `%LOCALAPPDATA%`, never beside the exe.
 - **Built-in contextual help.** Every tab has a **?** button that opens a pop-up guide
   for that tab, so the instructions are available right inside the app.
 - **About box.** An **About** button in the header (on every screen) shows the app

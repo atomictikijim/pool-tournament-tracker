@@ -288,6 +288,27 @@ Round Robin, adding an entrant regenerates the whole bracket/schedule from scrat
 so do this only before play begins. Once a match has started, this row disappears —
 entrants are locked in for the rest of the event.
 
+### Withdrawing an entrant (forfeit)
+
+When someone leaves - a no-show at check-in, or a player who walks out mid-event - you don't have
+to invent a score to get them off the board. Open **Entries & entry fees** above the bracket, find
+their name and click **Withdraw**. Every match they had left to play is recorded as a **forfeit**:
+their opponent takes it and moves on exactly as though they had won, the box says "Forfeit - no
+score", and nothing pretends the match was played.
+
+- The entrant stays in the field (and their entry fee stays in the prize pool), so the standings and
+  Final Results still show where they finished.
+- In Double Elimination a withdrawal can reach more than one match: losing the walkover drops them
+  into the losers bracket, which is another match they can't play, and that one is forfeited too.
+  A match that only appears later - once an opponent's other result comes in - is settled the same
+  way, so a walkover never sits on the board waiting for someone who has gone.
+- A match involving a withdrawn entrant can't be started, and in Round Robin every match they had
+  left is forfeited at once.
+- **Reinstate** puts a mistakenly withdrawn entrant back in the field. Matches already recorded as
+  forfeits stay recorded - reopen one with its box's **Reopen** button to put it back on the board.
+- Withdrawing is refused once the tournament is complete: reopen the deciding match first, so a
+  finished event's placements and prizes can't change by accident.
+
 ### Waitlist (Double Elimination)
 
 A Double Elimination bracket always runs at the largest power of two that fits the
@@ -425,6 +446,10 @@ To play a match:
    - The winner is highlighted (bold, accent color) in the bracket immediately, and
      they automatically advance to their next match.
    - The box now shows "Finished in mm:ss" underneath — the match's final duration.
+   - A score that can't be a result is refused before anything is recorded: a tie ("A match cannot
+     end in a tie; one player must win.") and a negative number. A score far above the range the
+     game is played to - say 51 in an 8-Ball race - is questioned first, so a stray digit doesn't
+     quietly decide the match; say no and the match stays in progress with its boxes as they were.
 4. Repeat for every match until a champion is decided. The tournament's status
    updates automatically once the final is complete.
 
@@ -660,6 +685,21 @@ each place's payout:
   entrants together (shown as e.g. "3rd-4th (tied)") and splits their
   combined payout as evenly as possible in whole dollars, with any extra dollars
   going to the earlier names.
+
+### Collecting the entry fees
+
+The entry fee is what the tournament *charges*; the **Entries & entry fees** panel on the Tournament
+tab records what has actually been taken. It lists every entrant with the fee, a **Paid** tick and a
+**Withdraw** button, and its header reads e.g. "$360 of $400 collected · 4 unpaid".
+
+- Tick **Paid** when the money is in hand. It saves the moment it is ticked, and the Prize Payouts
+  summary line follows: "Entry fees $400 · $360 collected ($40 outstanding) · ...".
+- The prize pool is still budgeted from the published fee times the field, so an unpaid or comped
+  entrant shows as money still to collect instead of silently shrinking the prizes on screen. An
+  overpayment never cancels someone else's shortfall.
+- Waitlisted Double Elimination entrants aren't counted: they aren't playing, so their fee isn't part
+  of this event's pot - the same rule the prize pool uses.
+- A tournament with no entry fee has nothing to tick; the panel simply shows the field size.
 
 ### Final Results
 
@@ -921,11 +961,14 @@ copy stops before it touches the database — it doesn't take a backup or run an
 two windows can never write the same `tournaments.db` at once, which is the one way a
 pick or a result could be silently lost.
 
-**Automatic backups.** Each time the app starts it first saves a timestamped copy of the
-database to a `backups` folder beside it, *before* any upgrade step runs. The five most
-recent copies are kept and older ones are deleted automatically, so the folder can't grow
-without limit. The copy is taken with SQLite's online backup, which includes results still
-sitting in the write-ahead log — a plain file copy can miss those.
+**Automatic backups.** A timestamped copy of the database is saved to a `backups` folder
+beside it each time the app starts, *before* any upgrade step runs, so a bad upgrade can
+never take the season's data. While the app is open it keeps taking copies too - every ten
+minutes, and one when you close it - so a crash, a power cut or a Windows restart costs the
+last few minutes of results rather than the whole day. The twelve most recent copies are
+kept and older ones are deleted automatically, so the folder can't grow without limit.
+Every copy is taken with SQLite's online backup, which includes results still sitting in the
+write-ahead log — a plain file copy can miss those.
 
 **The Backups window.** Click **Backups** in the app header (next to **About**, so it is
 reachable from every tab):
