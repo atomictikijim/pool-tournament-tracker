@@ -35,6 +35,19 @@ public class Tournament
     /// <summary>When it was archived (UTC), so an archived event can be told how long it has been put
     /// away. Null while the tournament is not archived.</summary>
     public DateTime? ArchivedAtUtc { get; set; }
+
+    /// <summary>
+    /// True once the director has locked this finished tournament: its results and its record are
+    /// read-only until the lock is explicitly removed. Locking is a flag on the row, not a copy or a
+    /// move, and archiving is separate - an archived event can be locked or not, exactly as it was.
+    /// </summary>
+    public bool IsLocked { get; set; }
+
+    /// <summary>When it was locked (UTC). Null while the tournament is not locked.</summary>
+    public DateTime? LockedAtUtc { get; set; }
+
+    /// <summary>The status as the tournament list shows it - "Completed · Locked" once locked.</summary>
+    public string StatusLabel => IsLocked ? $"{Status}  ·  Locked" : Status.ToString();
     public RatingSystem? SeedingRatingSystem { get; set; }
     public bool UsesTeams { get; set; }
 

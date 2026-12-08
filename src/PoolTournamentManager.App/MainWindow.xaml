@@ -447,7 +447,7 @@
                             <DataTemplate>
                                 <StackPanel>
                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
-                                    <TextBlock Text="{Binding Status}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding StatusLabel}" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -475,6 +475,18 @@
                                     Click="RestoreTournamentButton_OnClick"
                                     Visibility="{Binding CanRestoreSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}"
                                     ToolTip="Put this archived tournament back in the list, exactly as it was" />
+                            <!-- A finished tournament can be locked: its results and record become
+                                 read-only until Unlock is used (see RefuseEditWhileLocked). Offered
+                                 only once the event is Completed, so a running board is never
+                                 locked by mistake. -->
+                            <Button Content="Lock" Padding="8,4" Margin="8,0,0,0"
+                                    Command="{Binding LockTournamentCommand}"
+                                    Visibility="{Binding CanLockActiveTournament, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    ToolTip="Protect this finished tournament: no result, date or entry fee can be changed until you unlock it" />
+                            <Button Content="Unlock" Padding="8,4" Margin="8,0,0,0"
+                                    Command="{Binding UnlockTournamentCommand}"
+                                    Visibility="{Binding CanUnlockActiveTournament, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    ToolTip="Allow corrections to this locked tournament again" />
                             <!-- Next week's setup from this one: format, tables, fees, payouts and
                                  roster, with a fresh bracket and no matches or results. -->
                             <Button Content="Duplicate" Padding="8,4" Margin="8,0,0,0"
@@ -499,11 +511,24 @@
                                     Visibility="{Binding HasActiveTournament, Converter={StaticResource BoolToVisibilityConverter}}">
                             <TextBlock Text="Event date" VerticalAlignment="Center" Margin="0,0,6,0" />
                             <TextBox Width="110"
+                                     IsEnabled="{Binding CanChangeActiveTournament}"
                                      Text="{Binding ActiveTournamentEventDateText, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="The day this event is played, e.g. 12/8/2026. Printed on exports. Leave empty if it isn't set." />
                             <Button Content="Save date" Command="{Binding SaveEventDateCommand}" Padding="8,2" Margin="8,0,0,0"
+                                    IsEnabled="{Binding CanChangeActiveTournament}"
                                     ToolTip="Save just the date - works while the tournament is running or after it has finished, and never touches the bracket" />
                         </StackPanel>
+
+                        <!-- A locked tournament says so on the board it was locked from, rather than
+                             leaving the director to work out why a date or fee will not save. -->
+                        <Border Margin="0,8,0,0" Padding="8,6" BorderThickness="1" CornerRadius="5"
+                                Background="{DynamicResource CardBackgroundBrush}"
+                                BorderBrush="{DynamicResource AppBorderBrush}"
+                                Visibility="{Binding IsActiveTournamentLocked, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock TextWrapping="Wrap" FontSize="11"
+                                       Foreground="{DynamicResource TextSecondaryBrush}"
+                                       Text="Locked. Results, dates, tables and entry fees cannot be changed. Use Unlock above to make a correction." />
+                        </Border>
                     </StackPanel>
 
                     <TextBlock Grid.Row="4" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11"
@@ -525,7 +550,8 @@
                     <ScrollViewer Grid.Row="0" Margin="0,0,0,10" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="{Binding State.Tables.Count, StringFormat='Tables: {0}'}" VerticalAlignment="Center" Margin="0,0,8,0" FontWeight="Bold" />
-                        <Button Content="Add Table" Command="{Binding AddTableCommand}" Padding="6,2" Margin="6,0,0,0" />
+                        <Button Content="Add Table" Command="{Binding AddTableCommand}" Padding="6,2" Margin="6,0,0,0"
+                                IsEnabled="{Binding CanChangeActiveTournament}" />
                         <!-- Only while the tournament is still NotStarted (see CanReshuffleBracket) -
                              once any match starts, the field is locked in for good. -->
                         <Button Content="Reshuffle Bracket" Command="{Binding ReshuffleBracketCommand}" Padding="6,2" Margin="6,0,0,0"

@@ -3,6 +3,31 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — the lock is a flag and a guard, not a hidden button
+
+**Issue:** a Completed tournament still accepted writes: a finished result could be reopened, the
+reopened match started and finished again, the event date corrected, an entry fee unticked, a table
+added, a round start republished. Any of those could be a stray click, and none of them said so.
+
+**Fix:** `Tournament.IsLocked` + `LockedAtUtc` (migration `AddTournamentLock`), with **Lock** offered
+only while the event is Completed and **Unlock** while it is locked, both confirmed through
+`IUserConfirmation`. `TournamentViewModel.RefuseEditWhileLocked()` is asked first by every command
+that writes a result or a record (start, finish, date, fee, table, round start, ring/chip actions, and
+the table assignment batch), and the rows follow the flag too: `MatchRowViewModel.CanReopen` and
+`EntrantRosterRowViewModel.CanMarkPaid` are false, the date box and Add Table are disabled, and a
+banner under the date says the record is read-only. `BracketGenerationService.ReopenMatch` throws for
+a locked tournament as a second net, so a future caller cannot bypass the tab.
+
+**Why manual, not automatic on completion:** reopening a completed match is a named, supported
+workflow (v0.25 onward, and its whole test suite plays the event out and corrects it). Auto-locking
+would make "reopen the final" start with "unlock, reopen, finish, lock again", and would surprise a
+director who finished a match seconds ago. The lock is a decision the director makes about a finished
+record. Restricting it to Completed keeps a running board from ever being frozen by mistake.
+
+**Gotcha:** the create form fills the event date with today, so a "the date did not change" test must
+type a different day. Asserting `null` passed until the test compared against the date that was
+already there.
+
 ## 2026-12-08 — a season read must not hand the open tournament a second copy
 
 **Issue:** the Players tab needs every event's entrants and matches, and the app shares one tracked

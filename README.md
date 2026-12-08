@@ -123,6 +123,11 @@ live results on a second screen.
   tournament sits at Not Started until its first match starts - until then, its
   bracket can be reshuffled (a fresh 100% random draw) or its settings edited and
   saved in place, both from the Tournament tab. Once a match starts, both lock in.
+- **Lock a finished tournament.** A Completed event can be locked from the Tournament
+  tab (with a confirmation): from then on no result, date, table, entry fee or round
+  start can change until it is explicitly unlocked. The board's Reopen button, the
+  Paid boxes and the date controls follow the lock, and the list shows
+  "Completed · Locked".
 - **Archive a tournament instead of deleting it.** Archive on the Tournament tab
   (with a confirmation) takes a tournament out of the working list — and off the
   board — while keeping it and every result exactly as it was. Archived events are

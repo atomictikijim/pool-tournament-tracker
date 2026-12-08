@@ -254,6 +254,21 @@ archive and put it straight back into the normal list, exactly as it was. Use th
 for a mis-click on the wrong row, a tournament you want out of the way for now, or a
 finished event whose results you still want on file.
 
+### Locking a finished tournament
+
+When an event is finished and its results are final, click **Lock** on the Tournament
+tab (with a confirmation). A locked tournament will not accept any change: results,
+scores, the event date, tables, entry fees, published round starts and the Ring Game
+and Chip Tournament buttons are all refused, and the status line says why. The list
+shows **Completed · Locked** beside its name, a banner under the event date says the
+record is read-only, and the finished matches no longer offer **Reopen**.
+
+Only a **Completed** tournament can be locked, so a board that is still being played
+can't be frozen by mistake. To make a correction, click **Unlock** (also confirmed),
+correct the result, then lock it again. The lock is saved with the tournament, so it
+survives closing and reopening the app. Archiving and exporting are not edits: a
+locked tournament can still be archived, restored and exported.
+
 ### Deleting a tournament
 
 **Delete Tournament** is the permanent option: select a tournament in the left-hand

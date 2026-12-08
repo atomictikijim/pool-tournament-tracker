@@ -191,6 +191,20 @@ public partial class TournamentViewModel : ObservableObject
     /// <summary>Gates the Restore button - only an archived selection can be brought back.</summary>
     public bool CanRestoreSelectedTournament => SelectedTournamentSummary is { IsArchived: true };
 
+    /// <summary>True while the tournament on the board is locked: results and records are read-only
+    /// until it is explicitly unlocked.</summary>
+    public bool IsActiveTournamentLocked => State.ActiveTournament?.IsLocked ?? false;
+
+    /// <summary>Gates the Lock button: only a finished, unlocked tournament can be locked.</summary>
+    public bool CanLockActiveTournament => State.ActiveTournament is { IsLocked: false, Status: TournamentStatus.Completed };
+
+    /// <summary>Gates the Unlock button.</summary>
+    public bool CanUnlockActiveTournament => State.ActiveTournament is { IsLocked: true };
+
+    /// <summary>True while nothing about the board's tournament may be written - the inverse of the
+    /// lock, bound to the date box, Add Table and the roster's Paid boxes.</summary>
+    public bool CanChangeActiveTournament => State.ActiveTournament is { IsLocked: false };
+
     public IEnumerable<GameType> GameTypes { get; } = Enum.GetValues<GameType>();
     public IEnumerable<TournamentFormat> Formats { get; } = Enum.GetValues<TournamentFormat>();
     public IEnumerable<RatingSystem> RatingSystems { get; } = Enum.GetValues<RatingSystem>();
@@ -906,6 +920,11 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        if (RefuseEditWhileLocked())
+        {
+            return;
+        }
+
         var assigned = await State.AssignRoundTablesAsync(sheet.Matches.Select(r => r.Match).ToList());
         if (State.TableAssignmentError.Length > 0)
         {
@@ -967,6 +986,11 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        if (RefuseEditWhileLocked())
+        {
+            return;
+        }
+
         var error = await PublishStartAsync(tournament, stage, LiveRoundStartText);
         if (error is not null)
         {
@@ -996,6 +1020,11 @@ public partial class TournamentViewModel : ObservableObject
     private async Task SaveUpcomingRoundStartAsync(UpcomingRoundStartViewModel row)
     {
         if (State.ActiveTournament is not { } tournament || row is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -1275,6 +1304,11 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        if (RefuseEditWhileLocked())
+        {
+            return;
+        }
+
         if (!TryParseEventDate(ActiveTournamentEventDateText, out var eventDate, out var error))
         {
             StatusMessage = error;
@@ -1365,6 +1399,11 @@ public partial class TournamentViewModel : ObservableObject
                 or TournamentFormat.ModifiedSingleElimination or TournamentFormat.RoundRobin;
         OnPropertyChanged(nameof(CanReshuffleBracket));
 
+        OnPropertyChanged(nameof(IsActiveTournamentLocked));
+        OnPropertyChanged(nameof(CanLockActiveTournament));
+        OnPropertyChanged(nameof(CanUnlockActiveTournament));
+        OnPropertyChanged(nameof(CanChangeActiveTournament));
+
                 OnPropertyChanged(nameof(CanEditSelectedTournament));
         OnPropertyChanged(nameof(CanArchiveSelectedTournament));
         OnPropertyChanged(nameof(CanRestoreSelectedTournament));
@@ -1400,7 +1439,10 @@ public partial class TournamentViewModel : ObservableObject
                          .ThenBy(e => e.SeedNumber ?? int.MaxValue)
                          .ThenBy(e => e.DisplayName, StringComparer.OrdinalIgnoreCase))
             {
-                var row = new EntrantRosterRowViewModel(entrant, tournament.EntryFee, canWithdraw);
+                var row = new EntrantRosterRowViewModel(entrant, tournament.EntryFee, canWithdraw)
+                {
+                    IsLocked = tournament.IsLocked
+                };
                 row.PaidChanged += OnRosterPaidChanged;
                 Entrants.Add(row);
             }
@@ -1454,6 +1496,11 @@ public partial class TournamentViewModel : ObservableObject
     private async Task SaveEntryFeeAsync(EntrantRosterRowViewModel? row)
     {
         if (State.ActiveTournament is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -2271,6 +2318,84 @@ public partial class TournamentViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Locks the finished tournament on the board: nothing about it can be written - no result, date,
+    /// table or fee - until it is explicitly unlocked. Only a completed event can be locked, and the
+    /// lock asks first, because it is meant to be a decision rather than a side effect.
+    /// </summary>
+    [RelayCommand]
+    private async Task LockTournamentAsync()
+    {
+        var tournament = State.ActiveTournament;
+        if (tournament is null || !CanLockActiveTournament)
+        {
+            return;
+        }
+
+        if (!_userConfirmation.Confirm(
+                $"Lock \"{tournament.Name}\"?\n\nNo result, score, date or entry fee can be changed until you unlock it.",
+                "Lock this tournament?"))
+        {
+            return;
+        }
+
+        tournament.IsLocked = true;
+        tournament.LockedAtUtc = DateTime.UtcNow;
+        await _tournamentRepository.SaveChangesAsync();
+
+        State.RebuildRounds();
+        RefreshTournamentLifecycleFlags();
+        await RefreshTournamentSummaryAsync();
+
+        StatusMessage = $"Locked '{tournament.Name}' - unlock it on this tab to make a correction.";
+    }
+
+    /// <summary>
+    /// Removes the lock so a finished tournament can be corrected. Asks first: the lock exists to
+    /// stop accidental edits, so lifting it is a deliberate act.
+    /// </summary>
+    [RelayCommand]
+    private async Task UnlockTournamentAsync()
+    {
+        var tournament = State.ActiveTournament;
+        if (tournament is null || !CanUnlockActiveTournament)
+        {
+            return;
+        }
+
+        if (!_userConfirmation.Confirm(
+                $"Unlock \"{tournament.Name}\"?\n\nIts results and record can be changed again until it is locked.",
+                "Unlock this tournament?"))
+        {
+            return;
+        }
+
+        tournament.IsLocked = false;
+        tournament.LockedAtUtc = null;
+        await _tournamentRepository.SaveChangesAsync();
+
+        State.RebuildRounds();
+        RefreshTournamentLifecycleFlags();
+        await RefreshTournamentSummaryAsync();
+
+        StatusMessage = $"Unlocked '{tournament.Name}' - correct the result, then lock it again.";
+    }
+
+    /// <summary>
+    /// True when a write must be refused because the tournament on the board is locked; puts the
+    /// reason on the status line. Every command that changes a result or a record asks this first.
+    /// </summary>
+    private bool RefuseEditWhileLocked()
+    {
+        if (State.ActiveTournament is not { IsLocked: true })
+        {
+            return false;
+        }
+
+        StatusMessage = "This tournament is locked. Unlock it on the Tournament tab to change a result or a record.";
+        return true;
+    }
+
+    /// <summary>
     /// Archives the given tournament: it, its bracket and every result stay in the database exactly
     /// as they are, but the tournament drops out of the working list (it is only shown under the
     /// Archived filter). The caller confirms first. Clears the board if the archived tournament was
@@ -2461,6 +2586,11 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         if (!row.IsStartable)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -2657,6 +2787,11 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         if (row.Match is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -2934,6 +3069,11 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        if (RefuseEditWhileLocked())
+        {
+            return;
+        }
+
         var table = new Table { TournamentId = State.ActiveTournament.Id, Label = $"Table {State.Tables.Count + 1}" };
         State.ActiveTournament.Tables.Add(table);
         State.Tables.Add(table);
@@ -2953,6 +3093,11 @@ public partial class TournamentViewModel : ObservableObject
         var tournament = State.ActiveTournament;
         var shooterId = tournament?.RingGame?.CurrentShooterEntrantId;
         if (tournament is null || shooterId is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -2987,6 +3132,11 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        if (RefuseEditWhileLocked())
+        {
+            return;
+        }
+
         try
         {
             _ringGameService.AdvanceShooter(tournament);
@@ -3004,6 +3154,11 @@ public partial class TournamentViewModel : ObservableObject
     {
         var tournament = State.ActiveTournament;
         if (seat is null || tournament?.RingGame is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -3037,6 +3192,11 @@ public partial class TournamentViewModel : ObservableObject
     {
         var tournament = State.ActiveTournament;
         if (outcome is null || tournament?.ChipGame is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }
@@ -3082,6 +3242,11 @@ public partial class TournamentViewModel : ObservableObject
             return;
         }
 
+        if (RefuseEditWhileLocked())
+        {
+            return;
+        }
+
         try
         {
             var name = tournament.Entrants.FirstOrDefault(e => e.Id == request.EntrantId)?.Player?.FullName ?? "Player";
@@ -3116,6 +3281,11 @@ public partial class TournamentViewModel : ObservableObject
     {
         var tournament = State.ActiveTournament;
         if (tournament?.ChipGame is null)
+        {
+            return;
+        }
+
+        if (RefuseEditWhileLocked())
         {
             return;
         }

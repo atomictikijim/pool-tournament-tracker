@@ -29,6 +29,10 @@ public class EntrantRosterRowViewModel : ObservableObject
 
     public string FeeDisplay => _entryFee.ToString("C0");
 
+    /// <summary>True while the tournament is locked - its record, money included, may not change.
+    /// Set by the roster rebuild from <see cref="Tournament.IsLocked"/>.</summary>
+    public bool IsLocked { get; init; }
+
     /// <summary>
     /// True once the entry fee has been collected. Ticking the box writes the tournament's full fee onto
     /// the entrant and tells the view model to save it and re-read the money totals; unticking puts it
@@ -39,6 +43,14 @@ public class EntrantRosterRowViewModel : ObservableObject
         get => Entrant.EntryFeePaid > 0;
         set
         {
+            if (IsLocked)
+            {
+                // A stale click can still reach a box the rebuild has not repainted yet; putting
+                // the property back is what un-ticks it instead of writing the fee anyway.
+                OnPropertyChanged();
+                return;
+            }
+
             var amount = value ? _entryFee : 0m;
             if (Entrant.EntryFeePaid == amount)
             {
@@ -51,8 +63,9 @@ public class EntrantRosterRowViewModel : ObservableObject
         }
     }
 
-    /// <summary>A free tournament has nothing to collect, so its Paid box is disabled.</summary>
-    public bool CanMarkPaid => _entryFee > 0;
+    /// <summary>A free tournament has nothing to collect, so its Paid box is disabled. A locked
+    /// tournament disables it too: the record is final.</summary>
+    public bool CanMarkPaid => _entryFee > 0 && !IsLocked;
 
     public bool IsWithdrawn => Entrant.IsWithdrawn;
 

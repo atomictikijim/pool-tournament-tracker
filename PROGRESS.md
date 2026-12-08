@@ -5,6 +5,37 @@ the top of each section.
 
 ## Current status
 
+v0.79: **a finished tournament can be locked, and stays exactly as it finished.**
+
+A completed event was still open to quiet changes: a result could be reopened, the event date moved,
+an entry fee unticked, a table added. Nothing stopped a stray click from rewriting a record that was
+meant to be final. A finished tournament now has a **Lock** on the Tournament tab: one confirmation,
+and every write against that event - Start, Finish, Reopen, the event date, the entry roster's Paid
+ticks, Add Table, table assignments, published round starts and the Ring/Chip result buttons - is
+refused with a line that says why. The lock is a flag on the tournament (`IsLocked`, with
+`LockedAtUtc`, migration `AddTournamentLock`), so it survives a restart and the list shows
+"Completed  ·  Locked" beside the name. Only **Unlock**, with its own confirmation, lifts it.
+
+The buttons follow the flag rather than only failing on click: a locked event's completed matches
+show no Reopen, its Paid boxes are disabled, the date box and Save date are greyed and Add Table is
+disabled, with a short banner under the date saying the record is read-only. There is a second net
+below the UI: `BracketGenerationService.ReopenMatch` throws for a locked tournament, so no future
+caller can correct a locked result by another route.
+
+**Locking is deliberate, not automatic.** A director who finishes a match and sees a wrong score must
+still be able to reopen it, and the app's own reopen flow is built on a completed event staying
+editable; an automatic lock would turn every correction into unlock-then-lock and would surprise the
+person running the event. Only a Completed tournament can be locked, so a running board can never be
+frozen by mistake.
+
+590 tests green (282 Core, 24 Data, 284 App; 5 new), build clean with 0 warnings, version stamps
+agree at 0.79.
+The lock was rendered off-screen from the real `MainWindow` (the harness approach in NOTES.md): the
+list reads "Completed  ·  Locked", the toolbar offers Unlock instead of Lock, the banner sits under
+the event date, the date controls and Add Table are greyed, and the completed match shows no Reopen.
+The harness set the status to Completed by hand, so the scheduled matches it left on the board are
+not a real finished event - the lock state is what that render was for.
+
 v0.78: **a player's record follows them from event to event.**
 
 Every result already lives in its own tournament: the standings panel ranks the field in front of
@@ -2164,7 +2195,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Cross-tournament player history** (done in v0.78): a Players-tab season drill-down - the
   player's attendance, record and standing, the season standings, and a head-to-head line per
   opponent, read from `TournamentEntrant` and the Match rows without touching the open event.
-- [ ] **Lock a completed tournament** against edits until it is explicitly unlocked.
+- [x] **Lock a completed tournament** (done in v0.79): a `Tournament.IsLocked` flag, offered only
+  once the event is Completed, that refuses every result and record write until it is explicitly
+  unlocked, with the buttons and the board following the flag.
 - [ ] **Update check** against the published releases.
 - [ ] **Data-integrity check** - two unfinished matches on one table, a match whose feeder never
   finished, a status mismatch - with the obvious repair offered. v0.65-v0.67 shipped three table-rule

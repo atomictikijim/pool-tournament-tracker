@@ -278,13 +278,15 @@ public partial class TournamentStateService : ObservableObject
                         ? new MatchRowViewModel(n.Match, tournament.SeedingRatingSystem,
                               ComputeAvailableTables(tournament, n.Match.Id))
                           { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel,
-                             NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId }
+                             NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId,
+                             IsTournamentLocked = tournament.IsLocked }
                         : new MatchRowViewModel(
                             n.Slot1EntrantId is { } p1 ? entrantsById.GetValueOrDefault(p1) : null,
                             n.Slot2EntrantId is { } p2 ? entrantsById.GetValueOrDefault(p2) : null,
                             tournament.SeedingRatingSystem)
                           { ApaMatchNumber = apaMatchNumber, LoserToLabel = loserToLabel,
-                             NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId };
+                             NodeId = n.Id, WinnerFeedsNodeId = n.FeedsIntoWinnerNodeId, LoserFeedsNodeId = n.FeedsIntoLoserNodeId,
+                             IsTournamentLocked = tournament.IsLocked };
                     row.SetTableLabel(tableLabel);
                     row.TablePicked += OnRowTablePicked;
                     return row;
@@ -505,6 +507,7 @@ public partial class TournamentStateService : ObservableObject
             {
                 var row = new MatchRowViewModel(m, tournament.SeedingRatingSystem,
                     ComputeAvailableTables(tournament, m.Id));
+                row.IsTournamentLocked = tournament.IsLocked;
                 row.SetTableLabel(m.TableId is { } tableId
                     ? tournament.Tables.FirstOrDefault(t => t.Id == tableId)?.Label
                     : null);

@@ -932,6 +932,13 @@ public class BracketGenerationService
     /// </summary>
     public void ReopenMatch(Tournament tournament, Match match)
     {
+        // A locked tournament is a finished record: its results stay exactly as they were until the
+        // director unlocks it. Refused here as well as in the tab, so no other caller can bypass it.
+        if (tournament.IsLocked)
+        {
+            throw new InvalidOperationException("This tournament is locked. Unlock it on the Tournament tab before correcting a result.");
+        }
+
         if (match.Status != MatchStatus.Completed)
         {
             throw new InvalidOperationException("Only a completed match can be reopened.");

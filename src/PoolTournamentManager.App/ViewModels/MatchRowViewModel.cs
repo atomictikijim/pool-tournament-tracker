@@ -101,11 +101,16 @@ public class MatchRowViewModel : ObservableObject
     /// </summary>
     public bool IsForfeit => Match?.IsForfeit == true;
 
+    /// <summary>True while the match's tournament is locked, so its result may not be corrected. Set
+    /// by the board rebuild from <see cref="Tournament.IsLocked"/>.</summary>
+    public bool IsTournamentLocked { get; set; }
+
     /// <summary>
     /// True for a completed match whose score a director may still correct. Byes are excluded: they
-    /// are filled in automatically from the field size and never have a score to fix.
+    /// are filled in automatically from the field size and never have a score to fix. A locked
+    /// tournament excludes every match: its record is final until it is unlocked.
     /// </summary>
-    public bool CanReopen => IsComplete && Match?.Player2EntrantId is not null;
+    public bool CanReopen => !IsTournamentLocked && IsComplete && Match?.Player2EntrantId is not null;
 
     /// <summary>True only for a completed match that was actually timed (not an auto-completed
     /// bye, which never gets a StartedAtUtc) - gates the "Finished in ..." duration display.</summary>
