@@ -128,7 +128,9 @@ live results on a second screen.
   a status that disagrees with the matches. It lists each problem with the obvious
   repair: release the extra table picks, reopen the impossible result, or move a
   status forward to match its matches. A status that is ahead of its matches is never
-  moved back. Locked tournaments are left alone, and nothing else is changed.
+  moved back. Locked tournaments are left alone, and nothing else is changed. A repair
+  saves its own backup of the database first and shows the file, so a repair that looks
+  wrong can be undone with Restore selected… without losing the play since the app started.
 - **A quiet update check.** At startup the app asks GitHub for the project's latest
   published release and compares it with its own version. If a newer one exists, a
   button in the header says "Update vX available" and opens the release page with

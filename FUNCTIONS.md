@@ -75,6 +75,12 @@ locked tournament is not checked - unlock it first if you want it checked. Ring 
 and Chip Tournament status is left to their own game state. The check is read-only
 until you confirm a repair.
 
+**Repair all** also copies the whole database into the backups folder before it changes
+anything, and the window shows the file with its full path. If the copy cannot be saved,
+no repair runs. The copy is an ordinary backup, so a repair you did not want is undone
+with **Backups → Restore selected…** - the data from before the repair, without losing
+the play since the app started.
+
 ### Update check
 
 Each time the app starts, it asks the project's GitHub page for the newest **published

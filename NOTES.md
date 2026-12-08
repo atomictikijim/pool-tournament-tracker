@@ -3,6 +3,25 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — a repair must be undoable on the spot
+
+**Issue:** the data check's "Repair all" wrote straight to the live database. The copy that could undo it
+was the startup or ten-minute backup, so a wrong repair found during play could only be reverted by a
+restore that also lost the play since that copy.
+
+**Fix:** `DataCheckViewModel.RepairAllAsync` takes a `DatabaseBackupService` copy of `_databasePath`
+before the first write, keeps its path in `LastBackupPath`, and adds it to the note the window shows.
+The existing service gives the copy SQLite's backup API (so WAL pages are included), the usual
+`backups` folder and the twelve-copy pruning.
+
+**Order matters:** the copy has its own try. A null copy (no database yet) or a thrown copy stops the
+repair with a note and leaves `LastBackupPath` null - no write runs without a copy that can undo it.
+
+**Test shape:** one test checks the copy exists, holds the pre-repair state (both matches still on the
+table) and is named in the note; one makes the copy fail by putting a file where the `backups` folder
+belongs, then checks the database is unchanged. Temp root would have put `backups` in %TEMP%, so each
+test now owns a folder next to its database.
+
 ## 2026-12-08 — a status check must only move forward
 
 **What the four real flags were:** RR Robin and Rating Test were In Progress with every match still

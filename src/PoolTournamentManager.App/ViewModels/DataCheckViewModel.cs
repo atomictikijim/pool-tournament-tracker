@@ -60,6 +60,13 @@ public sealed partial class DataCheckViewModel : ObservableObject
     [ObservableProperty]
     private bool _isBusy;
 
+    /// <summary>
+    /// The copy taken before the last repair, or null when no repair ran (or its copy failed). The
+    /// window shows this path, so undoing a wrong repair never needs the startup copy.
+    /// </summary>
+    [ObservableProperty]
+    private string? _lastBackupPath;
+
     public bool HasIssues => Issues.Count > 0;
 
     public bool CanRepair => HasIssues && !IsBusy;
@@ -131,8 +138,10 @@ public sealed partial class DataCheckViewModel : ObservableObject
     }
 
     /// <summary>
-    /// Applies every listed repair, one tournament at a time in a fresh context, then checks again so
-    /// the list shows what is left. A repair that no longer applies is counted as not repaired.
+    /// Copies the database, then applies every listed repair, one tournament at a time in a fresh
+    /// context, then checks again so the list shows what is left. A repair that no longer applies is
+    /// counted as not repaired. No write happens unless the copy was taken: a wrong repair must be
+    /// undoable straight away, not only through the copy the app made at startup.
     /// </summary>
     public async Task RepairAllAsync()
     {
@@ -143,51 +152,77 @@ public sealed partial class DataCheckViewModel : ObservableObject
         }
 
         IsBusy = true;
-        var repaired = 0;
-        string? note = null;
+        DatabaseBackupFile? backup = null;
+        string? backupError = null;
+        string note;
         try
         {
-            foreach (var group in issues.GroupBy(issue => issue.TournamentId))
+            try
             {
-                using var context = PoolTournamentDbContextFactory.Create(_databasePath);
-                var repository = new TournamentRepository(context);
-                var tournament = await repository.GetByIdAsync(group.Key);
-                if (tournament is null)
-                {
-                    continue;
-                }
-
-                var changed = false;
-                foreach (var issue in group)
-                {
-                    if (!TournamentIntegrityService.Repair(tournament, issue))
-                    {
-                        continue;
-                    }
-
-                    repaired++;
-                    changed = true;
-                }
-
-                if (changed)
-                {
-                    await repository.SaveChangesAsync();
-                }
+                backup = new DatabaseBackupService(_databasePath).CreateBackup();
+            }
+            catch (Exception ex)
+            {
+                backupError = ex.Message;
             }
 
-            note = repaired == issues.Count
-                ? $"Repaired {repaired} {(repaired == 1 ? "problem" : "problems")}."
-                : $"Repaired {repaired} of {issues.Count} problems; the rest could not be changed.";
-        }
-        catch (Exception ex)
-        {
-            note = $"The repair stopped: {ex.Message}";
+            if (backup is null)
+            {
+                note = backupError is null
+                    ? "The repair did not run: there is no database to back up."
+                    : $"The repair did not run: the backup could not be saved ({backupError})";
+            }
+            else
+            {
+                var repaired = 0;
+                try
+                {
+                    foreach (var group in issues.GroupBy(issue => issue.TournamentId))
+                    {
+                        using var context = PoolTournamentDbContextFactory.Create(_databasePath);
+                        var repository = new TournamentRepository(context);
+                        var tournament = await repository.GetByIdAsync(group.Key);
+                        if (tournament is null)
+                        {
+                            continue;
+                        }
+
+                        var changed = false;
+                        foreach (var issue in group)
+                        {
+                            if (!TournamentIntegrityService.Repair(tournament, issue))
+                            {
+                                continue;
+                            }
+
+                            repaired++;
+                            changed = true;
+                        }
+
+                        if (changed)
+                        {
+                            await repository.SaveChangesAsync();
+                        }
+                    }
+
+                    note = repaired == issues.Count
+                        ? $"Repaired {repaired} {(repaired == 1 ? "problem" : "problems")}."
+                        : $"Repaired {repaired} of {issues.Count} problems; the rest could not be changed.";
+                }
+                catch (Exception ex)
+                {
+                    note = $"The repair stopped: {ex.Message}";
+                }
+
+                note = $"{note} A backup was saved before the repair: {backup.Path}.";
+            }
         }
         finally
         {
             IsBusy = false;
         }
 
+        LastBackupPath = backup?.Path;
         await CheckCoreAsync(note);
     }
 }

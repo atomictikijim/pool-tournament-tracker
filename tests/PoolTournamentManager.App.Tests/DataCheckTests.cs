@@ -8,14 +8,17 @@ namespace PoolTournamentManager.App.Tests;
 
 /// <summary>
 /// The Data check window's view model against a real SQLite database: it finds a leftover from the old
-/// table rules, the repair saves to the database, the rescan comes back clean, a locked tournament is
-/// skipped with a note, and a database that cannot be read is reported rather than thrown.
+/// table rules, the repair saves a copy of the data first and saves its own changes, the rescan comes
+/// back clean, a locked tournament is skipped with a note, and a database that cannot be read is
+/// reported rather than thrown. Each test gets its own folder, so a backup lands next to its database
+/// and never in the shared temp folder.
 /// </summary>
 public class DataCheckTests : IDisposable
 {
     private static readonly DateTime Start = new(2026, 12, 8, 18, 0, 0, DateTimeKind.Utc);
 
-    private readonly string _dbPath = Path.Combine(Path.GetTempPath(), $"ptm-datacheck-{Guid.NewGuid():N}.db");
+    private readonly string _folder = Path.Combine(Path.GetTempPath(), $"ptm-datacheck-{Guid.NewGuid():N}");
+    private readonly string _dbPath;
 
     private PoolTournamentDbContext NewContext() =>
         new(new DbContextOptionsBuilder<PoolTournamentDbContext>()
@@ -24,6 +27,9 @@ public class DataCheckTests : IDisposable
 
     public DataCheckTests()
     {
+        Directory.CreateDirectory(_folder);
+        _dbPath = Path.Combine(_folder, "tournaments.db");
+
         using var context = NewContext();
         context.Database.Migrate();
     }
@@ -106,6 +112,56 @@ public class DataCheckTests : IDisposable
     }
 
     [Fact]
+    public async Task TheRepairTakesItsOwnBackup_AndNamesTheFile()
+    {
+        SeedDoubleBookedTable();
+
+        var viewModel = new DataCheckViewModel(_dbPath);
+        await viewModel.CheckAsync();
+        Assert.Null(viewModel.LastBackupPath);
+
+        await viewModel.RepairAllAsync();
+
+        var backup = Assert.Single(Directory.GetFiles(Path.Combine(_folder, "backups"), "*.db"));
+        Assert.Equal(backup, viewModel.LastBackupPath);
+        Assert.Contains(backup, viewModel.StatusMessage);
+
+        // The copy holds the state from before the repair, so it can undo it.
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection(
+            $"Data Source={backup};Pooling=False"))
+        {
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM Matches WHERE TableId IS NOT NULL;";
+            Assert.Equal(2L, Convert.ToInt64(command.ExecuteScalar()));
+        }
+
+        using var context = NewContext();
+        Assert.Equal(1, context.Matches.Count(match => match.TableId != null));
+    }
+
+    [Fact]
+    public async Task WhenTheBackupCannotBeSaved_NoRepairRuns()
+    {
+        SeedDoubleBookedTable();
+
+        // A file where the backups folder belongs makes the copy fail.
+        File.WriteAllText(Path.Combine(_folder, "backups"), "not a folder");
+
+        var viewModel = new DataCheckViewModel(_dbPath);
+        await viewModel.CheckAsync();
+
+        await viewModel.RepairAllAsync();
+
+        Assert.Null(viewModel.LastBackupPath);
+        Assert.Contains("did not run", viewModel.StatusMessage);
+        Assert.Single(viewModel.Issues);
+
+        using var context = NewContext();
+        Assert.Equal(2, context.Matches.Count(match => match.TableId != null));
+    }
+
+    [Fact]
     public async Task ALockedTournament_IsSkipped_WithANote()
     {
         SeedDoubleBookedTable(locked: true);
@@ -133,12 +189,6 @@ public class DataCheckTests : IDisposable
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
-        foreach (var file in new[] { _dbPath, _dbPath + "-wal", _dbPath + "-shm" })
-        {
-            if (File.Exists(file))
-            {
-                try { File.Delete(file); } catch { }
-            }
-        }
+        try { Directory.Delete(_folder, recursive: true); } catch { }
     }
 }

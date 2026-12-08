@@ -28,7 +28,8 @@
                    Foreground="{DynamicResource TextSecondaryBrush}">
             Looks for a table picked for two unfinished matches, a match that was finished before the
             match feeding it, and a tournament whose status does not match its matches. Locked
-            tournaments are left alone. Each repair is listed with the row.
+            tournaments are left alone. Each repair is listed with the row. A repair saves a backup
+            first, and the status line names the file.
         </TextBlock>
 
         <TextBlock Grid.Row="2" Text="{Binding Summary}" FontWeight="Bold" Margin="0,0,0,8" />

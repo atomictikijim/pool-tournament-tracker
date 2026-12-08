@@ -40,7 +40,8 @@ public partial class DataCheckWindow : Window
         var confirm = MessageBox.Show(
             $"Repair {count} {(count == 1 ? "problem" : "problems")}?{Environment.NewLine}{Environment.NewLine}" +
             "A table pick is released from a match, a finished match is reopened so it waits for its feeder, " +
-            "and a tournament status is set to match its matches. Scores and names are not changed.",
+            "and a tournament status is set to match its matches. Scores and names are not changed. " +
+            "A backup is saved first, and the window names the file.",
             "Repair data",
             MessageBoxButton.YesNo,
             MessageBoxImage.Warning,

@@ -5,6 +5,25 @@ the top of each section.
 
 ## Current status
 
+v0.83: **a repair saves its own copy of the data first.**
+
+"Repair all" changes what a season's records say, and the copy that could undo it was the one the app
+made at startup or at the last ten-minute tick - hours old when a repair runs during play. A wrong
+repair noticed later could then only be undone by a restore that also threw away the play since.
+
+The data check now copies the database to the backups folder **before the first change**, and the
+window names the file with its full path. **Repair all** does not run at all when the copy cannot be
+taken: no backup, no change. The copy is an ordinary backup in the same list, so it is restored the
+same way as any other, and the usual twelve-copy pruning applies.
+
+612 tests green (293 Core, 24 Data, 295 App; 2 new), build clean with 0 warnings, version stamps
+agree at 0.83.
+Checked end to end in the real Data check window, over a temp database seeded with two leftovers:
+Repair all -> "Repair 2 problems?" -> Yes wrote `backups\tournaments-2026....db`, the window then read
+"No problems found." with that full path in its status line, and the copy still held both leftovers
+while the live file held one. The button and the message box were clicked with UI Automation, not the
+mouse, and the window was rendered off-screen - its layout was inspected from the image.
+
 v0.82: **the status check only moves a status forward.**
 
 v0.81's check flagged four old events in a real database as status mismatches. Checked one by one,
@@ -2277,6 +2296,8 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Lock a completed tournament** (done in v0.79): a `Tournament.IsLocked` flag, offered only
   once the event is Completed, that refuses every result and record write until it is explicitly
   unlocked, with the buttons and the board following the flag.
+- [x] **Repair takes its own backup** (done in v0.83): Repair all copies the database before its first
+  change and shows the file, so a wrong repair is undone on the spot instead of from the startup copy.
 - [x] **Status check narrowed** (done in v0.82): the status rule only moves a status forward, so a
   status ahead of the matches (or old data without timestamps, or a stray match) is never "repaired".
 - [x] **Data-integrity check** (done in v0.81): Backups → Check data scans every tournament for a
