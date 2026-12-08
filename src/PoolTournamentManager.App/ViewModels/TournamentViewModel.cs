@@ -689,6 +689,15 @@ public partial class TournamentViewModel : ObservableObject
             RebuildBracket();
         }
 
+        // A pick only moves a table between unfinished matches, so the sheet keeps its rows (and any
+        // picker still committing) and just re-reads the table strip and its "n tables free" line.
+        if (e.PropertyName == nameof(TournamentStateService.Tables)
+            && RoundSheet is not null
+            && State.ActiveTournament is { } active)
+        {
+            RoundSheet.UpdateTables(active);
+        }
+
         // A table picked on a box saves itself (see TournamentStateService.OnRowTablePicked); the
         // board keeps showing the pick either way, so the status line is the director's only sign
         // that the write did not land.
@@ -795,11 +804,21 @@ public partial class TournamentViewModel : ObservableObject
 
     public string LiveRoundWarningText => Live.LiveRoundWarningText;
 
+    /// <summary>The live round as a table sheet - its unfinished matches in match order, each with a
+    /// table picker and Start, plus a strip of every table's free/picked/live state. Null when there
+    /// is no round to work (no tournament, a format with no rounds, or every round played out).</summary>
+    public RoundTableSheetViewModel? RoundSheet { get; private set; }
+
+    public bool HasRoundSheet => RoundSheet is not null;
+
     /// <summary>Re-reads the live round against the current clock, flagging this tab's board. Called
     /// by every board rebuild and by tests that move the clock forward.</summary>
     public void RefreshLiveRound()
     {
         Live.Refresh(State.ActiveTournament, Bracket);
+        RoundSheet = RoundTableSheetBuilder.Build(State.ActiveTournament, State.Rounds, Live.LiveStage);
+        OnPropertyChanged(nameof(RoundSheet));
+        OnPropertyChanged(nameof(HasRoundSheet));
         SyncLiveRoundStartText();
         RebuildUpcomingRoundStarts();
     }

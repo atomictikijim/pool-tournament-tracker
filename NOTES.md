@@ -3,6 +3,28 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A round of tables is a list job, not a map job
+
+**Issue:** the board is a map: a round is a column of boxes, and on a big bracket or a multi-band
+double elimination most of it is off-screen or dimmed. Assigning a whole round's tables and starting
+the matches that are ready meant finding each box in turn, and nothing on the operating tab answered
+"which table is free right now?" - the pickers did, one box at a time. The table rules were sound
+since v0.67; the workflow around them was not.
+
+**Fix:** `RoundTableSheetBuilder` derives a round table sheet from `State.Rounds` and the live stage,
+so it needs no new state: unfinished matches in match order (APA numbers where the board has them),
+numbered over the *whole* round before filtering, so a finished match leaves a gap instead of
+renumbering the boxes under the director's hand. The rows wrap the board's own `MatchRowViewModel`
+instances, which is the whole trick - a pick on the sheet is the same pick on the box, and the sheet
+inherits the exclusivity, the clear and the move without a second implementation of any of it. The
+table strip comes from `TableAssignmentService`, the same rule the picker lists from.
+
+Two details worth keeping: the strip is replaced in place (`UpdateTables`) on a pick rather than
+rebuilding the sheet, because rebuilding the item collection while the picker's own selection is
+committing is the v0.66 trap; and the row's "Table 2 · 07:12" line is computed from two
+non-notifying properties, so the row subscribes to the board row's `ElapsedLabel`/`TableLabel`
+changes - the state service's per-second `Tick` is what makes the sheet's clock run.
+
 ## 2026-12-08 — A second copy of the app could write the same database
 
 **Issue:** nothing stopped the app running twice. Two windows on one `tournaments.db` race each

@@ -660,7 +660,7 @@ public partial class TournamentStateService : ObservableObject
     /// <summary>Extracts the numeric part of a table label (e.g. "Table 12" -> 12) so tables sort
     /// numerically instead of alphabetically ("Table 10" before "Table 2"). Falls back to
     /// int.MaxValue for a label with no digits, so it sorts after every numbered table.</summary>
-    private static int TableLabelNumber(Table table)
+    public static int TableLabelNumber(Table table)
     {
         var match = Regex.Match(table.Label, @"\d+");
         return match.Success ? int.Parse(match.Value) : int.MaxValue;

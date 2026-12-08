@@ -5,6 +5,29 @@ the top of each section.
 
 ## Current status
 
+v0.69: **the round being played is a table sheet on the Tournament tab.** Working a round meant
+finding each box in a bracket column (or across a scrollable canvas) to pick its table and start it,
+and nothing on the operating tab said which tables were free; v0.66-v0.68 made the table rules sound,
+but assigning a whole round was still box-by-box. The Tournament tab now shows a **round table
+sheet** under the live-round panel: the live round's unfinished matches in match order (M1, M2... -
+the APA printed numbers on a modified board), each with its table picker and **Start**, and above them
+a strip of every table marked free, picked (amber) or live (accent) with the players on it, plus a
+"7 to play · 1 on a table · 11 tables free" summary. The sheet is built from the same `State.Rounds`
+rows the board uses (`RoundTableSheetBuilder`), so a pick or a Start on it is the same pick and Start
+as on the match's box, with the same exclusivity and save-on-pick; the round it shows is the live
+stage when the format publishes one (`FindLiveRound`) and otherwise the round with a match on a table,
+else the first with anything left to play - so every format with rounds gets one, not only the APA
+board - and it moves on to the next round as the round finishes. Only unfinished matches are listed,
+numbered over the whole round so a finished match leaves its number behind; the strip re-reads on a
+pick without rebuilding the rows (so an open picker is not torn down), and each row's table-and-clock
+line follows the board's per-second tick. 457 tests green (217 Core, 14 Data, 226 App; 5 new), build
+clean with 0 warnings; checked in the running app on **Tri-Cups Fall 2026**: the sheet listed
+Tournament Start's 8 unfinished matches M1-M8 with 12 free table chips, picking Table 1 for M1 and
+clicking Start there turned that chip live ("Bulls vs Wildcats · live"), the summary to "7 to play ·
+1 on a table · 11 tables free" and the row to "Table 1 · 00:00", and after restarting the app the
+same row ticked at 00:51 in step with the board's box. The test database was copied aside first and
+restored afterwards.
+
 v0.68: **Two copies of the app can no longer write the same `tournaments.db`.** Nothing stopped a second
 copy starting - double-clicking the exe again, or launching from a shortcut while the window was
 behind something else - and two processes against one SQLite file race each other: SQLite takes one

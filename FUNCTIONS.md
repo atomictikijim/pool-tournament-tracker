@@ -428,6 +428,27 @@ To play a match:
 4. Repeat for every match until a champion is decided. The tournament's status
    updates automatically once the final is complete.
 
+### The round table sheet
+
+Above the board, the **round table sheet** gathers the round the board is up to into one list, so a
+whole round can be assigned tables and started without hunting for boxes across the bracket. It is
+there for every format with rounds (the elimination brackets and Round Robin) and follows the round
+by itself: when the round's last match finishes, the sheet moves on to the next one.
+
+- **The matches, in match order.** Every match still to play in the round, numbered as the round
+  prints them (M1, M2, ... - the APA match numbers on a modified board). A finished match drops off
+  and leaves its number behind rather than renumbering the rest. Each row carries the table picker and
+  **Start**, so a round can be laid out table by table from top to bottom; a match already on a table
+  shows that table and its running clock instead.
+- **The table strip.** One chip per table above the list, marked **free**, **picked** (amber - a match
+  still to start holds it) or **live** (accent - a match is being played on it), with the players on
+  it. The next free table reads off the same panel as the matches waiting for one.
+- **The summary** at the right ("7 to play · 1 on a table · 11 tables free") says how much of the
+  round is left and how much of the room is in use.
+
+A pick or a Start on the sheet is the same pick and Start as on the match's own box - the same table
+rules, the same save-on-pick and the same exclusivity - and the board updates with it.
+
 ### Moving and zooming around the bracket or schedule
 
 A bracket — or, for a Round Robin, the row of round columns — too big for the screen can be moved
