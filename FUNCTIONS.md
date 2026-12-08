@@ -243,6 +243,20 @@ with its bracket, matches, tables, and entrant list, but it does **not** delete 
 Players or Teams themselves (they stay on their rosters for use in other
 tournaments). The button is disabled until you've selected a tournament.
 
+### Duplicating a tournament for next week
+
+**Duplicate** creates a new tournament from the selected one, so a weekly league doesn't have to
+re-enter the same setup and roster every week. It copies the game and format, the tables (same labels
+and count), the entry fee, host fee and payout places, the sudden-death limit, and the full roster
+(players or teams), plus a Ring Game's buy-ins or a Chip Tournament's starting chips and skill ranges.
+It then draws a fresh bracket or schedule for that field - keeping the source's seed order where the
+format has a seeded board, and a new random draw for Modified Single Elimination.
+
+Nothing that was played is copied: no matches, scores, results, entry money, withdrawals or game log,
+and no published round start times. The copy is named after the original with "(copy)" on the end,
+starts **Not Started**, and opens on the board; use **Edit Tournament** to rename it or change any
+setting before play.
+
 ### Editing a tournament's settings
 
 While the selected tournament is still **Not Started**, an **Edit Tournament**

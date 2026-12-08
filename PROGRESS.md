@@ -5,6 +5,26 @@ the top of each section.
 
 ## Current status
 
+v0.75: **next week's tournament is a copy of this week's, not a re-entry.**
+
+A weekly league sets the same tournament up every week: same format, same tables, same fee and payout
+split, same roster. Nothing in the app helped with that - Edit Tournament rewrites the tournament it is
+open on, and creating a new one means re-ticking the field and retyping the money rules each week.
+**Duplicate** on the Tournament tab makes a new tournament from the selected one. It copies the game
+and format, table count and labels, entry fee, host cut, payout places, sudden-death limit and the
+roster (players or teams, in the same seed order), plus a Ring Game's buy-ins or a Chip Tournament's
+starting chips and skill ranges; then it draws a fresh bracket or schedule from that field with the
+same Core generators creation uses.
+
+**Nothing played comes across.** No matches, scores, results, entry money, withdrawals, chip/ring game
+log or published round starts - so the copy starts Not Started, with an empty board the director can
+adjust. It is named "<name> (copy)" and opens on the Tournament tab, ready for Edit Tournament to
+rename it. Copying the results would have given the same night a second home; the point is the setup.
+
+558 tests green (267 Core, 19 Data, 272 App; 4 new), build clean with 0 warnings, version stamps
+agree at 0.75. The new button was not rendered or clicked: the toolbar is a `WrapPanel` in a fixed
+340 px column and the button is ~70 px, so it folds onto the next line rather than overflowing.
+
 v0.74: **a whole round gets its tables in one action, not one picker at a time.**
 
 The round table sheet (v0.69) lists the live round in match order with a picker and Start on every
@@ -2044,8 +2064,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Assign a round's tables in one action** (done in v0.74): *Assign tables* on the round table
   sheet fills every match still to start with a free table in match order, under the same
   `TableAssignmentService` rule, and saves the batch once.
-- [ ] **Duplicate a tournament as next week's setup** - format, tables, fee, host cut, payout
-  structure and roster, without matches or results.
+- [x] **Duplicate a tournament as next week's setup** (done in v0.75): Duplicate copies the setup,
+  money rules and roster and draws a fresh bracket or schedule - no matches, results, entry money or
+  published round starts.
 - [ ] **Next Up on the bracket Display** (the Chip board already has one): the next ready matches in
   match-number order, so the room knows who to call.
 - [ ] **Per-table history** - matches run, average duration, disputes - from `Match.TableId`, which is

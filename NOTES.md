@@ -3,6 +3,26 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A duplicate copies the setup, not the night
+
+**Issue:** every weekly league re-enters the same tournament, and the tempting shortcut - a deep clone
+of the tournament graph - would carry the matches and results with it, along with their entrant ids.
+That is a second home for the same night, not next week's setup.
+
+**Fix:** `TournamentViewModel.DuplicateTournamentAsync` builds a brand-new tournament from the
+source's scalars and roster, copies the tables and prize places, and re-runs the same Core setup
+creation uses (`StartRingGame`, `StartChipTournament`, the bracket/round-robin generators), so the copy
+gets its own bracket rather than a second view of the source's nodes. Nothing played is copied: money
+paid, withdrawals, chip snapshots, the ring/chip game log and published round starts all reset. Seeds
+are copied where the format is seeded, so the field lays out as last week's did; Modified Single
+Elimination keeps its own random draw.
+
+**Detail:** a fresh Ring Game's ledger is *not* empty - it holds one buy-in entry per entrant, because
+that is how the ring records the pot. The test asserts those entries carry no rack number instead of
+asserting an empty ledger, which is what "no games played" actually means. The other trap is
+`State.Rounds` holding every round of a bracket, not just the live one: take the first round's
+startable match, don't `Single()` the collection.
+
 ## 2026-12-08 — A batch pick must not save (or notify) once per row
 
 **Issue:** "Assign tables" sets `TableId` on several matches at once. The obvious route - assign

@@ -126,6 +126,11 @@ live results on a second screen.
   confirmation prompt); its bracket/matches/tables are removed while the players and
   teams stay on their rosters. The tournament list can also be filtered by status
   (All / Not Started / In Progress / Completed / Archived).
+- **Duplicate a tournament as next week's setup.** **Duplicate** copies the format,
+  tables, entry fee, host cut, payout places, sudden-death limit and the full roster,
+  and draws a fresh bracket or schedule - with no matches, scores, results, entry money
+  or published round starts. The copy is named "... (copy)", starts Not Started and
+  opens ready to adjust or rename.
 - **Final results and payouts.** When a tournament completes, a Final Results column
   lists every entrant in finishing order with any prize their place earned — shown on
   the Tournament tab and the Display window, and working even when no prizes are set.

@@ -271,6 +271,19 @@ public partial class MainWindow : Window
         await _viewModel.Tournament.RestoreTournamentAsync(selected);
     }
 
+    // ----- Tournament tab: duplicate the selected tournament as next week's setup -----
+
+    private async void DuplicateTournamentButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var selected = _viewModel.Tournament.SelectedTournamentSummary;
+        if (selected is null)
+        {
+            return;
+        }
+
+        await _viewModel.Tournament.DuplicateTournamentAsync(selected);
+    }
+
     /// <summary>Reopens the selected NotStarted tournament on the Tournament Settings tab for
     /// editing - only visible while CanEditSelectedTournament is true.</summary>
     private void EditTournamentButton_OnClick(object sender, RoutedEventArgs e)

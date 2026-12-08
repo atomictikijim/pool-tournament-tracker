@@ -415,6 +415,12 @@
                                     Click="RestoreTournamentButton_OnClick"
                                     Visibility="{Binding CanRestoreSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}"
                                     ToolTip="Put this archived tournament back in the list, exactly as it was" />
+                            <!-- Next week's setup from this one: format, tables, fees, payouts and
+                                 roster, with a fresh bracket and no matches or results. -->
+                            <Button Content="Duplicate" Padding="8,4" Margin="8,0,0,0"
+                                    Click="DuplicateTournamentButton_OnClick"
+                                    IsEnabled="{Binding SelectedTournamentSummary, Converter={StaticResource NotNullToBoolConverter}}"
+                                    ToolTip="Create next week's tournament from this one's setup and roster - no matches, scores or entry money are copied" />
                             <Button Content="Edit Tournament" Padding="8,4" Margin="8,0,0,0"
                                     Click="EditTournamentButton_OnClick"
                                     Visibility="{Binding CanEditSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}" />

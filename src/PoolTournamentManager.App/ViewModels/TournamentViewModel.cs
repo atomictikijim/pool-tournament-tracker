@@ -2314,6 +2314,122 @@ public partial class TournamentViewModel : ObservableObject
     }
 
     /// <summary>
+    /// Creates next week's tournament from the selected one: the format, game, tables, entry fee,
+    /// host cut, payout places, sudden-death limit and roster (plus a Ring Game's buy-ins or a Chip
+    /// Tournament's starting chips and ranges) are copied, and a fresh bracket or schedule is drawn
+    /// from the same field. Nothing played is copied - no matches, scores, results, entry money or
+    /// published round starts - so the copy starts Not Started and can be adjusted with Edit
+    /// Tournament. It is named "&lt;name&gt; (copy)" and opened, ready to work on.
+    /// </summary>
+    public async Task<Tournament?> DuplicateTournamentAsync(Tournament source)
+    {
+        var copy = new Tournament
+        {
+            Name = $"{source.Name} (copy)",
+            GameType = source.GameType,
+            Format = source.Format,
+            UsesTeams = source.UsesTeams,
+            SeedingRatingSystem = source.SeedingRatingSystem,
+            EntryFee = source.EntryFee,
+            HostFeePercentage = source.HostFeePercentage,
+            SuddenDeathMinutes = source.SuddenDeathMinutes,
+        };
+
+        foreach (var place in source.PrizePlaces.OrderBy(p => p.Place))
+        {
+            copy.PrizePlaces.Add(new TournamentPrizePlace
+            {
+                TournamentId = copy.Id,
+                Place = place.Place,
+                Percentage = place.Percentage,
+            });
+        }
+
+        foreach (var table in source.Tables)
+        {
+            copy.Tables.Add(new Table { TournamentId = copy.Id, Label = table.Label });
+        }
+
+        foreach (var entrant in source.Entrants)
+        {
+            copy.Entrants.Add(new TournamentEntrant
+            {
+                TournamentId = copy.Id,
+                PlayerId = entrant.PlayerId,
+                Player = entrant.Player,
+                TeamId = entrant.TeamId,
+                Team = entrant.Team,
+            });
+        }
+
+        // The format's own setup is re-run from scratch, not copied: a bracket is regenerated from
+        // the same field (seeds below keep last week's order where the format has a seeded board),
+        // and the ring/chip details are started fresh with the same money/chip rules.
+        if (source.Format == TournamentFormat.RingGame)
+        {
+            if (source.RingGame is { } ring)
+            {
+                _ringGameService.StartRingGame(copy, ring.GameType, ring.BuyInAmount, ring.FiveBallPayout, ring.NineBallPayout);
+            }
+        }
+        else if (source.Format == TournamentFormat.ChipTournament)
+        {
+            var detail = source.ChipGame;
+            var rules = detail?.StartingRules
+                .OrderBy(r => r.Sequence)
+                .Select(r => new ChipStartingRule
+                {
+                    MinRating = r.MinRating,
+                    MaxRating = r.MaxRating,
+                    Chips = r.Chips,
+                    Sequence = r.Sequence,
+                })
+                .ToList() ?? new List<ChipStartingRule>();
+            _chipGameService.StartChipTournament(copy, detail?.StartingChips ?? 1, detail?.ChipRatingSystem, rules);
+        }
+        else if (source.Format == TournamentFormat.ModifiedSingleElimination)
+        {
+            // The APA format draws its own pods at random, so the copy gets a fresh draw.
+            _bracketService.GenerateModifiedSingleElimination(copy);
+        }
+        else
+        {
+            foreach (var (from, to) in source.Entrants.Zip(copy.Entrants))
+            {
+                to.SeedNumber = from.SeedNumber;
+            }
+
+            if (copy.Entrants.Any(e => e.SeedNumber is null))
+            {
+                // A source whose seeds were never recorded (a very old tournament) still needs a
+                // field order the generator can lay out.
+                SeedingService.AssignSeeds(copy.Entrants, source.SeedingRatingSystem ?? RatingSystem.Fargo);
+            }
+
+            if (source.Format == TournamentFormat.DoubleElimination)
+            {
+                _bracketService.GenerateDoubleElimination(copy);
+            }
+            else if (source.Format == TournamentFormat.RoundRobin)
+            {
+                _roundRobinService.GenerateSchedule(copy);
+            }
+            else
+            {
+                _bracketService.GenerateSingleElimination(copy);
+            }
+        }
+
+        // AddAsync saves the new graph (every entity here is fresh, so EF tracks it as Added).
+        await _tournamentRepository.AddAsync(copy);
+
+        await State.LoadTournamentsAsync();
+        SelectedTournamentSummary = State.Tournaments.FirstOrDefault(t => t.Id == copy.Id);
+        StatusMessage = $"Duplicated '{source.Name}' as '{copy.Name}' - setup and roster copied, no matches or results.";
+        return copy;
+    }
+
+    /// <summary>
     /// Permanently deletes the given tournament and all of its data. The caller (the Tournament
     /// tab) is responsible for confirming with the user first. Clears the active/selected
     /// tournament if it was the one removed, then refreshes the picker list.
