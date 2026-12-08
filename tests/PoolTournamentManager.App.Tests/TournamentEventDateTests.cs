@@ -148,6 +148,113 @@ public class TournamentEventDateTests : IDisposable
         Assert.Equal(new DateOnly(2026, 12, 15), reloaded.EventDate);
     }
 
+    [Fact]
+    public async Task SelectingATournament_ShowsItsEventDateOnTheBoardField()
+    {
+        using var f = await NewViewModelAsync();
+        f.ViewModel.NewTournamentName = "Board date";
+        f.ViewModel.NewTournamentEventDateText = Typed(new DateOnly(2026, 12, 8));
+        f.ViewModel.NewTournamentTableCount = 1;
+        foreach (var candidate in f.ViewModel.EntrantCandidates)
+        {
+            candidate.IsSelected = true;
+        }
+
+        await ((IAsyncRelayCommand)f.ViewModel.CreateTournamentCommand).ExecuteAsync(null);
+
+        Assert.Equal(Typed(new DateOnly(2026, 12, 8)), f.ViewModel.ActiveTournamentEventDateText);
+    }
+
+    [Fact]
+    public async Task ARunningTournament_CanHaveItsEventDateSet_WithoutRebuildingItsBracket()
+    {
+        using var f = await NewViewModelAsync();
+        f.ViewModel.NewTournamentName = "Late date";
+        f.ViewModel.NewTournamentEventDateText = string.Empty;
+        f.ViewModel.NewTournamentTableCount = 1;
+        foreach (var candidate in f.ViewModel.EntrantCandidates)
+        {
+            candidate.IsSelected = true;
+        }
+
+        await ((IAsyncRelayCommand)f.ViewModel.CreateTournamentCommand).ExecuteAsync(null);
+
+        var row = f.ViewModel.State.Rounds.Single().Matches.First(m => m.IsStartable);
+        var tournament = f.ViewModel.State.ActiveTournament!;
+        row.Match!.TableId = tournament.Tables[0].Id;
+        await ((IAsyncRelayCommand)f.ViewModel.StartMatchCommand).ExecuteAsync(row);
+
+        Assert.Equal(TournamentStatus.InProgress, tournament.Status);
+        Assert.False(f.ViewModel.CanEditSelectedTournament);
+
+        var matchIds = tournament.Matches.Select(m => m.Id).OrderBy(id => id).ToList();
+        var nodeIds = tournament.Bracket!.Nodes.Select(n => n.Id).OrderBy(id => id).ToList();
+
+        f.ViewModel.ActiveTournamentEventDateText = Typed(new DateOnly(2026, 12, 8));
+        await ((IAsyncRelayCommand)f.ViewModel.SaveEventDateCommand).ExecuteAsync(null);
+
+        Assert.Equal(new DateOnly(2026, 12, 8), tournament.EventDate);
+
+        // Read it back from a fresh context: the date is really in the database...
+        using var fresh = NewContext();
+        var reloaded = await new TournamentRepository(fresh).GetByIdAsync(tournament.Id);
+        Assert.Equal(new DateOnly(2026, 12, 8), reloaded!.EventDate);
+
+        // ...and the bracket was never rebuilt: same matches, same nodes, and the match that was
+        // running is still running.
+        Assert.Equal(matchIds, reloaded.Matches.Select(m => m.Id).OrderBy(id => id).ToList());
+        Assert.Equal(nodeIds, reloaded.Bracket!.Nodes.Select(n => n.Id).OrderBy(id => id).ToList());
+        Assert.Contains(reloaded.Matches, m => m.Status == MatchStatus.InProgress);
+    }
+
+    [Fact]
+    public async Task ACompletedTournament_CanStillHaveItsEventDateSet()
+    {
+        using var f = await NewViewModelAsync();
+        f.ViewModel.NewTournamentName = "Finished date";
+        f.ViewModel.NewTournamentEventDateText = string.Empty;
+        f.ViewModel.NewTournamentTableCount = 1;
+        foreach (var candidate in f.ViewModel.EntrantCandidates)
+        {
+            candidate.IsSelected = true;
+        }
+
+        await ((IAsyncRelayCommand)f.ViewModel.CreateTournamentCommand).ExecuteAsync(null);
+
+        var tournament = f.ViewModel.State.ActiveTournament!;
+        tournament.Status = TournamentStatus.Completed;
+        await f.Repository.SaveChangesAsync();
+
+        f.ViewModel.ActiveTournamentEventDateText = Typed(new DateOnly(2026, 12, 8));
+        await ((IAsyncRelayCommand)f.ViewModel.SaveEventDateCommand).ExecuteAsync(null);
+
+        using var fresh = NewContext();
+        var reloaded = await new TournamentRepository(fresh).GetByIdAsync(tournament.Id);
+        Assert.Equal(new DateOnly(2026, 12, 8), reloaded!.EventDate);
+        Assert.Equal(TournamentStatus.Completed, reloaded.Status);
+    }
+
+    [Fact]
+    public async Task TheBoardDate_RefusesNonsense_AndLeavesTheStoredDateAlone()
+    {
+        using var f = await NewViewModelAsync();
+        f.ViewModel.NewTournamentName = "Typo date";
+        f.ViewModel.NewTournamentEventDateText = Typed(new DateOnly(2026, 12, 8));
+        f.ViewModel.NewTournamentTableCount = 1;
+        foreach (var candidate in f.ViewModel.EntrantCandidates)
+        {
+            candidate.IsSelected = true;
+        }
+
+        await ((IAsyncRelayCommand)f.ViewModel.CreateTournamentCommand).ExecuteAsync(null);
+
+        f.ViewModel.ActiveTournamentEventDateText = "next Tuesday-ish";
+        await ((IAsyncRelayCommand)f.ViewModel.SaveEventDateCommand).ExecuteAsync(null);
+
+        Assert.Contains("is not a date", f.ViewModel.StatusMessage);
+        Assert.Equal(new DateOnly(2026, 12, 8), f.ViewModel.State.ActiveTournament!.EventDate);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

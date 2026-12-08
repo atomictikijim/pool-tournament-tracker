@@ -3,6 +3,43 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A date is a label, not a reason to redraw the bracket
+
+**Issue:** the event date was editable only through Tournament Settings, and that form is offered only
+while a tournament is Not Started - its save runs `ClearTournamentContent` and rebuilds the whole
+thing, bracket included. The date exists to be printed on results, and the moment it most matters is
+*after* the event has been played, when the settings form is no longer reachable at all. The v0.71
+export then printed "not recorded" for exactly the events that had a result sheet.
+
+**Fix:** a second, deliberately separate field on the Tournament tab (`ActiveTournamentEventDateText` +
+`SaveEventDateCommand`) that assigns `tournament.EventDate` and saves - nothing else. The duplicate
+field is the point, not an oversight: reusing the settings form's save would rebuild a bracket that is
+mid-play. The tests assert the bracket's node ids, the match ids and the in-progress status survive the
+save, because "it only writes the date" is the whole guarantee. The same reasoning as
+`PublishRoundStart` on the live panel: an operational label gets its own small write, rather than a
+trip through the form that owns the tournament's structure.
+
+## 2026-12-08 — A pace figure needs a basis, or it is just a number
+
+**Issue:** "are we running late?" has two tempting shortcuts, both wrong. A fixed match length (say
+30 minutes) ignores that an 8-Ball race and a 9-Ball race are different games, and the published round
+limit is a *deadline*, not a duration - comparing the clock to it says the round is late at the start
+and never says by how much work remains.
+
+**Fix:** `TournamentPaceService` measures the average from this event's own finished matches
+(`FinishedAtUtc - StartedAtUtc`), divides the matches still to play across the tables for the waves
+left, and projects `now + waves x average`. Forfeits are excluded (no elapsed play) and so is anything
+under a minute (a mis-started match is not a match length) - `Match.IsForfeit` and
+`MinimumCountedDuration` exist for exactly those two cases. The late figure compares the *live round's*
+remaining matches projected the same way against that round's sudden-death time, and only once the
+round has actually started: before the published start nothing has slipped yet. Before the first match
+finishes there is no average at all, so the projection is null and the line stays hidden - a blank
+line is more honest than an invented one.
+
+**Why it lives in Core:** it is pure (`Project(tournament, now)`), so the arithmetic is tested without
+a window or a waiting clock, and the Display's once-a-second tick just re-projects. The estimated
+finish moving later while nothing finishes is intended: a stalled room should see the number move.
+
 ## 2026-12-08 — An export is a projection, never a second implementation
 
 **Issue:** the final results, the standings and the round table sheet each already exist on screen,

@@ -167,9 +167,13 @@ public partial class TournamentViewModel : ObservableObject
 
     public string FormHeaderText => IsEditingExistingTournament ? "Edit Tournament" : "Create Tournament";
 
-    /// <summary>True while a tournament is loaded on the board - gates the Export button, since an
-    /// export is of the tournament the director is looking at.</summary>
+    /// <summary>True while a tournament is loaded on the board - gates the Export button and the
+    /// event-date field, since both act on the tournament the director is looking at.</summary>
     public bool CanExportTournament => State.ActiveTournament is not null;
+
+    /// <summary>True while a tournament is loaded on the board. Named for its own use here: the
+    /// event date can be corrected at any status, unlike the settings form.</summary>
+    public bool HasActiveTournament => State.ActiveTournament is not null;
 
     /// <summary>True while the tournament selected in the Tournament tab's list is NotStarted,
     /// so its settings can still be safely edited/rebuilt - gates the "Edit Tournament" button.</summary>
@@ -193,6 +197,16 @@ public partial class TournamentViewModel : ObservableObject
     /// </summary>
     [ObservableProperty]
     private string _newTournamentEventDateText = DateTime.Today.ToString("d", CultureInfo.CurrentCulture);
+
+    /// <summary>
+    /// The event date as typed for the tournament currently on the board. Separate from
+    /// <see cref="NewTournamentEventDateText"/> on purpose: the settings form's save clears and
+    /// rebuilds a tournament's entire content, which is exactly what must not happen to a bracket
+    /// that is already being played or has finished - and until this existed, a running or completed
+    /// event's date could not be set at all.
+    /// </summary>
+    [ObservableProperty]
+    private string _activeTournamentEventDateText = string.Empty;
 
     [ObservableProperty]
     private GameType _newTournamentGameType = GameType.EightBall;
@@ -1192,6 +1206,35 @@ public partial class TournamentViewModel : ObservableObject
         return true;
     }
 
+    /// <summary>
+    /// Saves the board's event date straight onto the active tournament - at any status. This is
+    /// deliberately not the settings-form save: that path clears a tournament's whole content and
+    /// rebuilds it, and the day the event was played is a label on the results, not a reason to
+    /// redraw a bracket that is already running (or was). Only the date is written.
+    /// </summary>
+    [RelayCommand]
+    private async Task SaveEventDateAsync()
+    {
+        var tournament = State.ActiveTournament;
+        if (tournament is null)
+        {
+            return;
+        }
+
+        if (!TryParseEventDate(ActiveTournamentEventDateText, out var eventDate, out var error))
+        {
+            StatusMessage = error;
+            return;
+        }
+
+        tournament.EventDate = eventDate;
+        await _tournamentRepository.SaveChangesAsync();
+
+        StatusMessage = eventDate is { } date
+            ? $"Event date set to {date.ToString("D", CultureInfo.CurrentCulture)} - the export will print it."
+            : "Event date cleared - the export will print the creation date and say it wasn't recorded.";
+    }
+
     /// <summary>True when the active tournament's entrants are Teams, for the post-creation "Add" picker.</summary>
     public bool ActiveTournamentUsesTeams => State.ActiveTournament?.UsesTeams ?? false;
 
@@ -1208,6 +1251,8 @@ public partial class TournamentViewModel : ObservableObject
             OnPropertyChanged(nameof(ActiveTournamentUsesTeams));
             OnPropertyChanged(nameof(ActiveTournamentUsesPlayers));
             RefreshTournamentLifecycleFlags();
+            ActiveTournamentEventDateText =
+                State.ActiveTournament?.EventDate?.ToString("d", CultureInfo.CurrentCulture) ?? string.Empty;
         }
         catch (Exception ex)
         {
@@ -1268,6 +1313,7 @@ public partial class TournamentViewModel : ObservableObject
 
         OnPropertyChanged(nameof(CanEditSelectedTournament));
         OnPropertyChanged(nameof(CanExportTournament));
+        OnPropertyChanged(nameof(HasActiveTournament));
 
         // The field itself - who is in it, what they have paid, who has withdrawn - follows the same
         // lifecycle points (a selection, a new entrant, a withdrawal), so it is refreshed here.

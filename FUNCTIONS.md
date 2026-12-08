@@ -104,7 +104,10 @@ This tab holds the entire "create a new tournament" form.
    print, so a sheet handed out at the event carries the right date even though the
    tournament was set up a week earlier. Leave it empty if the date isn't settled; exports
    then say the date wasn't recorded rather than guessing. **Edit Tournament** reopens it
-   with the saved date.
+   with the saved date. On a tournament that is already running or finished, correct the date
+   with the **Event date** box on the Tournament tab instead (see
+   [Section 5](#exporting-and-printing)) — **Edit Tournament** is only offered before the first
+   match starts.
 3. **Game** — 8-Ball, 9-Ball, or 10-Ball. This is a label only; it doesn't change any
    scoring or bracket logic.
 4. **Format** — pick one of the six formats (see [Section 7](#7-the-tournament-formats-explained) for full rules on
@@ -672,6 +675,12 @@ Both formats carry the **event date**, not the date the tournament was created �
 [Section 4](#4-creating-a-tournament-tournament-settings-tab). A tournament that never
 recorded one exports the creation date and says so on the page.
 
+The **Event date** box beside **Export...** sets or corrects that date at any point in the
+event's life — while it is running, or after it has finished — which is exactly when **Edit
+Tournament** is no longer offered. It saves only the date: the bracket, the matches and every
+recorded result are left untouched, so a wrong date on a live or completed event can be fixed
+without redrawing anything.
+
 ## 6. Entry fees and prize payouts
 
 Every format except Ring Game (which has its own separate buy-in and
@@ -908,6 +917,15 @@ needed:
   minutes remaining ("sudden death in 9:42"), giving the room time to finish; it disappears
   at zero, when the panel itself turns red. Hidden for the formats that have no round
   schedule, and once every stage has played out.
+- A **PACE** line under that panel, once at least one match has been played: this event's
+  own average match length (measured from the matches actually played — forfeits and matches
+  stopped almost immediately are left out), how many matches are left across how many tables,
+  and the time they project to finish. For a Modified Single Elimination round with a
+  published start it also compares that projection with the round's sudden-death time and
+  says how far past the limit the round lands ("running 15 min late", or "12 min inside the
+  limit"), turning red when the round is projecting late. The estimated finish moves with the
+  clock: time passing with nothing finishing pushes it later, which is the point. Before any
+  match has been played there is no honest average to project from, so the line stays hidden.
 - A "Now Playing" board showing which match is on which table. Each card carries the
   match's bracket number ("Match 12") above the players in Modified Single Elimination,
   so a match can be called by number and table together; formats with no numbered board

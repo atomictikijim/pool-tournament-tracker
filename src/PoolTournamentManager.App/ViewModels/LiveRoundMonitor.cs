@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PoolTournamentManager.Core.Entities;
@@ -25,6 +26,12 @@ public sealed class LiveRoundMonitor : ObservableObject
     /// <summary>The board the sudden-death flags are written to - replaced on every rebuild by
     /// whichever window owns it.</summary>
     private BracketLayout _board = new();
+
+    /// <summary>The tournament the live round and the pace come from, kept so the once-a-second tick
+    /// can re-project without a rebuild.</summary>
+    private Tournament? _tournament;
+
+    private static readonly TimeSpan OneMinute = TimeSpan.FromMinutes(1);
 
     public LiveRoundMonitor(Func<DateTime> now)
     {
@@ -84,6 +91,55 @@ public sealed class LiveRoundMonitor : ObservableObject
     public string LiveRoundWarningText => LiveRound?.WarningText(_now()) ?? string.Empty;
 
     /// <summary>
+    /// The running-late projection (see <see cref="TournamentPaceService"/>): this event's own
+    /// average match length, the matches left across the tables, and the finish they project to.
+    /// Null until a match has actually been played to a finish and something is left to play.
+    /// </summary>
+    public PacingProjection? Pace { get; private set; }
+
+    /// <summary>True while there is a projection to show, which gates the Display's pace line.</summary>
+    public bool HasPacing => Pace is not null;
+
+    /// <summary>
+    /// "28 min a match  ·  7 matches left on 4 tables  ·  estimated finish 8:42 PM", plus - when the
+    /// round under way has a published start and time limit - how far past that round's sudden-death
+    /// time the projection lands. Empty while there is nothing to project from.
+    /// </summary>
+    public string PacingLine
+    {
+        get
+        {
+            if (Pace is not { } pace)
+            {
+                return string.Empty;
+            }
+
+            var minutes = Math.Max(1, (int)Math.Round(pace.AverageMatchDuration.TotalMinutes));
+            var matches = pace.RemainingMatchCount == 1 ? "match" : "matches";
+            var tables = pace.TableCount == 1 ? "table" : "tables";
+            var line = $"{minutes} min a match  ·  {pace.RemainingMatchCount} {matches} left on "
+                + $"{pace.TableCount} {tables}  ·  estimated finish "
+                + pace.EstimatedFinish.ToString("h:mm tt", CultureInfo.CurrentCulture);
+
+            if (pace.BehindSchedule is not { } behind)
+            {
+                return line;
+            }
+
+            var delta = (int)Math.Round(Math.Abs(behind.TotalMinutes));
+            return behind >= OneMinute
+                ? $"{line}  ·  running {delta} min late"
+                : behind <= -OneMinute
+                    ? $"{line}  ·  {delta} min inside the limit"
+                    : $"{line}  ·  right on the limit";
+        }
+    }
+
+    /// <summary>True when the round under way projects to finish past its sudden-death time - what
+    /// turns the pace line red.</summary>
+    public bool IsPacingLate => Pace?.BehindSchedule is { } behind && behind >= OneMinute;
+
+    /// <summary>
     /// Re-reads the live round against the current clock and flags (or unflags) the supplied board's
     /// unfinished matches. Called by every board rebuild - the round is a property of the rebuilt
     /// board, which is only settled once the band view, unfinished-only and trace have been applied -
@@ -92,15 +148,34 @@ public sealed class LiveRoundMonitor : ObservableObject
     public void Refresh(Tournament? tournament, BracketLayout board)
     {
         _board = board;
+        _tournament = tournament;
         var live = FindLive(tournament);
         LiveStage = live?.Stage;
         LiveRound = live is null ? null : Summarize(tournament!, live);
         ApplySuddenDeathFlags(_now());
         NotifyLiveRound();
+        RefreshPace();
+    }
+
+    /// <summary>
+    /// Re-reads the projection against the current clock. The estimated finish moves with the clock
+    /// on purpose: time passing with no match finishing pushes the projection later, which is exactly
+    /// what a room that has stalled should see. A round-robin board has no live round to count down,
+    /// so this runs before the live-round check rather than inside it.
+    /// </summary>
+    private void RefreshPace()
+    {
+        Pace = TournamentPaceService.Project(_tournament, _now());
+        OnPropertyChanged(nameof(Pace));
+        OnPropertyChanged(nameof(HasPacing));
+        OnPropertyChanged(nameof(PacingLine));
+        OnPropertyChanged(nameof(IsPacingLate));
     }
 
     private void Tick()
     {
+        RefreshPace();
+
         if (LiveRound is null)
         {
             return;
@@ -152,5 +227,7 @@ public sealed class LiveRoundMonitor : ObservableObject
         OnPropertyChanged(nameof(IsLiveRoundWaiting));
         OnPropertyChanged(nameof(IsLiveRoundApproachingSuddenDeath));
         OnPropertyChanged(nameof(LiveRoundWarningText));
+        OnPropertyChanged(nameof(PacingLine));
+        OnPropertyChanged(nameof(IsPacingLate));
     }
 }

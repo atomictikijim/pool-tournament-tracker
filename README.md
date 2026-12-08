@@ -74,7 +74,12 @@ live results on a second screen.
   standings and the round table sheet out as one printable HTML page (open it and Ctrl+P) or
   as one CSV per section for a spreadsheet. Each tournament can carry a real **event date**,
   which the exports print instead of the day it was set up; a tournament without one exports the
-  creation date and says so.
+  creation date and says so. The date can be set or corrected from the Tournament tab at any time -
+  including while the event is running or after it has finished - without rebuilding the bracket.
+- **Pace projection.** Once a match has been played, the Display window's **PACE** line projects the
+  finish from this event's own average match length (how many matches are left, across how many
+  tables), and for a round with a published start says how far past its sudden-death time the round
+  is projecting - in red when it is running late.
 - **Live match operation.** Assign tables (saved on pick, and releasable with **Clear** before
   the match starts), start/finish matches with a live elapsed timer, and report scores — the
   bracket, standings, or ledger update immediately. Start and Reopen enforce the same

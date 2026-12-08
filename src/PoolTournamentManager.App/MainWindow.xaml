@@ -395,18 +395,34 @@
                          removed; only enabled once a tournament is selected. "Edit Tournament" only
                          shows while the selected tournament is still NotStarted (see
                          CanEditSelectedTournament) - reopens it on the Tournament Settings tab. -->
-                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8,0,0">
-                        <Button Content="Delete Tournament" Padding="8,4"
-                                Click="DeleteTournamentButton_OnClick"
-                                IsEnabled="{Binding SelectedTournamentSummary, Converter={StaticResource NotNullToBoolConverter}}" />
-                        <Button Content="Edit Tournament" Padding="8,4" Margin="8,0,0,0"
-                                Click="EditTournamentButton_OnClick"
-                                Visibility="{Binding CanEditSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}" />
-                        <!-- Final results, standings and the round table sheet as a printable page or CSV. -->
-                        <Button Content="Export..." Padding="8,4" Margin="8,0,0,0"
-                                Click="ExportButton_OnClick"
-                                IsEnabled="{Binding CanExportTournament}"
-                                ToolTip="Save the final results, the standings or the round table sheet as a printable page or a CSV" />
+                    <StackPanel Grid.Row="3" Margin="0,8,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <Button Content="Delete Tournament" Padding="8,4"
+                                    Click="DeleteTournamentButton_OnClick"
+                                    IsEnabled="{Binding SelectedTournamentSummary, Converter={StaticResource NotNullToBoolConverter}}" />
+                            <Button Content="Edit Tournament" Padding="8,4" Margin="8,0,0,0"
+                                    Click="EditTournamentButton_OnClick"
+                                    Visibility="{Binding CanEditSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <!-- Final results, standings and the round table sheet as a printable page or CSV. -->
+                            <Button Content="Export..." Padding="8,4" Margin="8,0,0,0"
+                                    Click="ExportButton_OnClick"
+                                    IsEnabled="{Binding CanExportTournament}"
+                                    ToolTip="Save the final results, the standings or the round table sheet as a printable page or a CSV" />
+                        </StackPanel>
+
+                        <!-- The event date, editable at any point in the tournament's life - including
+                             once matches have started or it has finished. Unlike Edit Tournament (which
+                             only shows while Not Started and rebuilds the whole tournament on save),
+                             this saves the date alone: it labels the results, it never redraws them. -->
+                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0"
+                                    Visibility="{Binding HasActiveTournament, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <TextBlock Text="Event date" VerticalAlignment="Center" Margin="0,0,6,0" />
+                            <TextBox Width="110"
+                                     Text="{Binding ActiveTournamentEventDateText, UpdateSourceTrigger=PropertyChanged}"
+                                     ToolTip="The day this event is played, e.g. 12/8/2026. Printed on exports. Leave empty if it isn't set." />
+                            <Button Content="Save date" Command="{Binding SaveEventDateCommand}" Padding="8,2" Margin="8,0,0,0"
+                                    ToolTip="Save just the date - works while the tournament is running or after it has finished, and never touches the bracket" />
+                        </StackPanel>
                     </StackPanel>
 
                     <TextBlock Grid.Row="4" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11"

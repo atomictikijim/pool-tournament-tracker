@@ -5,6 +5,39 @@ the top of each section.
 
 ## Current status
 
+v0.72: **a half-run event can still be dated, and the Display now says whether the room is running
+late.**
+
+**The event date is no longer frozen at Not Started.** The date could only be set through Tournament
+Settings, and that form is offered only while a tournament is Not Started because its save clears and
+rebuilds the whole tournament. So a director who typed the date wrong - or only learned the real date -
+once play had begun was stuck: the export printed "not recorded" for exactly the events being played.
+The Tournament tab now has its own **Event date** box and **Save date** button beside Export..., shown
+whenever a tournament is on the board. It writes that one column and saves; nothing else is touched,
+so the bracket, the matches, a running clock and every recorded result are exactly as they were. A
+value that isn't a date is refused with the same message the settings form uses, and an empty box
+clears the date (the export then says it wasn't recorded). Covered at both statuses, with the
+bracket's match/node ids and the in-progress match asserted unchanged after the save.
+
+**A "running late" projection on the Display.** Every match already carried `StartedAtUtc` and
+`FinishedAtUtc` and every published round its start, so `Core/Services/TournamentPaceService` needs no
+new data and no migration. It measures this event's own average match length (completed matches only;
+forfeits and matches stopped within a minute are left out), divides the matches still to play across
+the tables for the waves left, and projects a finish. For a Modified Single Elimination round with a
+published start it also projects that round's remaining matches against the round's sudden-death time
+and reports the difference, so the board can say "running 40 min late" instead of leaving the room to
+compare two times itself. The Display shows it as a **PACE** line under the live panel, red when the
+round is projecting late; it stays hidden until a match has been played, because with no measured
+match there is no honest average to project from. It is a projection, not a claim: the estimate moves
+with the clock while nothing finishes. Round Robin and the other formats without a published round
+schedule get the average and the finish but never a late figure - there is no published finish to be
+late for.
+
+537 tests green (262 Core, 15 Data, 260 App; 11 new), build clean with 0 warnings, version stamps
+agree at 0.72. New UI not rendered or clicked this time: the added row measures about 270 px inside
+the Tournament tab's fixed 340 px left column, and the PACE line's worst case is roughly 800 px in a
+1160 px-wide Display body, so both fit by arithmetic rather than by eye.
+
 v0.71: **the results can leave the app - as a printable page or a spreadsheet - and a tournament now
 knows which day it was played.** Until now every result lived only on screen: a league that wants the
 final standings for its records, or a room that wants the round sheet on paper, had to retype them.
@@ -1949,9 +1982,10 @@ After v0.70, in value order (the four v0.70 items are done):
 
 - [x] **Export/print** (done in v0.71): CSV/HTML of the final results, standings and round table
   sheet, plus the real event date the exports print.
-- [ ] **"Running late" pacing on the Display.** Every match already stores `StartedAtUtc` and
-  `FinishedAtUtc` and each round has a published start, so an average-match-time projection (estimated
-  finish, minutes behind schedule) needs no new data.
+- [x] **"Running late" pacing on the Display** (done in v0.72): the event's own average match time,
+  matches left across the tables, the projected finish, and - for a published round - how far past its
+  sudden-death time the round is projecting. The same release let a running or completed event's date
+  be corrected from the Tournament tab without rebuilding the bracket.
 - [ ] **Archive instead of permanent delete.** Deleting a tournament removes its results for good; a
   soft delete with archive/restore makes a mis-click recoverable without a whole-database restore.
 - [ ] **Assign a round's tables in one action.** The round table sheet (v0.69) still needs one picker

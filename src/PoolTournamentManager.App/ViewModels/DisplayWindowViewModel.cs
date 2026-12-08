@@ -301,6 +301,17 @@ public partial class DisplayWindowViewModel : ObservableObject
 
     public string LiveRoundWarningText => Live.LiveRoundWarningText;
 
+    /// <summary>True while the running-late projection has something to say, which gates the pace
+    /// line on the Display.</summary>
+    public bool HasPacing => Live.HasPacing;
+
+    /// <summary>"28 min a match · 7 matches left on 4 tables · estimated finish 8:42 PM · running
+    /// 15 min late" - the projection over this event's own played matches.</summary>
+    public string PacingLine => Live.PacingLine;
+
+    /// <summary>True when the round under way projects past its sudden-death time.</summary>
+    public bool IsPacingLate => Live.IsPacingLate;
+
     /// <summary>Re-reads the live round against the current clock, flagging this window's board.
     /// Called by every board rebuild and by tests that move the clock forward.</summary>
     public void RefreshLiveRound() => Live.Refresh(State.ActiveTournament, Bracket);
