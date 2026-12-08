@@ -666,6 +666,53 @@ public partial class TournamentStateService : ObservableObject
         }
     }
 
+    /// <summary>
+    /// Fills a round's matches that still need a table with the free tables in one action, in match
+    /// order (the first match gets the first free table). A box that already has a pick keeps it, and
+    /// a match left over when the tables run out keeps waiting. The picks go through the boxes' own
+    /// rows so their labels and pickers follow, and the whole batch is saved once instead of once per
+    /// box. Returns how many matches were given a table.
+    /// </summary>
+    public async Task<int> AssignRoundTablesAsync(IReadOnlyList<MatchRowViewModel> rows)
+    {
+        var tournament = ActiveTournament;
+        if (tournament is null)
+        {
+            return 0;
+        }
+
+        var tables = tournament.Tables
+            .OrderBy(TableLabelNumber)
+            .ThenBy(t => t.Label, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        var plan = TableAssignmentService.PlanAssignments(
+            tournament,
+            rows.Where(r => r.Match is not null).Select(r => r.Match!),
+            tables);
+        if (plan.Count == 0)
+        {
+            return 0;
+        }
+
+        foreach (var assignment in plan)
+        {
+            var row = rows.First(r => ReferenceEquals(r.Match, assignment.Match));
+            row.ApplyTableAssignment(assignment.Table.Id);
+            row.SetTableLabel(assignment.Table.Label);
+        }
+
+        // Every picker re-reads in place: the tables just taken have to drop out of the boxes still
+        // waiting, and stay on the boxes that took them.
+        RefreshAvailableTables();
+
+        // Table cards (the Display window's Now Playing board) read the assignment off the match, and
+        // a bulk assignment is neither a Rounds rebuild nor a table added - so say it moved.
+        OnPropertyChanged(nameof(Tables));
+
+        await SaveTableAssignmentAsync();
+        return plan.Count;
+    }
+
     private async Task SaveTableAssignmentAsync()
     {
         try

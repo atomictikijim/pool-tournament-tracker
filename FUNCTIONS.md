@@ -496,6 +496,11 @@ by itself: when the round's last match finishes, the sheet moves on to the next 
   it. The next free table reads off the same panel as the matches waiting for one.
 - **The summary** at the right ("7 to play · 1 on a table · 11 tables free") says how much of the
   round is left and how much of the room is in use.
+- **Assign tables** fills the round in one action: every match still to start, in match order, takes
+  the next free table, and the whole batch is saved at once. A table already picked on a row stays
+  with that match - assigning never shuffles a pick you made - and if there are fewer free tables
+  than matches, the rest keep waiting and the status line says how many. Clear a pick or free a table
+  (as matches finish) and click it again. The per-row pickers remain for a one-off change.
 
 A pick or a Start on the sheet is the same pick and Start as on the match's own box - the same table
 rules, the same save-on-pick and the same exclusivity - and the board updates with it.

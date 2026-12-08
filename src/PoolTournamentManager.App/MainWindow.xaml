@@ -738,8 +738,10 @@
                              On the board a round is a column of boxes; assigning tables to the whole
                              round and starting the ones that are ready is a list job, so it gets a
                              list. The rows are the board's own MatchRowViewModel instances, so a pick
-                             here is the same pick there. Only for rounds: a ring game or chip
-                             tournament has no rounds and the sheet stays hidden. -->
+                             here is the same pick there. "Assign tables" fills every match still to
+                             start with a free table in one action (one picker per row is still there
+                             for a change). Only for rounds: a ring game or chip tournament has no
+                             rounds and the sheet stays hidden. -->
                         <Border Margin="0,10,0,0" Padding="10,8" BorderThickness="1" CornerRadius="6"
                                 Background="{DynamicResource CardBackgroundBrush}"
                                 BorderBrush="{DynamicResource AppBorderBrush}"
@@ -750,6 +752,7 @@
                                         <ColumnDefinition Width="Auto" />
                                         <ColumnDefinition Width="*" />
                                         <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
                                     <TextBlock Text="ROUND TABLE SHEET" FontSize="11" FontWeight="Bold"
                                                VerticalAlignment="Center"
@@ -759,8 +762,15 @@
                                                VerticalAlignment="Center"
                                                Foreground="{DynamicResource TextPrimaryBrush}" />
                                     <TextBlock Grid.Column="2" Text="{Binding RoundSheet.Summary}"
-                                               FontSize="11" VerticalAlignment="Center"
+                                               FontSize="11" VerticalAlignment="Center" Margin="0,0,10,0"
                                                Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <!-- One action instead of one picker per row: the round's matches
+                                         still to start take the free tables in match order. A match
+                                         that already has a pick keeps it, and the per-row pickers
+                                         stay for changes. -->
+                                    <Button Grid.Column="3" Content="Assign tables" Padding="8,1" FontSize="11"
+                                            Command="{Binding AssignRoundTablesCommand}"
+                                            ToolTip="Give every match still to start in this round a free table, in match order - each row's picker still changes its own" />
                                 </Grid>
 
                                 <!-- The table strip: one chip per table, in table-number order, so the

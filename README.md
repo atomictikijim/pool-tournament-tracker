@@ -93,7 +93,9 @@ live results on a second screen.
 - **Round table sheet.** The live round as one working list above the board: every unfinished match
   in match order with its table picker and **Start**, and a strip of every table marked free, picked
   or live - so a whole round can be assigned and started from one place, and the sheet moves on to the
-  next round by itself.
+  next round by itself. **Assign tables** gives every match still to start a free table in one action
+  (in match order, saved once), keeping any pick already made and telling you how many matches are
+  still waiting when the tables run out.
 - **One copy at a time.** Starting the app while it is already running brings the existing
   window forward and closes the new copy before it touches the database, so two windows can
   never write the same `tournaments.db`.

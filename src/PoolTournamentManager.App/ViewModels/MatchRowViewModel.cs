@@ -165,6 +165,23 @@ public class MatchRowViewModel : ObservableObject
     public event EventHandler? TablePicked;
 
     /// <summary>
+    /// Applies a table chosen for this box by a bulk action (see "Assign tables" on the round table
+    /// sheet) without raising <see cref="TablePicked"/>: the batch is saved once by its caller,
+    /// where a picker's own pick saves itself the moment it is made.
+    /// </summary>
+    public void ApplyTableAssignment(Guid tableId)
+    {
+        if (Match is null || Match.TableId == tableId)
+        {
+            return;
+        }
+
+        Match.TableId = tableId;
+        OnPropertyChanged(nameof(SelectedTableId));
+        OnPropertyChanged(nameof(HasSelectedTable));
+    }
+
+    /// <summary>
     /// Replaces this box's picker list in place. Deliberately not a rebuild of the board: the list
     /// changes while the director's picker is still committing the pick that caused it, and tearing
     /// the rows down at that moment would pull the control out from under them. A placeholder slot

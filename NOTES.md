@@ -3,6 +3,25 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — A batch pick must not save (or notify) once per row
+
+**Issue:** "Assign tables" sets `TableId` on several matches at once. The obvious route - assign
+through `MatchRowViewModel.SelectedTableId`, which is what the picker's binding does - raises
+`TablePicked` for every box, and that handler starts `SaveChangesAsync` on the shared context each
+time. The loop is synchronous, so the second pick's save begins while the first is still running: EF
+Core rejects a second operation on one context, and a round would write once per row even if it didn't.
+
+**Fix:** `MatchRowViewModel.ApplyTableAssignment` writes the match and raises only the two property
+notifications the row (and its ComboBox) need, and `TournamentStateService.AssignRoundTablesAsync`
+applies every planned pick, refreshes every picker in place, and saves once at the end. The planning
+itself is `TableAssignmentService.PlanAssignments` - pure, returning `(match, table)` pairs - so the
+"never hand out a held table / never shuffle an existing pick" rule is tested without a window.
+
+**Ordering:** `PlanAssignments` skips `match.IsBye` as well as anything already playing or picked. A
+later-round box with no opponent yet is `IsBye` by definition, and giving it one of the few free
+tables would starve a match that can actually start now. Tables are consumed in the order the caller
+passes them (`TableLabelNumber`, so Table 2 before Table 10), which is the order the pickers list.
+
 ## 2026-12-08 — Archiving is a flag, not a move or a copy
 
 **Issue:** "delete" was the only way to get a tournament off the Tournament tab's list, and it removes

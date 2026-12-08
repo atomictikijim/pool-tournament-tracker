@@ -5,6 +5,30 @@ the top of each section.
 
 ## Current status
 
+v0.74: **a whole round gets its tables in one action, not one picker at a time.**
+
+The round table sheet (v0.69) lists the live round in match order with a picker and Start on every
+row, which still made setting a round up a string of small picks: twelve boxes meant twelve drop-downs
+before a single match could start. **Assign tables** on the sheet now does the whole round at once.
+Core `TableAssignmentService.PlanAssignments` is the same rule the pickers already use, applied in
+bulk and kept pure: it walks the round's matches in match order, skips anything already playing,
+already picked, or with no opponent yet, and gives each remaining match the next free table - where
+"free" is exactly what the picker would have offered, so a table in play or picked for another box is
+never handed out. When the free tables run out, the leftover matches keep waiting rather than sharing
+one.
+
+The picks go through the boxes' own rows (`MatchRowViewModel.ApplyTableAssignment`, which deliberately
+does not raise `TablePicked`), so the box labels, every picker's list and the sheet's chips follow in
+place - and the batch is saved once instead of once per pick. A pick the director already made keeps
+its table: assigning never shuffles their choices. The status line reports what happened ("Assigned a
+table to every match still to start in Semifinals", or how many are "still waiting for a free
+table"), and a failed write still shows the table-assignment error rather than a false success.
+
+554 tests green (267 Core, 19 Data, 268 App; 9 new), build clean with 0 warnings, version stamps
+agree at 0.74. The new button was not rendered or clicked: it shares the sheet header's wide
+right-hand column (well over a thousand px at the default window size) with the summary line, so it
+fits by arithmetic rather than by eye.
+
 v0.73: **a tournament can be put away instead of destroyed, and brought back unchanged.**
 
 Deleting a tournament was the only way to get one off the list, and it took the bracket, the matches,
@@ -2017,9 +2041,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Archive instead of permanent delete** (done in v0.73): a flag on the tournament row keeps the
   bracket and every result in place while hiding the event from the working list, with an Archived
   status filter and a Restore that puts it back unchanged.
-- [ ] **Assign a round's tables in one action.** The round table sheet (v0.69) still needs one picker
-  per match; an *Assign tables* button can fill the round's unassigned matches across the free tables
-  under the same `TableAssignmentService` rule.
+- [x] **Assign a round's tables in one action** (done in v0.74): *Assign tables* on the round table
+  sheet fills every match still to start with a free table in match order, under the same
+  `TableAssignmentService` rule, and saves the batch once.
 - [ ] **Duplicate a tournament as next week's setup** - format, tables, fee, host cut, payout
   structure and roster, without matches or results.
 - [ ] **Next Up on the bracket Display** (the Chip board already has one): the next ready matches in

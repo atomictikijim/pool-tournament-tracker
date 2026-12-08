@@ -893,6 +893,37 @@ public partial class TournamentViewModel : ObservableObject
         RebuildUpcomingRoundStarts();
     }
 
+    /// <summary>
+    /// Assigns tables to the whole live round in one action: its matches still to start take the free
+    /// tables in match order. The per-row pickers stay for a change, and a match that already has a
+    /// pick keeps it; if the tables run out the rest keep waiting and the status line says so.
+    /// </summary>
+    [RelayCommand]
+    private async Task AssignRoundTablesAsync()
+    {
+        if (RoundSheet is not { } sheet || State.ActiveTournament is null)
+        {
+            return;
+        }
+
+        var assigned = await State.AssignRoundTablesAsync(sheet.Matches.Select(r => r.Match).ToList());
+        if (State.TableAssignmentError.Length > 0)
+        {
+            return; // the failed write is already on the status line
+        }
+
+        if (assigned == 0)
+        {
+            StatusMessage = "No table assigned: every match still to start already has one, or every table is in play or picked for another match.";
+            return;
+        }
+
+        var waiting = sheet.Matches.Count(r => r.Match.IsStartable && r.Match.SelectedTableId is null);
+        StatusMessage = waiting > 0
+            ? $"Assigned {assigned} table{(assigned == 1 ? string.Empty : "s")} - {waiting} still waiting for a free table."
+            : $"Assigned a table to every match still to start in {sheet.Title}.";
+    }
+
     /// <summary>The live round's published start, as typed on this tab: the director can publish or
     /// correct a start from the board they are running the tournament on, without reopening the
     /// Tournament Settings form (which only accepts a tournament that has not started yet).</summary>
