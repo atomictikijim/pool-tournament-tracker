@@ -3,6 +3,38 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — An export is a projection, never a second implementation
+
+**Issue:** the final results, the standings and the round table sheet each already exist on screen,
+computed by different services per format (bracket placements, Round Robin ranking, Ring net, Chip
+elimination order, and the tab's own sheet rows). An exporter that recomputed any of them would drift
+from the panels the first time a tiebreak changed, and the director would be handing out a sheet that
+contradicts the screen.
+
+**Fix:** `TournamentExportService` only formats. Final results come from
+`PrizePayoutService.ComputeFinalResults`, standings from `RoundRobinStandingsService` /
+`RingGameService` / `ChipGameService`, and the sheet is built by the app from the tab's own
+`RoundTableSheetViewModel` rows and handed in as an `ExportTable`. A section is offered only when its
+builder returns something, and the dialog explains the absence in the row itself ("Finishing places
+appear once the deciding match is recorded", "Only Round Robin, Ring Game and Chip Tournament keep
+standings") rather than hiding it - a missing checkbox reads as a missing feature.
+
+**Format decisions worth keeping:** one CSV file per section, not one file with three tables (no
+spreadsheet imports stacked tables cleanly, and a director opening `...-standings.csv` expects one
+header row); UTF-8 with a BOM because Excel misreads accented names without it; RFC 4180 quoting
+only where needed; and the HTML is self-contained with inline CSS and `@media print` rules, since the
+page is opened from disk with no network - the browser's own Ctrl+P is the print path, so there is no
+Windows print dialog to build or theme.
+
+**The event date is a column, not a display tweak.** `CreatedAtUtc` is when the tournament was set up
+(often a week before the event), so exports that printed it would carry the wrong day. `EventDate` is
+a nullable `DateOnly`, typed in the user's own date format like the round schedule's times (not a
+`DatePicker`: WPF's picker draws its text field from the system palette and stays white in dark mode,
+which is the exact inconsistency the theming rules exist to prevent). Empty stays empty - the export
+says the date was not recorded instead of substituting the creation date silently.
+
+## 2026-12-08 — A walkover is a match the bracket still has to play
+
 ## 2026-12-08 — A walkover is a match the bracket still has to play
 
 **Issue:** a player leaving mid-event had no representation at all. The only workaround was to type

@@ -11,6 +11,14 @@ public class Tournament
     /// TournamentRepository.GetAllAsync).</summary>
     public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
 
+    /// <summary>
+    /// The day the event is actually played - what a printed result sheet or round sheet has to say,
+    /// since <see cref="CreatedAtUtc"/> is when the tournament was set up (often a week earlier).
+    /// Null for tournaments created before this was recorded; exports then fall back to the creation
+    /// date and say so.
+    /// </summary>
+    public DateOnly? EventDate { get; set; }
+
     public required string Name { get; set; }
     public GameType GameType { get; set; }
     public TournamentFormat Format { get; set; }

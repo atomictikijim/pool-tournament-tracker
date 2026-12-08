@@ -99,9 +99,15 @@ Teams are only usable as entrants in formats that support them (see below).
 This tab holds the entire "create a new tournament" form.
 
 1. **Name** — whatever you want to call the event.
-2. **Game** — 8-Ball, 9-Ball, or 10-Ball. This is a label only; it doesn't change any
+2. **Event date** — the day the event is actually played, defaulting to today. Typed in
+   your own date format (e.g. 12/8/2026). It is what the [exports](#exporting-and-printing)
+   print, so a sheet handed out at the event carries the right date even though the
+   tournament was set up a week earlier. Leave it empty if the date isn't settled; exports
+   then say the date wasn't recorded rather than guessing. **Edit Tournament** reopens it
+   with the saved date.
+3. **Game** — 8-Ball, 9-Ball, or 10-Ball. This is a label only; it doesn't change any
    scoring or bracket logic.
-3. **Format** — pick one of the six formats (see [Section 7](#7-the-tournament-formats-explained) for full rules on
+4. **Format** — pick one of the six formats (see [Section 7](#7-the-tournament-formats-explained) for full rules on
    each):
    - Single Elimination
    - Double Elimination
@@ -109,21 +115,21 @@ This tab holds the entire "create a new tournament" form.
    - Round Robin
    - Ring Game
    - Chip Tournament
-4. **Use Teams** checkbox — appears only for Single Elimination, Double Elimination,
+5. **Use Teams** checkbox — appears only for Single Elimination, Double Elimination,
    and Modified Single Elimination. Check it to run the event with Teams as entrants
    instead of individual Players. (Round Robin, Ring Game, and Chip Tournament are
    Players-only.)
-5. **Seed by rating** — appears for Single/Double Elimination and Round Robin when
+6. **Seed by rating** — appears for Single/Double Elimination and Round Robin when
    using Players (not shown for Modified Single Elimination, which always seeds
    randomly, and not shown when Use Teams is checked). Choose which rating
    (Fargo/TAP/APA 8-Ball/APA 9-Ball) to seed entrants by. Players with no rating on
    file are seeded last. If you don't need seeding to matter, any choice is fine —
    entrants with no ratings at all will simply seed in name order.
-6. **Number of tables** — required for every format except Ring Game. This is how
+7. **Number of tables** — required for every format except Ring Game. This is how
    many physical tables you have available; matches can't be started until the
    tournament has this many tables (you can also add more later from the
    Tournament tab).
-7. Format-specific setup fields appear automatically:
+8. Format-specific setup fields appear automatically:
    - **Ring Game**: Game type (9-ball or 10-ball), Buy-in ($), 5-ball payout ($), 9/10-ball payout ($).
    - **Chip Tournament**: Starting chips per player. Optionally tick **Assign
      starting chips by skill rating** to give stronger players fewer chips: pick a
@@ -630,6 +636,42 @@ panel below shows what each finishing place wins (see
 [Section 6](#6-entry-fees-and-prize-payouts)). The tournament completes automatically once one player is left holding
 chips — they're the champion.
 
+### Exporting and printing
+
+**Export...** (at the bottom of the left column, beside Edit Tournament) writes the
+selected tournament out as a printable page or as spreadsheet files.
+
+Tick the sections you want. A section this tournament doesn't have is greyed out with
+the reason:
+
+- **Final results** — every entrant's finishing place and prize, exactly the list the
+  Final Results column shows. Only available once an elimination bracket has completed
+  (Round Robin and Chip Tournament always have a finishing order).
+- **Standings** — the live standings table: wins/losses and games for Round Robin,
+  buy-in/winnings/net for Ring Game, chips and place for Chip Tournament. Elimination
+  brackets have no separate standings — their finishing order *is* the Final Results.
+- **Round table sheet** — the round being played, match by match: its number, who
+  plays, the table it is on, and whether it is still to play or in progress. Available
+  while the round has something left to play. This is the sheet to print for the room.
+
+Then pick a format:
+
+- **Web page (printable)** writes one self-contained `.html` page: the tournament
+  name, format, game, event date, and every ticked section as a table. It opens in your
+  browser when the export finishes (untick that if you'd rather it didn't), and **Ctrl+P**
+  prints it. The print styles keep each section together on a page and drop the on-screen
+  hint line.
+- **CSV (spreadsheet)** writes one `.csv` file per ticked section, beside the file you
+  choose and named after it — `...-final-results.csv`, `...-standings.csv`,
+  `...-round-sheet.csv` — so a spreadsheet opens each one as its own table instead of
+  three tables crammed into one sheet. The files are UTF-8 with a byte-order mark (Excel
+  reads accented names correctly) and any cell containing a comma or quote is quoted the
+  standard way.
+
+Both formats carry the **event date**, not the date the tournament was created — see
+[Section 4](#4-creating-a-tournament-tournament-settings-tab). A tournament that never
+recorded one exports the creation date and says so on the page.
+
 ## 6. Entry fees and prize payouts
 
 Every format except Ring Game (which has its own separate buy-in and
@@ -712,7 +754,8 @@ board. The finishing order is exact for Round Robin and Chip Tournament; for
 elimination brackets the champion and runner-up are exact and lower places follow
 win/loss record, with tied places shown as a range (e.g. "3rd-4th"). At completion
 the Final Results column replaces the Prize Payouts panel, so the same money isn't
-listed twice.
+listed twice. The same list, the standings and the round sheet can be taken away as a
+printable page or CSV with **Export...** (see [Section 5](#exporting-and-printing)).
 
 ## 7. The tournament formats explained
 

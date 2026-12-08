@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Windows.Data;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -166,6 +167,10 @@ public partial class TournamentViewModel : ObservableObject
 
     public string FormHeaderText => IsEditingExistingTournament ? "Edit Tournament" : "Create Tournament";
 
+    /// <summary>True while a tournament is loaded on the board - gates the Export button, since an
+    /// export is of the tournament the director is looking at.</summary>
+    public bool CanExportTournament => State.ActiveTournament is not null;
+
     /// <summary>True while the tournament selected in the Tournament tab's list is NotStarted,
     /// so its settings can still be safely edited/rebuilt - gates the "Edit Tournament" button.</summary>
     public bool CanEditSelectedTournament => SelectedTournamentSummary?.Status == TournamentStatus.NotStarted;
@@ -180,6 +185,14 @@ public partial class TournamentViewModel : ObservableObject
 
     [ObservableProperty]
     private string _newTournamentName = string.Empty;
+
+    /// <summary>
+    /// The day the event is played, as typed in the user's own date format. Exports print it, since
+    /// the creation date (often a week earlier, when the tournament was set up) would be the wrong
+    /// date on a sheet handed out at the event. Empty means not recorded.
+    /// </summary>
+    [ObservableProperty]
+    private string _newTournamentEventDateText = DateTime.Today.ToString("d", CultureInfo.CurrentCulture);
 
     [ObservableProperty]
     private GameType _newTournamentGameType = GameType.EightBall;
@@ -1158,6 +1171,27 @@ public partial class TournamentViewModel : ObservableObject
         _ = SelectTournamentAsync(value?.Id);
     }
 
+    /// <summary>Parses the typed event date, reporting the failure the form shows. Empty is a valid
+    /// answer - the date is simply not recorded, and exports say so.</summary>
+    public static bool TryParseEventDate(string text, out DateOnly? eventDate, out string? error)
+    {
+        eventDate = null;
+        error = null;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return true;
+        }
+
+        if (!DateTime.TryParse(text, CultureInfo.CurrentCulture, DateTimeStyles.None, out var parsed))
+        {
+            error = $"Event date \"{text.Trim()}\" is not a date - try {DateTime.Today.ToString("d", CultureInfo.CurrentCulture)}.";
+            return false;
+        }
+
+        eventDate = DateOnly.FromDateTime(parsed);
+        return true;
+    }
+
     /// <summary>True when the active tournament's entrants are Teams, for the post-creation "Add" picker.</summary>
     public bool ActiveTournamentUsesTeams => State.ActiveTournament?.UsesTeams ?? false;
 
@@ -1233,6 +1267,7 @@ public partial class TournamentViewModel : ObservableObject
         OnPropertyChanged(nameof(CanReshuffleBracket));
 
         OnPropertyChanged(nameof(CanEditSelectedTournament));
+        OnPropertyChanged(nameof(CanExportTournament));
 
         // The field itself - who is in it, what they have paid, who has withdrawn - follows the same
         // lifecycle points (a selection, a new entrant, a withdrawal), so it is refreshed here.
@@ -1627,6 +1662,7 @@ public partial class TournamentViewModel : ObservableObject
         IsEditingExistingTournament = true;
 
         NewTournamentName = tournament.Name;
+        NewTournamentEventDateText = tournament.EventDate?.ToString("d", CultureInfo.CurrentCulture) ?? string.Empty;
         NewTournamentGameType = tournament.GameType;
         NewTournamentFormat = tournament.Format;
         UseTeams = tournament.UsesTeams;
@@ -1739,6 +1775,12 @@ public partial class TournamentViewModel : ObservableObject
             return false;
         }
 
+        if (!TryParseEventDate(NewTournamentEventDateText, out _, out var eventDateError))
+        {
+            StatusMessage = eventDateError;
+            return false;
+        }
+
         if (entrantCount < 2)
         {
             StatusMessage = useTeams ? "Select at least 2 teams." : "Select at least 2 players.";
@@ -1846,6 +1888,7 @@ public partial class TournamentViewModel : ObservableObject
     private int PopulateTournamentContent(Tournament tournament, bool useTeams, List<PlayerSelectionItem> selectedPlayers, List<TeamSelectionItem> selectedTeams)
     {
         tournament.Name = NewTournamentName;
+        tournament.EventDate = TryParseEventDate(NewTournamentEventDateText, out var eventDate, out _) ? eventDate : null;
         tournament.GameType = NewTournamentGameType;
         tournament.Format = NewTournamentFormat;
         tournament.UsesTeams = useTeams;
@@ -2092,6 +2135,7 @@ public partial class TournamentViewModel : ObservableObject
     private void ResetTournamentForm()
     {
         NewTournamentName = string.Empty;
+        NewTournamentEventDateText = DateTime.Today.ToString("d", CultureInfo.CurrentCulture);
         SuddenDeathLimitText = string.Empty;
         RebuildRoundScheduleForm();
         NewEntryFee = 0m;

@@ -423,6 +423,9 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Property<decimal>("EntryFee")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("EventDate")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Format")
                         .HasColumnType("INTEGER");
 

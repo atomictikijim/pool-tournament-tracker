@@ -5,6 +5,49 @@ the top of each section.
 
 ## Current status
 
+v0.71: **the results can leave the app - as a printable page or a spreadsheet - and a tournament now
+knows which day it was played.** Until now every result lived only on screen: a league that wants the
+final standings for its records, or a room that wants the round sheet on paper, had to retype them.
+And the only date a tournament carried was the day it was created, so a sheet printed at the event
+would have carried the wrong day.
+
+**Event date.** `Tournament.EventDate` (a real `DateOnly`, one migration), typed on the Tournament
+Settings form in the director's own date format and defaulting to today, saved on create and on Save
+Settings, and reopened with the tournament. Empty is allowed - an event whose date isn't settled
+shouldn't have to invent one - and a value that isn't a date is refused with a message rather than
+silently dropped. A tournament created before this (or left empty) exports its creation date and
+says so, so a printed sheet never claims a day it doesn't know.
+
+**Export: final results, standings, round table sheet.** **Export...** on the Tournament tab opens a
+dialog offering the three sections this tournament actually has, each greyed out with a one-line
+reason when it doesn't: **Final results** (every place and prize, only once an elimination bracket
+has completed), **Standings** (Round Robin / Ring Game / Chip Tournament - an elimination bracket's
+finishing order *is* its results), and **Round table sheet** (the round being played, match by
+match, with each match's table and state). The tables are projections of the same services the
+panels use (`PrizePayoutService.ComputeFinalResults`, the per-format standings services, the tab's
+own sheet rows), so an export cannot disagree with the screen.
+
+Two formats, both written by `Core/Services/TournamentExportService`: a single self-contained **HTML**
+page (title, format, game, field size, event date, one section per table, inline print CSS that keeps
+sections together and hides the on-screen hint) that opens in the browser for Ctrl+P; and **CSV**, one
+file per section named after the chosen file (`...-final-results.csv`, `...-standings.csv`,
+`...-round-sheet.csv`) rather than three tables stacked in one file no spreadsheet imports cleanly.
+CSV cells are quoted per RFC 4180 and written UTF-8-with-BOM so Excel reads accented names; every
+HTML value is escaped, since a player's name is user input.
+
+526 tests green (257 Core, 15 Data, 254 App; 34 new), build clean with 0 warnings, version stamps
+agree at 0.71. Checked by rendering the real windows off-screen (the approach from v0.70, since the
+machine stays in use): the Settings form shows the Event date field with the saved date, the
+Tournament tab's new **Export...** button fits beside Delete/Edit Tournament, and both export-dialog
+states render correctly - a running event with results/standings greyed and the sheet ticked, and a
+completed one with Final results ticked - with the header carrying "Event date: 8 December 2026". A
+real HTML export and a real CSV export were written from the harness and read back: the page has its
+styles, sections and print rules, and the CSV is `Place,Entrant,Prize ($)` with `1,Seed1 P,20` and
+`3-4,Seed3 P,4` (the tied semifinal losers). The app was then started and closed against the real
+database - it migrated cleanly and wrote its startup and exit backups. Not checked: clicking through
+the dialog in the live window (the machine was in a call, so the export dialog was never opened by
+mouse and the browser was not actually launched from it), and no installer was built.
+
 v0.70: **a walkover, the entry money, a day's backups, and a score that can't be a result.** Four
 gaps that each let a real event go wrong in a way it could not recover from. There was no way to
 say "this player left" - the only route was to type a fake score, which wrote a result that was
@@ -1904,9 +1947,8 @@ sections for double elimination.
 
 After v0.70, in value order (the four v0.70 items are done):
 
-- [ ] **Export/print.** CSV/HTML of Final Results, standings and the round table sheet, plus a print
-  path for the sheet. Any league-facing export also needs a real event date - `Tournament` only carries
-  `CreatedAtUtc` today.
+- [x] **Export/print** (done in v0.71): CSV/HTML of the final results, standings and round table
+  sheet, plus the real event date the exports print.
 - [ ] **"Running late" pacing on the Display.** Every match already stores `StartedAtUtc` and
   `FinishedAtUtc` and each round has a published start, so an average-match-time projection (estimated
   finish, minutes behind schedule) needs no new data.

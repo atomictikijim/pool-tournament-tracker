@@ -70,6 +70,11 @@ live results on a second screen.
   as entrants are decided. The Tournament tab's **Entries & entry fees** roster records which
   entrants have actually paid, and the payout summary shows collected against budgeted, so an
   unpaid or comped entry reads as money still to come rather than silently shrinking the prizes.
+- **Export and print.** **Export...** on the Tournament tab writes the final results, the
+  standings and the round table sheet out as one printable HTML page (open it and Ctrl+P) or
+  as one CSV per section for a spreadsheet. Each tournament can carry a real **event date**,
+  which the exports print instead of the day it was set up; a tournament without one exports the
+  creation date and says so.
 - **Live match operation.** Assign tables (saved on pick, and releasable with **Clear** before
   the match starts), start/finish matches with a live elapsed timer, and report scores — the
   bracket, standings, or ledger update immediately. Start and Reopen enforce the same

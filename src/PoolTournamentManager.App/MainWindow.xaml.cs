@@ -48,6 +48,23 @@ public partial class MainWindow : Window
         await _viewModel.Tournament.InitializeAsync();
     }
 
+    /// <summary>Opens the export dialog for the tournament on the board, then reports what was
+    /// written in the tab's status line.</summary>
+    private void ExportButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Tournament.State.ActiveTournament is not { } tournament)
+        {
+            return;
+        }
+
+        var exportViewModel = new ExportViewModel(tournament, _viewModel.Tournament.RoundSheet);
+        var dialog = new ExportWindow(exportViewModel, _themeService) { Owner = this };
+        if (dialog.ShowDialog() == true)
+        {
+            _viewModel.Tournament.StatusMessage = exportViewModel.StatusMessage;
+        }
+    }
+
     private void OpenDisplayWindowButton_OnClick(object sender, RoutedEventArgs e)
     {
         if (_displayWindow is null || !_displayWindow.IsLoaded)

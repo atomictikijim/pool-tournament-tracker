@@ -402,6 +402,11 @@
                         <Button Content="Edit Tournament" Padding="8,4" Margin="8,0,0,0"
                                 Click="EditTournamentButton_OnClick"
                                 Visibility="{Binding CanEditSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}" />
+                        <!-- Final results, standings and the round table sheet as a printable page or CSV. -->
+                        <Button Content="Export..." Padding="8,4" Margin="8,0,0,0"
+                                Click="ExportButton_OnClick"
+                                IsEnabled="{Binding CanExportTournament}"
+                                ToolTip="Save the final results, the standings or the round table sheet as a printable page or a CSV" />
                     </StackPanel>
 
                     <TextBlock Grid.Row="4" TextWrapping="Wrap" Margin="0,8,0,0" FontSize="11"
@@ -1247,6 +1252,13 @@
                 <StackPanel Width="340" HorizontalAlignment="Left">
                     <TextBlock Text="Name" />
                     <TextBox Text="{Binding NewTournamentName, UpdateSourceTrigger=PropertyChanged}" Margin="0,0,0,6" />
+
+                    <!-- The day the event is played (defaults to today), printed on exports. A typed
+                         date in the user's own format, like the round schedule's start times. -->
+                    <TextBlock Text="Event date" />
+                    <TextBox Text="{Binding NewTournamentEventDateText, UpdateSourceTrigger=PropertyChanged}"
+                             Margin="0,0,0,6"
+                             ToolTip="The day the event is played, e.g. 12/8/2026. Printed on exports. Leave empty if it isn't set yet." />
 
                     <TextBlock Text="Game" />
                     <ComboBox ItemsSource="{Binding GameTypes}" SelectedItem="{Binding NewTournamentGameType}" Margin="0,0,0,6" />
