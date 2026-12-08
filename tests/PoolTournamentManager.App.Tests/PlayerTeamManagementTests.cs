@@ -41,7 +41,7 @@ public class PlayerTeamManagementTests : IDisposable
             tournamentRepo, playerRepo, teamRepo,
             new BracketGenerationService(), new RoundRobinSchedulingService(),
             new RingGameService(), new ChipGameService(), state);
-        return new MainWindowViewModel(playerRepo, teamRepo, tournament, new ThemeService());
+        return new MainWindowViewModel(playerRepo, teamRepo, tournamentRepo, tournament, new ThemeService());
     }
 
     [Fact]

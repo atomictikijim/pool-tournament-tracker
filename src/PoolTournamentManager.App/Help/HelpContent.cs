@@ -57,6 +57,11 @@ public static class HelpContentProvider
         .P("Select a row and click Edit — or just double-click the row. The same window opens pre-filled; change any field and click Save.")
         .Sub("Deleting players")
         .P("Select one or more rows (hold Ctrl to pick several, or Shift to select a range) and click Delete. You'll always be asked to confirm first, since deletion can't be undone. A player currently entered in a tournament can't be deleted — the status line at the bottom names anyone skipped for that reason.")
+        .Sub("Season history")
+        .P("Select a player and the panel beside the grid shows their season: the matches they won and lost, their win rate, their place in the standings and how many of the events they entered they actually played in. Below that are the full season standings and a head-to-head line against every opponent, across all your events — archived ones included.")
+        .B("A match counts once it is completed with two players. A bye does not count; a forfeit counts as the win or loss the bracket gave it.")
+        .B("An event counts as played in once the player has a match on a table there, so a roster spot for next week is an entry, not an attendance. A player with no completed match yet is not ranked.")
+        .B("The panel re-reads when you select a player and when you return to this tab, so a result finished on the Tournament tab appears without a restart. It only reads - nothing here can change a result.")
         .Build());
 
     private static HelpDocument Teams() => new("Teams Tab — Help", new Builder()

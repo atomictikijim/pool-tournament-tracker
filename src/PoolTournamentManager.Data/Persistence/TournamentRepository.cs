@@ -50,6 +50,23 @@ public class TournamentRepository : ITournamentRepository
             .FirstOrDefaultAsync(t => t.Id == id);
     }
 
+    public async Task<List<Tournament>> GetHistoryAsync()
+    {
+        // AsNoTracking is deliberate. The app shares one tracked DbContext, and the tournament on
+        // the board is already attached to it; a season read must not hand a second, editable copy
+        // of every event back to the same context, nor mark anything as changed. Only the players
+        // and matches are loaded - the bracket, tables, prizes and game details are not needed.
+        return await _dbContext.Tournaments
+            .AsNoTracking()
+            .AsSplitQuery()
+            .Include(t => t.Entrants).ThenInclude(e => e.Player)
+            .Include(t => t.Matches).ThenInclude(m => m.Player1Entrant).ThenInclude(e => e!.Player)
+            .Include(t => t.Matches).ThenInclude(m => m.Player2Entrant).ThenInclude(e => e!.Player)
+            .OrderBy(t => t.CreatedAtUtc)
+            .ThenBy(t => t.Id)
+            .ToListAsync();
+    }
+
     public async Task AddAsync(Tournament tournament)
     {
         _dbContext.Tournaments.Add(tournament);

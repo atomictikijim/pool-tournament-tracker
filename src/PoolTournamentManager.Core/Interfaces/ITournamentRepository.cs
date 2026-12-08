@@ -8,6 +8,14 @@ public interface ITournamentRepository
     /// archived rows (behind its Archived status filter), so restore never needs a second query.</summary>
     Task<List<Tournament>> GetAllAsync();
     Task<Tournament?> GetByIdAsync(Guid id);
+
+    /// <summary>
+    /// Every tournament with just the rows a player's career needs: its entrants (with their player
+    /// or team) and its matches (with both sides' entrants and players). Read without change
+    /// tracking, so asking for the season never disturbs the tournament open on the board. Archived
+    /// events are included - they still happened.
+    /// </summary>
+    Task<List<Tournament>> GetHistoryAsync();
     Task AddAsync(Tournament tournament);
 
     /// <summary>

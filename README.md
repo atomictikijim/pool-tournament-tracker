@@ -11,6 +11,10 @@ live results on a second screen.
   pool hall they play out of), reused across tournaments. Add and edit records in a
   focused pop-up editor, and delete one or many at a time (with a confirmation
   prompt; anyone still entered in a tournament is protected from deletion).
+  Each player also carries a **season history** on the Players tab: events
+  entered and played in, win/loss record, place in the season standings, and a
+  head-to-head line against every opponent, read from every event including
+  archived ones.
 - **Six tournament formats**, selectable per event:
   - **Single Elimination** — standard seeded knockout bracket, with byes for
     non-power-of-2 entrant counts.

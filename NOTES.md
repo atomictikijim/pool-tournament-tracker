@@ -3,6 +3,28 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — a season read must not hand the open tournament a second copy
+
+**Issue:** the Players tab needs every event's entrants and matches, and the app shares one tracked
+DbContext for its whole lifetime. Loading each tournament through the existing `GetByIdAsync` would
+attach every bracket, table, prize row and match in the database to that context - including a second
+copy of the tournament currently open on the board - so every later `SaveChanges` would have to
+reason about all of them.
+
+**Fix:** `ITournamentRepository.GetHistoryAsync` loads only what a season needs - entrants with their
+player, matches with both sides' player - using `AsNoTracking()` and `AsSplitQuery()`. The Data test
+loads one tournament tracked, calls the history, and asserts the change tracker still holds exactly
+that one tournament and that the history rows are different instances. `AsSplitQuery` is the same
+rule `GetByIdAsync` already documents: sibling collections fanned out in one join multiply rows.
+
+**Rule choice:** an attendance is a table, not a roster spot. An event counts as attended once the
+player has a match there (running or completed), so an entry for next week and a withdrawal before
+play are entered-but-not-attended. A bye is never a result; a forfeit is, because the bracket gave it.
+
+**UI note:** the drill-down reads on selection and again when the Players tab index becomes 0, so a
+match finished on another tab is not stale. The read is version-guarded (`_historyLoadVersion`), since
+selection changes during a roster reload can start two reads out of order.
+
 ## 2026-12-08 — a reopened result leaves no trace, so the table history needed a counter
 
 **Issue:** the item was "per-table history - matches run, average duration, disputes - from

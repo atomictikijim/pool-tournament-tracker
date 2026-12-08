@@ -1,5 +1,6 @@
 using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using Microsoft.Extensions.DependencyInjection;
 using PoolTournamentManager.App.Help;
@@ -46,6 +47,7 @@ public partial class MainWindow : Window
         await _viewModel.LoadPlayersAsync();
         await _viewModel.LoadTeamsAsync();
         await _viewModel.Tournament.InitializeAsync();
+        await _viewModel.LoadSelectedPlayerHistoryAsync();
     }
 
     /// <summary>Opens the export dialog for the tournament on the board, then reports what was
@@ -118,6 +120,12 @@ public partial class MainWindow : Window
     private async void PlayersGrid_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
         await EditSelectedPlayerAsync();
+    }
+
+    /// <summary>Shows the selected player's season drill-down in the panel beside the grid.</summary>
+    private async void PlayersGrid_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        await _viewModel.LoadSelectedPlayerHistoryAsync();
     }
 
     private async Task EditSelectedPlayerAsync()

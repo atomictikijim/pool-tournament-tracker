@@ -74,6 +74,27 @@ confirm first, since deletion can't be undone. A player who is currently entered
 in a tournament can't be deleted — the status line at the bottom names anyone
 that was skipped for that reason.
 
+### Season history
+
+Select a player and the panel beside the grid shows what they have done across
+all your events, archived ones included:
+
+- **Record and place** — how many matches they won and lost, the win rate, and
+their place in the season standings by matches won. The line under it says how
+many of the events they entered they actually played in. An event counts as
+played in once the player has a match on a table there, so a roster spot for next
+week is not counted as attendance. A bye does not count as a match; a forfeit
+counts as the win or loss the bracket gave it.
+- **Season standings** — every player who has played at least one match, ordered
+by matches won, then win rate, then name. A player with no completed match yet is
+not ranked.
+- **Head to head** — each opponent the player has met, with how many matches each
+of them won, across every event.
+
+The panel re-reads when you select a player and when you return to the Players
+tab, so a result finished on the Tournament tab shows up without a restart.
+Nothing on the panel changes a result.
+
 ## 3. Managing teams (Teams tab)
 
 Works exactly like Players, with its own **New Team**, **Edit**, and **Delete**

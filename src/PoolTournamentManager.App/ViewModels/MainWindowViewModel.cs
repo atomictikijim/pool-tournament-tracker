@@ -11,6 +11,8 @@ public partial class MainWindowViewModel : ObservableObject
 {
     private readonly IPlayerRepository _playerRepository;
     private readonly ITeamRepository _teamRepository;
+    private readonly ITournamentRepository _tournamentRepository;
+    private int _historyLoadVersion;
 
     public ObservableCollection<Player> Players { get; } = new();
 
@@ -22,6 +24,16 @@ public partial class MainWindowViewModel : ObservableObject
 
     [ObservableProperty]
     private Player? _selectedPlayer;
+
+    /// <summary>The selected player's season drill-down, or null while nothing is selected.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasPlayerHistory))]
+    [NotifyPropertyChangedFor(nameof(ShowPlayerHistoryHint))]
+    private PlayerHistoryViewModel? _playerHistory;
+
+    public bool HasPlayerHistory => PlayerHistory is not null;
+
+    public bool ShowPlayerHistoryHint => PlayerHistory is null;
 
     [ObservableProperty]
     private Team? _selectedTeam;
@@ -40,14 +52,51 @@ public partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel(
         IPlayerRepository playerRepository,
         ITeamRepository teamRepository,
+        ITournamentRepository tournamentRepository,
         TournamentViewModel tournamentViewModel,
         ThemeService themeService)
     {
         _playerRepository = playerRepository;
         _teamRepository = teamRepository;
+        _tournamentRepository = tournamentRepository;
         Tournament = tournamentViewModel;
         Theme = themeService;
         Tournament.TournamentReady += () => SelectedTabIndex = 2;
+    }
+
+    /// <summary>
+    /// Reloads the season drill-down for the selected player. The history is read on demand rather
+    /// than cached, so a result finished on the Tournament tab shows up as soon as the player is
+    /// selected again or the Players tab is opened. Version-guarded: a slow read for an earlier
+    /// selection can never overwrite a newer one.
+    /// </summary>
+    public async Task LoadSelectedPlayerHistoryAsync()
+    {
+        var version = ++_historyLoadVersion;
+        var player = SelectedPlayer;
+        if (player is null)
+        {
+            PlayerHistory = null;
+            return;
+        }
+
+        var tournaments = await _tournamentRepository.GetHistoryAsync();
+        if (version != _historyLoadVersion)
+        {
+            return;
+        }
+
+        PlayerHistory = PlayerHistoryViewModel.Build(player, tournaments);
+    }
+
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        // Returning to the Players tab re-reads the season, since matches may have been finished
+        // while the same player stayed selected.
+        if (value == 0 && SelectedPlayer is not null)
+        {
+            _ = LoadSelectedPlayerHistoryAsync();
+        }
     }
 
     [RelayCommand]

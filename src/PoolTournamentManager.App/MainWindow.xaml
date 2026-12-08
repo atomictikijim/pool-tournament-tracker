@@ -256,6 +256,10 @@
                     <RowDefinition Height="*" />
                     <RowDefinition Height="28" />
                 </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="340" />
+                </Grid.ColumnDefinitions>
 
                 <!-- Create/edit happen in a modal editor window; delete supports multi-select and
                      always confirms first (see MainWindow.xaml.cs). The "?" opens this tab's
@@ -270,13 +274,14 @@
                             Tag="Players" Click="HelpButton_OnClick" />
                 </DockPanel>
 
-                <DataGrid x:Name="PlayersGrid" Grid.Row="1"
+                <DataGrid x:Name="PlayersGrid" Grid.Row="1" Grid.Column="0"
                           ItemsSource="{Binding Players}"
                           SelectedItem="{Binding SelectedPlayer}"
                           SelectionMode="Extended"
                           AutoGenerateColumns="False"
                           IsReadOnly="True"
                           CanUserAddRows="False"
+                          SelectionChanged="PlayersGrid_OnSelectionChanged"
                           MouseDoubleClick="PlayersGrid_OnMouseDoubleClick">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="First Name" Binding="{Binding FirstName}" Width="120" />
@@ -290,7 +295,62 @@
                     </DataGrid.Columns>
                 </DataGrid>
 
-                <TextBlock Grid.Row="2"
+                <!-- Season history for the selected player. The numbers come from
+                     PlayerHistoryService over every event (archived ones included); the hint keeps
+                     the panel useful before a player is picked. -->
+                <Border Grid.Row="1" Grid.Column="1" Margin="12,0,0,0" Padding="10"
+                        Background="{DynamicResource CardBackgroundBrush}"
+                        BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1" CornerRadius="6">
+                    <Grid>
+                        <TextBlock Text="Select a player to see their season history."
+                                   TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Visibility="{Binding ShowPlayerHistoryHint, Converter={StaticResource BoolToVisibilityConverter}}" />
+
+                        <DockPanel Visibility="{Binding HasPlayerHistory, Converter={StaticResource BoolToVisibilityConverter}}">
+                            <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                <TextBlock Text="Season history" FontSize="11" FontWeight="Bold"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding PlayerHistory.PlayerName}" FontSize="16" FontWeight="Bold"
+                                           TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{Binding PlayerHistory.Summary}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                                <TextBlock Text="{Binding PlayerHistory.Attendance}" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondaryBrush}" />
+                                <TextBlock Text="{Binding PlayerHistory.Standing}" TextWrapping="Wrap" Margin="0,2,0,0"
+                                           FontWeight="Bold" />
+                            </StackPanel>
+
+                            <TextBlock DockPanel.Dock="Top" Text="Season standings" FontWeight="Bold" Margin="0,4,0,4" />
+                            <DataGrid DockPanel.Dock="Top" Height="130"
+                                      ItemsSource="{Binding PlayerHistory.Standings}"
+                                      AutoGenerateColumns="False" IsReadOnly="True"
+                                      CanUserAddRows="False" HeadersVisibility="Column"
+                                      SelectionMode="Single" FontSize="12">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="#" Binding="{Binding Place}" Width="34" />
+                                    <DataGridTextColumn Header="Player" Binding="{Binding Name}" Width="*" />
+                                    <DataGridTextColumn Header="Won" Binding="{Binding Wins}" Width="44" />
+                                    <DataGridTextColumn Header="Lost" Binding="{Binding Losses}" Width="44" />
+                                    <DataGridTextColumn Header="Won %" Binding="{Binding WinPercentage}" Width="56" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <TextBlock DockPanel.Dock="Top" Text="Head to head" FontWeight="Bold" Margin="0,10,0,4" />
+                            <DataGrid ItemsSource="{Binding PlayerHistory.HeadToHead}"
+                                      AutoGenerateColumns="False" IsReadOnly="True"
+                                      CanUserAddRows="False" HeadersVisibility="Column"
+                                      SelectionMode="Single" FontSize="12">
+                                <DataGrid.Columns>
+                                    <DataGridTextColumn Header="Opponent" Binding="{Binding Opponent}" Width="*" />
+                                    <DataGridTextColumn Header="Won" Binding="{Binding Wins}" Width="44" />
+                                    <DataGridTextColumn Header="Lost" Binding="{Binding Losses}" Width="44" />
+                                </DataGrid.Columns>
+                            </DataGrid>
+                        </DockPanel>
+                    </Grid>
+                </Border>
+
+                <TextBlock Grid.Row="2" Grid.ColumnSpan="2"
                            Text="{Binding StatusMessage}"
                            VerticalAlignment="Center" Margin="0,4,0,0" />
             </Grid>

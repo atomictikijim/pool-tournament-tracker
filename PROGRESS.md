@@ -5,6 +5,38 @@ the top of each section.
 
 ## Current status
 
+v0.78: **a player's record follows them from event to event.**
+
+Every result already lives in its own tournament: the standings panel ranks the field in front of
+you, and the export prints that event - but a league night asking "how has Alice done this season?"
+had no answer. The Players tab now has a **season drill-down** beside the roster: pick a player and
+the panel gives the events they entered and actually played in, their won/lost record and win rate,
+their place in the season standings, the whole standings list, and a head-to-head line against every
+opponent they have met.
+
+It reads rows that already exist - `TournamentEntrant` ties a player to an event, and each `Match`
+keeps both sides and the winner - through Core `PlayerHistoryService`. A match counts only when it is
+Completed with two sides: a bye is nobody beaten, a running match is not a result yet, and a forfeit
+counts as the win or loss the bracket gave it. An entry is not an attendance: an event counts as
+played in once the player has a match on a table there, so a roster spot for next week (or a
+withdrawal before play) is an entry without an attendance. Archived events still count - they
+happened, and archiving only hides them from the working list.
+
+The read goes through a new `ITournamentRepository.GetHistoryAsync`, which loads only entrants and
+matches (no bracket, tables or prizes) and does it **without change tracking**. The tournament open on
+the board is already tracked by the app's single DbContext, and a season read must not hand it a
+second, editable copy of every event. The panel re-reads when a player is selected and when the
+Players tab is opened again, so a result finished on the Tournament tab is never stale, and a slow
+read for an earlier selection cannot overwrite a newer one.
+
+585 tests green (280 Core, 23 Data, 282 App; 11 new), build clean with 0 warnings, version stamps
+agree at 0.78. The Players tab was rendered off-screen from the real `MainWindow` (the harness
+approach in NOTES.md) over a database with a running event, an archived event and a small finished
+league: the panel fits its 340 px column with the summary, six standings rows and the head-to-head
+grid, and with no player selected it shows "Select a player to see their season history." The real
+window was not clicked; the grid's `SelectionChanged` handler drives the panel in the app, while the
+harness set the view-model's selection directly.
+
 v0.77: **the export can say what each table actually did.**
 
 A finished match keeps the table it played on, but nothing read that back: after the event there was
@@ -2129,8 +2161,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Per-table history** (done in v0.77): an Export section listing each table's matches run,
   average match length and reopened (disputed) results, from `Match.TableId` and the new
   `Match.ReopenCount`.
-- [ ] **Cross-tournament player history** (season standings, head-to-head, attendance) as a Players-tab
-  drill-down; the data is in `TournamentEntrant` and the Match rows today.
+- [x] **Cross-tournament player history** (done in v0.78): a Players-tab season drill-down - the
+  player's attendance, record and standing, the season standings, and a head-to-head line per
+  opponent, read from `TournamentEntrant` and the Match rows without touching the open event.
 - [ ] **Lock a completed tournament** against edits until it is explicitly unlocked.
 - [ ] **Update check** against the published releases.
 - [ ] **Data-integrity check** - two unfinished matches on one table, a match whose feeder never
