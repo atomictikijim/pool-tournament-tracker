@@ -140,7 +140,10 @@ live results on a second screen.
   table with the match's number, so matches can be called by number and table. The bracket
   draws winners progression solid and every loser's path dashed, so both flows stay readable
   once a big board is fitted to the screen, and clicking a match traces its path - the matches
-  that fed it, its winner's route and its loser's drop - while the rest of the board dims.
+  that fed it, its winner's route and its loser's drop - while the rest of the board dims. A
+  **Next Up** strip under the board lists the matches ready to start in play order (the printed
+  match number on a Modified board), each with its round and picked table, so the room can be told
+  who's next without reading the bracket.
 - **Automatic backups and restore.** A timestamped copy of the database is saved before
   every startup and every ten minutes while the app is open (plus one on exit; the last
   twelve are kept), and a **Backups** button in the header takes an extra copy on demand,

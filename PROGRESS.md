@@ -5,6 +5,31 @@ the top of each section.
 
 ## Current status
 
+v0.76: **the Display tells the room who's next, not just who's on a table.**
+
+Now Playing answers "what is being played" - but a table with nothing on it just reads "Open", so
+calling the next match meant scanning the bracket on the wall. The bracket Display now carries a
+**Next Up** strip under Now Playing: the matches that are actually ready to start (both players known,
+nothing played), in the order the board plays them - the printed match number on a Modified board, the
+bracket's round-then-position order everywhere else. Each card names the players, the round, and the
+table where one has been picked ("Semifinals  ·  Table 3"), or "table to pick" until it has one,
+because a match can be ready to call before a table is assigned to it.
+
+Placeholder boxes never appear: a later round whose entrants are still TBD has no match to start, and
+the same `IsStartable` flag that gates Start on the operator's board decides the list. It follows the
+board live - a Start takes a match off, a Finish lets the next one on, a table pick updates its card -
+through the same `State.Rounds`/`State.Tables` notifications the bracket already uses. The strip caps
+at six cards with "and N more waiting", so a sixteen-player opening round doesn't push the bracket off
+the projector, and it is hidden for Ring Game and Chip Tournament, which have their own Next Up queues.
+
+562 tests green (267 Core, 19 Data, 276 App; 4 new), build clean with 0 warnings, version stamps agree
+at 0.76. The strip was rendered off-screen from the real Display window (the harness approach in
+NOTES.md): three cards beside a full 8-player bracket at 1280x800, reading "Round 1  ·  table to
+pick", with the bracket still fully visible below. The v0.73-v0.75 Tournament-tab controls were
+rendered the same way: Delete/Archive/Duplicate/Export fit on one line in the 340 px column, the event
+date row fits under them, the round sheet's Assign tables button fits the header, and the archived
+state shows Restore with Archive correctly disabled.
+
 v0.75: **next week's tournament is a copy of this week's, not a re-entry.**
 
 A weekly league sets the same tournament up every week: same format, same tables, same fee and payout
@@ -2067,8 +2092,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [x] **Duplicate a tournament as next week's setup** (done in v0.75): Duplicate copies the setup,
   money rules and roster and draws a fresh bracket or schedule - no matches, results, entry money or
   published round starts.
-- [ ] **Next Up on the bracket Display** (the Chip board already has one): the next ready matches in
-  match-number order, so the room knows who to call.
+- [x] **Next Up on the bracket Display** (done in v0.76): a strip of the matches ready to start, in
+  play (or printed match-number) order with round and picked table, capped at six with an "and N more"
+  count.
 - [ ] **Per-table history** - matches run, average duration, disputes - from `Match.TableId`, which is
   already kept after a match finishes.
 - [ ] **Cross-tournament player history** (season standings, head-to-head, attendance) as a Players-tab

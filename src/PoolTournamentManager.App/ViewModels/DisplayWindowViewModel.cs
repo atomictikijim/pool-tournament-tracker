@@ -267,6 +267,76 @@ public partial class DisplayWindowViewModel : ObservableObject
         // of that stage's boxes are still outstanding - so it is worked out here, once the board's
         // final shape (band view, unfinished-only, trace) is settled.
         RefreshLiveRound();
+
+        // The room's "who's next": a property of the same rounds, so it is re-read with every board
+        // rebuild - a start, a finish or a table pick all change it.
+        RebuildNextUp();
+    }
+
+    private const int NextUpLimit = 6;
+
+    /// <summary>
+    /// The matches ready to be called, in the order the board plays them: both players known, nothing
+    /// played, and not already on a table. On a numbered (modified) board that order is the printed
+    /// match number; every other format keeps the board's own round-then-position order. Capped at
+    /// <see cref="NextUpLimit"/> cards for the projector, with <see cref="NextUpMoreLine"/> saying how
+    /// many more are waiting.
+    /// </summary>
+    public IReadOnlyList<NextUpRowViewModel> NextUp { get; private set; } = Array.Empty<NextUpRowViewModel>();
+
+    /// <summary>How many matches are ready in total - the strip shows at most <see cref="NextUpLimit"/>.</summary>
+    public int NextUpCount { get; private set; }
+
+    public bool HasNextUp => NextUp.Count > 0;
+
+    /// <summary>"and 4 more waiting" when the board has more ready matches than the strip shows.</summary>
+    public string NextUpMoreLine { get; private set; } = string.Empty;
+
+    public bool HasNextUpMore => NextUpMoreLine.Length > 0;
+
+    private void RebuildNextUp()
+    {
+        var ready = new List<NextUpRowViewModel>();
+        if ((IsEliminationBracket || ShowFlatRounds) && State.ActiveTournament is not null)
+        {
+            foreach (var round in State.Rounds)
+            {
+                foreach (var row in round.Matches)
+                {
+                    // A placeholder box (a later round whose players haven't arrived) has no Match
+                    // to start, and IsStartable already excludes a byed or already-started match.
+                    if (row.Match is null || !row.IsStartable)
+                    {
+                        continue;
+                    }
+
+                    ready.Add(new NextUpRowViewModel(
+                        row.ApaMatchNumber,
+                        round.Title,
+                        $"{row.Player1Name} vs {row.Player2Name}",
+                        row.Match.TableId is null ? null : row.TableLabel));
+                }
+            }
+        }
+
+        // Only a numbered board has a global order to sort by; for the others the rounds are already
+        // in play order and OrderBy would be a no-op, so leave the board's order alone.
+        if (ready.Any(row => row.HasNumber))
+        {
+            ready = ready.OrderBy(row => row.Number ?? int.MaxValue).ToList();
+        }
+
+        NextUpCount = ready.Count;
+        NextUp = ready.Take(NextUpLimit).ToList();
+        NextUpMoreLine = ready.Count > NextUpLimit
+            ? $"and {ready.Count - NextUpLimit} more waiting"
+            : string.Empty;
+
+        OnPropertyChanged(nameof(NextUp));
+        OnPropertyChanged(nameof(NextUpCount));
+        OnPropertyChanged(nameof(HasNextUp));
+        OnPropertyChanged(nameof(NextUpMoreLine));
+        OnPropertyChanged(nameof(HasNextUpMore));
     }
 
     /// <summary>The official round schedule for the APA team format: one row per printed round

@@ -255,6 +255,49 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
+            <!-- Who's next: the matches that are ready to start, in the order the board plays them
+                 (the printed match number on a modified board), so the room can be told without
+                 reading the whole bracket. A card names the players, the round and the table if one
+                 is already picked, and the strip caps at six cards with "and N more waiting" - the
+                 bracket below is the full picture. Hidden for Ring Game/Chip Tournament, whose
+                 boards have their own Next Up. -->
+            <StackPanel Visibility="{Binding HasNextUp, Converter={StaticResource BoolToVisibilityConverter}}"
+                        Margin="0,14,0,0">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                    <TextBlock Text="Next Up" Foreground="{DynamicResource TextPrimaryBrush}"
+                               FontSize="20" FontWeight="Bold" />
+                    <TextBlock Text="{Binding NextUpMoreLine}" Foreground="{DynamicResource TextSecondaryBrush}"
+                               FontSize="13" VerticalAlignment="Bottom" Margin="10,0,0,4" />
+                </StackPanel>
+                <ItemsControl ItemsSource="{Binding NextUp}">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel Orientation="Horizontal" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Border Margin="0,0,12,8" Padding="12,6" CornerRadius="4" BorderThickness="1"
+                                    BorderBrush="{DynamicResource AppBorderBrush}"
+                                    Background="{DynamicResource CardBackgroundBrush}">
+                                <StackPanel>
+                                    <StackPanel Orientation="Horizontal">
+                                        <!-- The printed number, when the board has one. -->
+                                        <TextBlock Text="{Binding NumberLabel}" FontWeight="Bold" FontSize="16"
+                                                   Foreground="{DynamicResource AccentPrimaryBrush}" Margin="0,0,8,0"
+                                                   Visibility="{Binding HasNumber, Converter={StaticResource BoolToVisibilityConverter}}" />
+                                        <TextBlock Text="{Binding Description}" FontSize="16" FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    </StackPanel>
+                                    <TextBlock Text="{Binding Detail}" FontSize="13" Margin="0,2,0,0"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+
             <!-- Zoom: scales the bracket tree OR the round-robin round columns below via a
                  LayoutTransform (whichever is showing). The mouse wheel over that content does the
                  same thing, and a drag pans it (see Services/BracketPanZoom). Shown for

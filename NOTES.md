@@ -3,6 +3,30 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-08 — "Next up" is the ready match, not the next box
+
+**Issue:** the Display's Now Playing board answers what is on a table; a table with nothing on it just
+reads "Open". Calling the next match therefore meant reading the bracket on the wall - worst on a
+sixteen-player board, exactly when the room is waiting.
+
+**Fix:** `DisplayWindowViewModel.RebuildNextUp` walks `State.Rounds` in board order and keeps the rows
+where `Match is not null && IsStartable` - the same flag the operator's Start button uses, so a
+placeholder box for a later round (no match to start) and a byed match stay off the list by
+construction. On a numbered (modified) board the list is then sorted by `ApaMatchNumber`, because that
+is what the room calls it by; the other formats keep board order (their numbers are null, so the sort
+would be a no-op, and it is skipped). It is rebuilt from `RebuildBracket`, so every start, finish and
+table pick re-reads it through the existing `State.Rounds`/`State.Tables` notifications - no second
+timer to keep in step.
+
+**Cap:** six cards with a computed "and N more waiting". The Display is a projector: the bracket below
+is the complete picture, and a long list would push it off the screen.
+
+**Rendering check:** the harness from the 2026-07-06 entry still works for a new section - real
+`MainWindow`/`DisplayWindow` + view models over a scratch SQLite database, window shown off-screen at
+`Left = -20000`, captured with `RenderTargetBitmap`. It caught nothing this time, but the Display's
+stacked panels (live round, pace, schedule, Now Playing, Next Up) are exactly the layout where the
+bracket can get squeezed, so it is worth looking rather than trusting the arithmetic.
+
 ## 2026-12-08 — A duplicate copies the setup, not the night
 
 **Issue:** every weekly league re-enters the same tournament, and the tempting shortcut - a deep clone

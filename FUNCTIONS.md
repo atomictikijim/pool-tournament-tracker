@@ -966,6 +966,14 @@ needed:
   match's bracket number ("Match 12") above the players in Modified Single Elimination,
   so a match can be called by number and table together; formats with no numbered board
   just show the table and the players. A free table reads "Open".
+- A **Next Up** list under that board: the matches that are ready to start (both players
+  known, nothing played), in the order the board plays them - the printed match number on a
+  Modified board, the bracket's own round order everywhere else. Each card names the
+  players, the round, and the table when one is already picked
+  ("Semifinals  ·  Table 3"), or **table to pick** until it has one, so the room can be
+  called without reading the whole bracket. It shows six cards and then says how many more
+  are waiting, and it is hidden for Ring Game and Chip Tournament, whose boards have their
+  own Next Up queue.
 - The live bracket (for elimination formats), Standings (Round Robin), rotation and
   money board (Ring Game), or table board, Next Up queue, and standings board (Chip
   Tournament) — completed matches' winners are highlighted. The bracket is the same
