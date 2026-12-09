@@ -332,6 +332,31 @@ public partial class MainWindow : Window
         _viewModel.SelectedTabIndex = 3;
     }
 
+    /// <summary>Opens the selected tournament's money for editing - entry fee, host cut and paid
+    /// places, at any status (see CanEditTournamentMoney). Saving writes the money alone, so a
+    /// running or finished event keeps its bracket and every result.</summary>
+    private async void MoneyButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var editor = await _viewModel.Tournament.BeginMoneyEditAsync();
+        if (editor is null)
+        {
+            _viewModel.StatusMessage = "Pick a tournament to change its entry fee and prizes.";
+            return;
+        }
+
+        var window = new TournamentMoneyWindow(editor, _themeService) { Owner = this };
+        if (window.ShowDialog() != true)
+        {
+            return;
+        }
+
+        var saved = await _viewModel.Tournament.SaveMoneySettingsAsync(editor);
+        if (saved is not null)
+        {
+            _viewModel.StatusMessage = saved;
+        }
+    }
+
     // ----- Contextual help: each tab's "?" button opens a modal guide for that tab -----
 
     /// <summary>Opens the contextual help modal for the tab whose "?" button was clicked. The topic

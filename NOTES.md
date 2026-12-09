@@ -3,6 +3,34 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — the money can change after the start; the board cannot
+
+**Why a second window:** the settings form's save is a clear-and-rebuild (`ClearTournamentContent`
+then `PopulateTournamentContent`) on purpose, so an edit redraws the bracket from the form. That is
+exactly what a running event cannot have, so the money gets its own small path that writes three
+values and nothing else. The event-date box already set this precedent.
+
+**Places are replaced, not edited:** the number of paid places can go down, so every old
+`TournamentPrizePlace` is tracked removed and the new set tracked added - the `TrackNew` /
+`TrackRemoved` pair the form uses, because the parent is already tracked and EF cannot infer that a
+child added to a navigation collection is new (see the add-migration skill).
+
+**Prize places were never read back from the database:** `GetByIdAsync` loaded entrants, tables,
+matches, the bracket, ring and chip detail but not `PrizePlaces`. The money window would have opened
+with an empty list and the first save would have deleted the saved places, so the include is added -
+which also means the payout panel now reads them after a restart.
+
+**"Already paid" is a warning, not a flag:** the app records entry fees in hand
+(`TournamentEntrant.EntryFeePaid`) but not a prize that has been handed out, so a *place* cannot be
+marked paid. The window warns from what it can see - the event is Completed, so its places were
+decided and may have been paid, or fees are already ticked - instead of pretending to know more. A
+per-place paid tick would need a new column; it is not in this change.
+
+**Test shape:** App tests use a real SQLite file: the preview numbers, a fee/host/places change on a
+running event read back from a second context with the entrants, matches and bracket unchanged, the
+replaced places, the two warnings, the 100% rule and the refused values, and the ring-game and locked
+rows that do not offer the button.
+
 ## 2026-12-09 — merging two roster rows cannot rebuild a result
 
 **The safe way to merge:** a match points at `TournamentEntrant.Id`, not at `Player.Id` (the two

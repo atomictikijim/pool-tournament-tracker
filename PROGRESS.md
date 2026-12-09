@@ -5,6 +5,34 @@ the top of each section.
 
 ## Current status
 
+v0.86: **a running tournament's money can be corrected.**
+
+The entry fee, the host's cut and the paid places were frozen the moment a match started, because
+Edit Tournament rebuilds a tournament from the form and would throw away the field and every result.
+A late entry, a fee agreed at the door or a printed hand-out often needs them changed after play has
+begun.
+
+**Money...** beside Edit Tournament on the Tournament tab opens them in their own window, at any
+status - Not Started, In Progress or Completed. It writes the fee, the host's cut and the places
+alone: the entrants, the tables, the bracket, the published round starts and every score stay exactly
+where they are. The Prize Payouts panel and the roster's collected line re-read straight after the
+save.
+
+The window warns before the save when money may already have moved. A finished event names the
+places that may already have been paid out and says money already handed out is not adjusted, and
+entry fees already ticked as paid are named too - they stay on each entrant, and only what is still
+to collect follows the new fee.
+
+The offer follows the format: Ring Game keeps its money in its own buy-in ledger and Modified Single
+Elimination is a no-prize qualifier, so neither shows the button, and a locked tournament hides it.
+The tests cover the preview, a change after the start with the entrants, matches and bracket left in
+place, the replaced places, both warnings, the 100% rule, the refused values, and the formats and the
+lock that do not offer it.
+
+One read was missing: `TournamentRepository.GetByIdAsync` never loaded a tournament's prize places,
+so they are now included - the money window starts from the saved places, and the payout panel reads
+them after a restart too.
+
 v0.85: **two rows for one player can be joined.**
 
 The roster allowed two "John Smith" rows, and nothing joined them. A player entered under two rows

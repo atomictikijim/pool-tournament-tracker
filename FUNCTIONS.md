@@ -373,6 +373,28 @@ scratch, exactly as if you'd created it fresh, but keeps it as the same tourname
 tab automatically. Once any match has started, editing is no longer offered, since
 the field is locked in for the rest of the event.
 
+### Changing the money after the start
+
+**Money...** on the Tournament tab opens the entry fee, the host's cut and the paid places in their
+own window, and it stays available at every status - including while the tournament is running and
+after it has finished. It is the one part of the setup that is not frozen at the first match, because
+a late entry or a hand-out often corrects it.
+
+Saving writes only those three values. The entrants, the tables, the bracket, the published round
+starts, the scores and the recorded results are not touched, so the event keeps being played exactly
+as it was. The window shows the total entry fees, the host's cut and the prize pool as you type, and
+the Prize Payouts panel and the Entries & entry fees header re-read the moment you save.
+
+The window asks you to look again before you save when money may already have moved:
+
+- A **finished** event names the places that may already have been paid out, and says that money
+  already handed out is not adjusted by the change.
+- Entry fees **already ticked as paid** are named too. They stay on each entrant; the new fee changes
+  only what is still to collect.
+
+Ring Game (its own buy-in ledger) and Modified Single Elimination (no prize pool) do not offer the
+button, and a locked tournament hides it - unlock it first.
+
 ### Publishing the live round's start
 
 The live-round panel above the bracket carries its own **Round start** box, so a round's

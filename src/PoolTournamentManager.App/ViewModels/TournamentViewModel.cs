@@ -185,6 +185,21 @@ public partial class TournamentViewModel : ObservableObject
     /// button. An archived event is out of the working list; restore it first.</summary>
     public bool CanEditSelectedTournament => SelectedTournamentSummary is { IsArchived: false, Status: TournamentStatus.NotStarted };
 
+    /// <summary>
+    /// True when the selected tournament's money can be changed - at any status, because an entry fee,
+    /// the host's cut and the paid places are often corrected while the event runs or after it has
+    /// finished. Not while it is archived or locked, and only for the formats that charge a fee. This
+    /// path writes the money alone (see <see cref="SaveMoneySettingsAsync"/>), so the field, the
+    /// tables and every result stay exactly as they are.
+    /// </summary>
+    public bool CanEditTournamentMoney => SelectedTournamentSummary is { IsArchived: false, IsLocked: false } selected
+        && FormatHasEntryFee(selected.Format);
+
+    /// <summary>Ring Game keeps its money in its own buy-in ledger and Modified Single Elimination is a
+    /// no-prize qualifier, so neither has an entry fee and paid places to edit.</summary>
+    public static bool FormatHasEntryFee(TournamentFormat format) =>
+        format is not (TournamentFormat.RingGame or TournamentFormat.ModifiedSingleElimination);
+
     /// <summary>Gates the Archive button: something is selected and it isn't already put away.</summary>
     public bool CanArchiveSelectedTournament => SelectedTournamentSummary is { IsArchived: false };
 
@@ -1263,6 +1278,7 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(CanEditSelectedTournament));
+        OnPropertyChanged(nameof(CanEditTournamentMoney));
         OnPropertyChanged(nameof(CanArchiveSelectedTournament));
         OnPropertyChanged(nameof(CanRestoreSelectedTournament));
         _ = SelectTournamentAsync(value?.Id);
@@ -1321,6 +1337,73 @@ public partial class TournamentViewModel : ObservableObject
         StatusMessage = eventDate is { } date
             ? $"Event date set to {date.ToString("D", CultureInfo.CurrentCulture)} - the export will print it."
             : "Event date cleared - the export will print the creation date and say it wasn't recorded.";
+    }
+
+    /// <summary>
+    /// Opens the selected tournament's money for editing (see <see cref="CanEditTournamentMoney"/>).
+    /// The tournament is read in full first, so its prize places are the saved ones rather than
+    /// whatever a list row happens to hold - a save from an empty list would wipe them.
+    /// </summary>
+    public async Task<TournamentMoneyViewModel?> BeginMoneyEditAsync()
+    {
+        var selected = SelectedTournamentSummary ?? State.ActiveTournament;
+        if (selected is null)
+        {
+            return null;
+        }
+
+        var tournament = await _tournamentRepository.GetByIdAsync(selected.Id);
+        return tournament is null ? null : new TournamentMoneyViewModel(tournament);
+    }
+
+    /// <summary>
+    /// Writes the entry fee, the host's cut and the paid places of an existing tournament - at any
+    /// status, and without the settings form's clear-and-rebuild. Only these money values change: the
+    /// entrants, tables, bracket, schedule and every result are left alone. Returns the status line,
+    /// or null when the typed money was refused.
+    /// </summary>
+    public async Task<string?> SaveMoneySettingsAsync(TournamentMoneyViewModel editor)
+    {
+        if (editor.Error is { } error)
+        {
+            StatusMessage = error;
+            return null;
+        }
+
+        var tournament = editor.Tournament;
+        tournament.EntryFee = editor.EntryFee;
+        tournament.HostFeePercentage = editor.HostFeePercentage;
+
+        // The places are replaced, not edited row by row: a place can disappear (fewer paid places),
+        // so the old rows go and the new set is written - tracked explicitly, because the parent is
+        // already tracked and EF can't infer that a child added to its collection is new.
+        foreach (var place in tournament.PrizePlaces.ToList())
+        {
+            _tournamentRepository.TrackRemoved(place);
+        }
+        tournament.PrizePlaces.Clear();
+        foreach (var place in editor.BuildPrizePlaces())
+        {
+            tournament.PrizePlaces.Add(place);
+            _tournamentRepository.TrackNew(place);
+        }
+
+        await _tournamentRepository.SaveChangesAsync();
+
+        // The board reads the pot, the payout rows and the roster's collected line straight off the
+        // tournament, so they are re-read here. Nothing about the rounds changed, so no bracket work.
+        State.RefreshMoneySummary();
+        RefreshTournamentLifecycleFlags();
+
+        var message = editor.PayoutPlaceCount == 0
+            ? $"Saved the money for '{tournament.Name}': {editor.EntryFee:C0} an entrant, "
+                + $"{editor.HostFeePercentage:0.##}% host cut, no prize places."
+            : $"Saved the money for '{tournament.Name}': {editor.EntryFee:C0} an entrant, "
+                + $"{editor.HostFeePercentage:0.##}% host cut, {editor.PayoutPlaceCount} paid "
+                + $"{(editor.PayoutPlaceCount == 1 ? "place" : "places")}.";
+
+        StatusMessage = message;
+        return message;
     }
 
     /// <summary>True when the active tournament's entrants are Teams, for the post-creation "Add" picker.</summary>
@@ -1405,6 +1488,7 @@ public partial class TournamentViewModel : ObservableObject
         OnPropertyChanged(nameof(CanChangeActiveTournament));
 
                 OnPropertyChanged(nameof(CanEditSelectedTournament));
+        OnPropertyChanged(nameof(CanEditTournamentMoney));
         OnPropertyChanged(nameof(CanArchiveSelectedTournament));
         OnPropertyChanged(nameof(CanRestoreSelectedTournament));
 

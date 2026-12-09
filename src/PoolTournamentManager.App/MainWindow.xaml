@@ -506,6 +506,13 @@
                             <Button Content="Edit Tournament" Padding="8,4" Margin="8,0,0,0"
                                     Click="EditTournamentButton_OnClick"
                                     Visibility="{Binding CanEditSelectedTournament, Converter={StaticResource BoolToVisibilityConverter}}" />
+                            <!-- The money alone: entry fee, host cut and paid places, at any status and
+                                 even after the event has finished. Unlike Edit Tournament it never
+                                 rebuilds the entrants, the tables or the bracket (CanEditTournamentMoney). -->
+                            <Button Content="Money..." Padding="8,4" Margin="8,0,0,0"
+                                    Click="MoneyButton_OnClick"
+                                    Visibility="{Binding CanEditTournamentMoney, Converter={StaticResource BoolToVisibilityConverter}}"
+                                    ToolTip="Change the entry fee, the host's cut and the paid places - while the event runs or after it finishes - without touching the bracket or the results" />
                             <!-- Final results, standings and the round table sheet as a printable page or CSV. -->
                             <Button Content="Export..." Padding="8,4" Margin="8,0,0,0"
                                     Click="ExportButton_OnClick"

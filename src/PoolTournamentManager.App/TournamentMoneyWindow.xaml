@@ -1,0 +1,76 @@
+<Window x:Class="PoolTournamentManager.App.TournamentMoneyWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Tournament money"
+        Width="470" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        Icon="Assets/Logo.png"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <!-- The entry fee, the host's cut and the paid places of a tournament that is already running or
+         has finished. Saving writes only these values - the bracket, the field and the format are not
+         touched (see TournamentViewModel.SaveMoneySettingsAsync). -->
+    <StackPanel Margin="16">
+        <TextBlock Text="{Binding TournamentName, StringFormat='Money - {0}'}"
+                   FontWeight="Bold" FontSize="16" TextWrapping="Wrap" />
+        <TextBlock Text="Change the entry fee, the host's cut and the paid places while the event is running or after it has finished. The entrants, tables, bracket and every result stay as they are."
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Margin="0,4,0,14" />
+
+        <TextBlock Text="Entry fee per entrant" />
+        <TextBox Text="{Binding EntryFee, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
+
+        <TextBlock Text="Tournament host fee (%)" />
+        <TextBox Text="{Binding HostFeePercentage, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
+
+        <TextBlock Text="Number of payout places" />
+        <TextBox Text="{Binding PayoutPlaceCount, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
+
+        <ItemsControl ItemsSource="{Binding Places}" Margin="0,0,0,4">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                        <TextBlock Text="{Binding PlaceLabel}" Width="90" VerticalAlignment="Center" />
+                        <TextBox Text="{Binding Percentage, UpdateSourceTrigger=PropertyChanged}" Width="60" />
+                        <TextBlock Text="%" VerticalAlignment="Center" Margin="4,0,0,0" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <TextBlock Text="{Binding Summary}" Margin="0,8,0,0" FontWeight="SemiBold" TextWrapping="Wrap" />
+        <TextBlock Text="Prizes are paid in whole dollars: any dollars left over from rounding go to the highest places, and leftover cents stay with the host."
+                   TextWrapping="Wrap" FontSize="11"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Margin="0,4,0,0" />
+
+        <Border Margin="0,10,0,0" Padding="8"
+                Background="{DynamicResource CardBackgroundBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
+                Visibility="{Binding HasWarning, Converter={StaticResource BoolToVisibilityConverter}}">
+            <StackPanel>
+                <TextBlock Text="Check this before you save" FontWeight="Bold" FontSize="11" />
+                <TextBlock Text="{Binding WarningText}" TextWrapping="Wrap" Margin="0,2,0,0" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock Text="{Binding Error}" TextWrapping="Wrap" Margin="0,10,0,0"
+                   Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock.Style>
+                <Style TargetType="TextBlock">
+                    <Setter Property="Foreground" Value="Red" />
+                </Style>
+            </TextBlock.Style>
+        </TextBlock>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Save money" Click="Save_Click" IsDefault="True" MinWidth="110" Padding="8,4" Margin="0,0,8,0"
+                    IsEnabled="{Binding CanSave}" />
+            <Button Content="Cancel" Click="Cancel_Click" IsCancel="True" MinWidth="90" Padding="8,4" />
+        </StackPanel>
+    </StackPanel>
+</Window>
