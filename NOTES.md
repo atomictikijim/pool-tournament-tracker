@@ -3,6 +3,23 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — the paid note collapses when the place is not paid
+
+**The symptom:** `PrizePaymentRowViewModel.PaidDisplay` is empty until the place is ticked, but the
+`TextBlock` that shows it was always in the row, so each unticked place reserved one line of blank
+space. The list looked unevenly spaced: gaps under the unticked places, and a real note only under
+the ticked one.
+
+**The fix:** the row's note now binds `Visibility` through `NonEmptyToVisibilityConverter` on
+`PaidDisplay`, so it collapses while the place is unpaid and comes back the moment the tick writes
+the payment. No view-model change was needed - `PaidDisplay` already goes empty on an untick and
+raises `OnPropertyChanged`.
+
+**How it was checked:** the off-screen render harness (see the entry of the same date) rendered the
+window at its opening size, light ticked, light unticked and dark ticked. The unticked list is now
+three even rows with no gaps; the ticked row keeps its note. Window height fell from 731 to 700 with
+one place paid and from 728 to 681 with none.
+
 ## 2026-12-09 — a paid prize is recorded on the person, not the place
 
 **Why the entrant:** `TournamentPrizePlace` rows are configuration and are replaced on every money

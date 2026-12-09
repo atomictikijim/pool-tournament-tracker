@@ -5,6 +5,12 @@ the top of each section.
 
 ## Current status
 
+v0.87.1: **an unpaid prize row keeps no blank line.** Every row on the **Money...** paid list reserved
+a line for the "1st place (Ann Lee, $24), paid 12/9/2026" note, so the unticked places had a gap
+under them and the list read as unevenly spaced. The note collapses when it has nothing to say, so a
+row is one line until it is ticked. No rule changed: the amount, the tick and the warning are the
+same, and the window is 31 pixels shorter with one place paid.
+
 v0.87: **a prize place can be recorded as paid.**
 
 v0.86's money window only warned when the whole event had finished, because the app kept no record of

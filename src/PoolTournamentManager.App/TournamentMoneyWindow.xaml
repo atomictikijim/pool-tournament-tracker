@@ -75,8 +75,10 @@
                                        Margin="0,0,8,0" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="3" Text="{Binding AmountDisplay}" VerticalAlignment="Center" />
                         </Grid>
+                        <!-- Only a paid place has a note, so an unpaid row keeps no blank line under it. -->
                         <TextBlock Text="{Binding PaidDisplay}" FontSize="11" Margin="24,1,0,0"
-                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Visibility="{Binding PaidDisplay, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
                     </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>
