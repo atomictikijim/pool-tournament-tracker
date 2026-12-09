@@ -392,7 +392,10 @@ window then show that row as "(paid)".
 
 Untick a place to take the tick back. The record stays: the amount, the day it was paid and the day
 the tick was cleared are kept on the person, and the note under the row says "tick cleared". A
-mis-click therefore cannot erase a hand-out. Ticking the place again records a fresh payment. The
+mis-click therefore cannot erase a hand-out. Ticking the place again records a fresh payment. When a
+fee or place change makes the place worth a different amount than the one on record, the row also
+shows both - "recorded $24, now $30" - so a shortfall is visible without reading the note. The
+difference is not paid by itself: the record only says what was given. The
 window's warning names a taken-back record as well, so it is not lost before you save. A Round Robin or Chip
 Tournament lists its places as soon as its standings exist; an elimination bracket lists them once its
 final has been played, because until then there is no finishing order to pay.

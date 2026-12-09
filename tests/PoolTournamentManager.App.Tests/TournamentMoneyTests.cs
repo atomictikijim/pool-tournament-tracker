@@ -422,6 +422,39 @@ public class TournamentMoneyTests : IDisposable
     }
 
     [Fact]
+    public async Task AFeeChangeShowsTheRecordedAmountBesideTheNewAmount()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var first = editor!.Payments[0];
+        Assert.Equal(string.Empty, first.RecordedAmountDisplay);   // nothing recorded yet
+
+        first.IsPaid = true;
+        await editor.PaymentSave;
+        Assert.Equal(string.Empty, first.RecordedAmountDisplay);   // recorded and owing agree
+
+        // A bigger fee raises every place; the money already handed over stays where it was.
+        editor.EntryFee = 20m;
+        await viewModel.SaveMoneySettingsAsync(editor);
+
+        // The row shows what the place pays now, and the short line names what was really paid, so
+        // the shortfall reads without looking through the paid note.
+        Assert.Equal(48m, editor.Payments[0].Amount);
+        Assert.Equal(24m, editor.Payments[0].RecordedAmount);
+        Assert.True(editor.Payments[0].AmountDiffers);
+        Assert.Equal(
+            $"recorded {24m:C0}, now {48m:C0}",
+            editor.Payments[0].RecordedAmountDisplay);
+        Assert.Equal(string.Empty, editor.Payments[1].RecordedAmountDisplay);   // no record, no line
+    }
+
+    [Fact]
     public void AnEliminationBracketHasNoPaidPlacesUntilItsFinalIsPlayed()
     {
         using var ctx = NewContext();

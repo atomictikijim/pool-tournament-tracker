@@ -79,6 +79,11 @@
                         <TextBlock Text="{Binding PaidDisplay}" FontSize="11" Margin="24,1,0,0"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    Visibility="{Binding PaidDisplay, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
+                        <!-- A fee change moves what this place pays but not what was handed over, so a
+                             row whose two amounts differ names both in one short line. -->
+                        <TextBlock Text="{Binding RecordedAmountDisplay}" FontSize="11" Margin="24,1,0,0"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Visibility="{Binding RecordedAmountDisplay, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
                     </StackPanel>
                 </DataTemplate>
             </ItemsControl.ItemTemplate>

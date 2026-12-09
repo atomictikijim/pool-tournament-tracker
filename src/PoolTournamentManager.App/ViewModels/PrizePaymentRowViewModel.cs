@@ -71,6 +71,8 @@ public class PrizePaymentRowViewModel : ObservableObject
             OnPropertyChanged();
             OnPropertyChanged(nameof(HasRecord));
             OnPropertyChanged(nameof(PaidDisplay));
+            OnPropertyChanged(nameof(AmountDiffers));
+            OnPropertyChanged(nameof(RecordedAmountDisplay));
             PaidChanged?.Invoke(this, EventArgs.Empty);
         }
     }
@@ -95,6 +97,21 @@ public class PrizePaymentRowViewModel : ObservableObject
             return IsPaid ? record : $"{record} - tick cleared {ClearedOnDisplay}";
         }
     }
+
+    /// <summary>What was really handed over, which stays on the person when the money changes.</summary>
+    public decimal RecordedAmount => Entrant.PrizePaid;
+
+    /// <summary>True when a record exists and the place pays a different amount now.</summary>
+    public bool AmountDiffers => HasRecord && Entrant.PrizePaid != Amount;
+
+    /// <summary>
+    /// "recorded $24, now $30" when a fee or place change moved the amount after the money was handed
+    /// over, so the shortfall reads at a glance; empty while the two amounts agree or nothing was
+    /// recorded. The difference is not paid by itself - the record only says what was given.
+    /// </summary>
+    public string RecordedAmountDisplay => AmountDiffers
+        ? $"recorded {Entrant.PrizePaid:C0}, now {AmountDisplay}"
+        : string.Empty;
 
     /// <summary>The day the money was recorded as handed over, in the local date format.</summary>
     public string PaidOnDisplay => Entrant.PrizePaidAtUtc is { } paidAt

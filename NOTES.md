@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — the shortfall reads on the row, not only in the note
+
+**The gap:** after v0.88 a place kept its recorded amount, and a fee change moved the amount it pays.
+The row's right-hand figure showed the new amount and the note under it showed the old one, so the
+director had to compare two lines to see that a place is now short. The payout was not wrong - the
+record is the hand-out - but the difference was easy to miss.
+
+**One derived line:** `PrizePaymentRowViewModel.RecordedAmountDisplay` is
+`recorded $24, now $30` while `Entrant.PrizePaid` differs from the amount the place pays now, and
+empty while they agree or nothing was recorded. It reads the same two values the note does, so there
+is no second source of truth: `HasRecord` (any record, including one taken back) decides whether a
+line can exist, and the amounts decide whether it does.
+
+**Where it sits:** under the paid note in the row, gated through `NonEmptyToVisibilityConverter`, so
+an agreed row keeps its one line and the list keeps its spacing. A taken-back record shows the line
+too: the amount really was given, and a fee change still leaves it short.
+
+**Rebuild, not events:** `Amount` is fixed per row, so the window re-reads the whole list after a
+save (`RefreshPayments`) - exactly the path the v0.88 warning already used. A tick or untick raises
+the property, because recording the current amount is what makes the two figures agree again.
+
 ## 2026-12-09 — taking a tick back keeps the record
 
 **Why not just clear it:** the tick is the only proof that money changed hands. Clearing the amount

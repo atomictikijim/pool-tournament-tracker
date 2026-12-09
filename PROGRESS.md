@@ -5,6 +5,21 @@ the top of each section.
 
 ## Current status
 
+v0.89: **a paid row shows what was handed over beside what it pays now.**
+
+v0.88 kept the record when a tick was taken back, so a place could hold an amount that no longer
+matched what it pays. A fee or place change moves every place's amount but never the money already
+handed out, and the only sign of the gap was the old figure inside the "paid 12/9/2026" note.
+
+A row whose record and current amount differ now says both in one short line under the note:
+"recorded $24, now $30". The row itself still shows what the place pays now, so the pay table sees
+the shortfall without reading the note, and the line disappears while the two amounts agree. The
+difference is not paid by itself - the line only names it.
+
+The line is rebuilt with the paid list after a save, and a tick or untick refreshes it at once. The
+test pays 1st ($24 of a $40 pool), raises the fee so the place pays $48, and checks the line reads
+"recorded $24, now $48" while an unrecorded place keeps no line.
+
 v0.88: **a taken-back tick keeps its record.**
 
 v0.87 let a place be ticked as paid, but unticking it cleared the amount and the date, so one
