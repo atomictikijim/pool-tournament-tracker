@@ -82,7 +82,9 @@ live results on a second screen.
   every result stay where they are. A **Paid** tick on each place records that its prize has been
   handed over (saved at once), and the window's warning then names those places and the money already
   paid; a finished event with nothing recorded is warned about too, as are entry fees already taken.
-  The Prize Payouts panel and the Display window mark a settled row with "(paid)".
+  Taking a tick back keeps the record - the amount, the day it was paid and the day the tick was
+  cleared - so a mis-click cannot erase a hand-out, and the warning names it as taken back. The Prize
+  Payouts panel and the Display window mark a settled row with "(paid)".
 - **Export and print.** **Export...** on the Tournament tab writes the final results, the
   standings, the round table sheet and the per-table history out as one printable HTML page
   (open it and Ctrl+P) or as one CSV per section for a spreadsheet. Table history gives each

@@ -37,6 +37,19 @@ public class TournamentEntrant
     /// <summary>When the prize was recorded as paid (UTC). Null while nothing has been paid.</summary>
     public DateTime? PrizePaidAtUtc { get; set; }
 
+    /// <summary>
+    /// When the recorded prize payment was taken back (UTC). Null while the record stands. The amount
+    /// and the date stay on the entrant, so taking a tick back never erases the fact that money
+    /// changed hands - it only says the record was withdrawn.
+    /// </summary>
+    public DateTime? PrizePaidClearedAtUtc { get; set; }
+
+    /// <summary>
+    /// True while the recorded prize payment stands: money is on the entrant and nobody has taken the
+    /// record back. This is what the board's "(paid)" note and the money window's tick read.
+    /// </summary>
+    public bool IsPrizePaid => PrizePaid > 0m && PrizePaidClearedAtUtc is null;
+
     /// <summary>Double elimination only: true when this entrant is currently on the waitlist rather
     /// than in the playing bracket. The bracket always runs at a power of two, so any entrants above
     /// the largest power of two that fits sit here (the lowest seeds) until enough more join to reach

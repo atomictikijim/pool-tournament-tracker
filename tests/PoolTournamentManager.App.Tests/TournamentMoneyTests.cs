@@ -286,7 +286,7 @@ public class TournamentMoneyTests : IDisposable
     }
 
     [Fact]
-    public async Task UntickingAPrizePayment_ClearsTheRecord()
+    public async Task UntickingAPrizePayment_KeepsTheRecordAndMarksItTakenBack()
     {
         using var ctx = NewContext();
         var tournament = NewRoundRobinTournament(ctx);
@@ -301,18 +301,98 @@ public class TournamentMoneyTests : IDisposable
         second.IsPaid = true;
         await editor.PaymentSave;
         Assert.True(second.IsPaid);
+        var paidAmount = second.Entrant.PrizePaid;
+        var paidAt = second.Entrant.PrizePaidAtUtc;
 
         second.IsPaid = false;
         await editor.PaymentSave;
 
+        // The tick is off, but the hand-out stays on the record: the amount, the day it was paid and
+        // the day the tick was taken back. A mis-click cannot erase money that really moved.
         Assert.False(second.IsPaid);
-        Assert.Equal(0m, second.Entrant.PrizePaid);
-        Assert.Null(second.Entrant.PrizePaidAtUtc);
+        Assert.True(second.HasRecord);
+        Assert.Equal(paidAmount, second.Entrant.PrizePaid);
+        Assert.Equal(paidAt, second.Entrant.PrizePaidAtUtc);
+        Assert.NotNull(second.Entrant.PrizePaidClearedAtUtc);
+        Assert.Contains("tick cleared", second.PaidDisplay);
+        Assert.Contains("marked as not paid", editor.PaymentStatus);
+        Assert.Contains("is kept", editor.PaymentStatus);
         Assert.DoesNotContain("Recorded as paid", editor.WarningText);
+        Assert.Contains("Taken back", editor.WarningText);
+        Assert.Contains("2nd place", editor.WarningText);
 
         using var verify = NewContext();
-        Assert.Equal(0m, verify.TournamentEntrants.Single(e => e.Id == second.Entrant.Id).PrizePaid);
+        var stored = verify.TournamentEntrants.Single(e => e.Id == second.Entrant.Id);
+        Assert.Equal(paidAmount, stored.PrizePaid);
+        Assert.NotNull(stored.PrizePaidAtUtc);
+        Assert.NotNull(stored.PrizePaidClearedAtUtc);
+        Assert.False(stored.IsPrizePaid);
     }
+
+    [Fact]
+    public async Task TickingAgainAfterATakenBackRecord_RecordsAFreshPayment()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var first = editor!.Payments[0];
+
+        first.IsPaid = true;
+        await editor.PaymentSave;
+        first.IsPaid = false;
+        await editor.PaymentSave;
+        Assert.NotNull(first.Entrant.PrizePaidClearedAtUtc);
+
+        first.IsPaid = true;
+        await editor.PaymentSave;
+
+        // A fresh tick is a fresh hand-out: the record stands again and the taken-back mark is gone.
+        Assert.True(first.IsPaid);
+        Assert.Null(first.Entrant.PrizePaidClearedAtUtc);
+        Assert.Equal(first.Amount, first.Entrant.PrizePaid);
+        Assert.DoesNotContain("tick cleared", first.PaidDisplay);
+        Assert.Contains("Recorded as paid", editor.WarningText);
+        Assert.DoesNotContain("Taken back", editor.WarningText);
+    }
+
+    [Fact]
+    public async Task ATakenBackRecord_IsNotShownAsPaidOnTheBoard()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var first = editor!.Payments[0];
+
+        first.IsPaid = true;
+        await editor.PaymentSave;
+        Assert.Contains(
+            "(paid)",
+            BoardRows(tournament).Single(r => r.EntrantName == first.EntrantName).Payout);
+
+        first.IsPaid = false;
+        await editor.PaymentSave;
+
+        // The board reads the record's state, not the amount alone: a taken-back tick is not "(paid)".
+        Assert.DoesNotContain(
+            "(paid)",
+            BoardRows(tournament).Single(r => r.EntrantName == first.EntrantName).Payout);
+    }
+
+    /// <summary>The shared Prize Payouts rows the board and the Display window show.</summary>
+    private static List<PrizePayoutRowViewModel> BoardRows(Tournament tournament) =>
+        PrizePayoutService.ComputePayouts(tournament)
+            .Select(row => new PrizePayoutRowViewModel(row))
+            .ToList();
 
     [Fact]
     public async Task APaidPlaceIsStillNamed_AfterTheFeeAndThePlacesChange()

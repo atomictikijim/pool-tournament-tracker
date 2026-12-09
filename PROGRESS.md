@@ -5,6 +5,19 @@ the top of each section.
 
 ## Current status
 
+v0.88: **a taken-back tick keeps its record.**
+
+v0.87 let a place be ticked as paid, but unticking it cleared the amount and the date, so one
+mis-click erased the proof that money had changed hands. Unticking now keeps the record: the amount,
+the day it was paid and the day the tick was cleared stay on the entrant
+(`PrizePaidClearedAtUtc`, migration `AddPrizePaidClearedToEntrant`), and the note under the row reads
+"1st place (Ann Lee, $24), paid 12/9/2026 - tick cleared 12/9/2026".
+
+The board and the Display window read the record's state (`TournamentEntrant.IsPrizePaid`), so a
+taken-back tick is not "(paid)". The window's warning names taken-back places on their own line, and
+ticking the place again records a fresh payment. The tests cover the kept record, the fresh tick, and
+the board row that stops saying "(paid)".
+
 v0.87.1: **an unpaid prize row keeps no blank line.** Every row on the **Money...** paid list reserved
 a line for the "1st place (Ann Lee, $24), paid 12/9/2026" note, so the unticked places had a gap
 under them and the list read as unevenly spaced. The note collapses when it has nothing to say, so a

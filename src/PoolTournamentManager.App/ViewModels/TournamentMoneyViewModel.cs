@@ -178,7 +178,17 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
                 lines.Add($"Recorded as paid: {JoinAnd(paid)}. "
                     + "Saving changes what a place is worth; money already handed out is not adjusted.");
             }
-            else if (_tournament.Status == TournamentStatus.Completed && PayoutPlaceCount > 0)
+
+            // A tick that was taken back keeps its record, so the hand-out is named here too - the
+            // director can see that money moved even though the place no longer counts as paid.
+            var takenBack = Payments.Where(p => p.HasRecord && !p.IsPaid).Select(p => p.PaidDisplay).ToList();
+            if (takenBack.Count > 0)
+            {
+                lines.Add($"Taken back: {JoinAnd(takenBack)}. The record is kept, so the hand-out is not lost.");
+            }
+
+            if (paid.Count == 0 && takenBack.Count == 0
+                && _tournament.Status == TournamentStatus.Completed && PayoutPlaceCount > 0)
             {
                 lines.Add($"This event has finished, so {PlaceNames()} may already have been paid out. "
                     + "Saving changes what each place is worth; money already handed out is not adjusted.");
@@ -248,7 +258,10 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
         {
             PaymentStatus = row.IsPaid
                 ? $"{row.PlaceLabel} ({row.EntrantName}, {row.Amount:C0}) recorded as paid."
-                : $"{row.PlaceLabel} ({row.EntrantName}) marked as not paid.";
+                : row.HasRecord
+                    ? $"{row.PlaceLabel} ({row.EntrantName}) marked as not paid. "
+                        + $"The record of {row.Entrant.PrizePaid:C0} paid on {row.PaidOnDisplay} is kept."
+                    : $"{row.PlaceLabel} ({row.EntrantName}) marked as not paid.";
             RefreshPreview();
             PaymentSave = PersistPaymentAsync();
         }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using PoolTournamentManager.Core.Entities;
 using PoolTournamentManager.Core.Services;
@@ -8,6 +9,7 @@ namespace PoolTournamentManager.App.ViewModels;
 /// One funded place on the money window's "prizes paid" list: the place, who holds it and what it pays
 /// now. Ticking Paid records that this entrant has had that money - the record is written on the
 /// entrant, so a later correction to a result does not invent or erase a payment that was really made.
+/// Unticking keeps the record and marks it taken back, so a mis-click cannot erase a hand-out.
 /// </summary>
 public class PrizePaymentRowViewModel : ObservableObject
 {
@@ -39,12 +41,13 @@ public class PrizePaymentRowViewModel : ObservableObject
     public string EntrantName => Entrant.DisplayName;
 
     /// <summary>
-    /// True once this place's prize is recorded as handed over. Ticking writes the amount it pays now
-    /// onto the entrant with the time; unticking clears both.
+    /// True while this place's prize is recorded as handed over. Ticking writes the amount it pays now
+    /// onto the entrant with the time; unticking keeps both and marks the record taken back, so the
+    /// hand-out is never erased by a mis-click.
     /// </summary>
     public bool IsPaid
     {
-        get => Entrant.PrizePaid > 0;
+        get => Entrant.IsPrizePaid;
         set
         {
             if (value == IsPaid)
@@ -52,18 +55,55 @@ public class PrizePaymentRowViewModel : ObservableObject
                 return;
             }
 
-            Entrant.PrizePaid = value ? Amount : 0m;
-            Entrant.PrizePaidAtUtc = value ? DateTime.UtcNow : null;
+            if (value)
+            {
+                Entrant.PrizePaid = Amount;
+                Entrant.PrizePaidAtUtc = DateTime.UtcNow;
+                Entrant.PrizePaidClearedAtUtc = null;
+            }
+            else
+            {
+                // The money really was handed over, so only the record's state changes: the amount and
+                // the date stay, and the note says when the tick was taken back.
+                Entrant.PrizePaidClearedAtUtc = DateTime.UtcNow;
+            }
+
             OnPropertyChanged();
+            OnPropertyChanged(nameof(HasRecord));
             OnPropertyChanged(nameof(PaidDisplay));
             PaidChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
-    /// <summary>"1st place (Ann Lee, $100), paid 12/9/2026", or empty while it is not paid.</summary>
-    public string PaidDisplay => IsPaid
-        ? $"{PlaceLabel} ({EntrantName}, {Entrant.PrizePaid:C0}), paid "
-            + $"{Entrant.PrizePaidAtUtc?.ToLocalTime().ToString("d", System.Globalization.CultureInfo.CurrentCulture)}"
+    /// <summary>True once a payment has been recorded, whether it still stands or was taken back.</summary>
+    public bool HasRecord => Entrant.PrizePaid > 0m;
+
+    /// <summary>
+    /// "1st place (Ann Lee, $100), paid 12/9/2026" while the record stands, the same line with
+    /// "- tick cleared 12/9/2026" once it was taken back, and empty while nothing was ever recorded.
+    /// </summary>
+    public string PaidDisplay
+    {
+        get
+        {
+            if (!HasRecord)
+            {
+                return string.Empty;
+            }
+
+            var record = $"{PlaceLabel} ({EntrantName}, {Entrant.PrizePaid:C0}), paid {PaidOnDisplay}";
+            return IsPaid ? record : $"{record} - tick cleared {ClearedOnDisplay}";
+        }
+    }
+
+    /// <summary>The day the money was recorded as handed over, in the local date format.</summary>
+    public string PaidOnDisplay => Entrant.PrizePaidAtUtc is { } paidAt
+        ? paidAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)
+        : string.Empty;
+
+    /// <summary>The day the tick was taken back, in the local date format.</summary>
+    public string ClearedOnDisplay => Entrant.PrizePaidClearedAtUtc is { } clearedAt
+        ? clearedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)
         : string.Empty;
 
     /// <summary>Raised after a tick has been written onto the entrant, so the window can save it.</summary>

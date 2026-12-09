@@ -3,6 +3,22 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — taking a tick back keeps the record
+
+**Why not just clear it:** the tick is the only proof that money changed hands. Clearing the amount
+and the date on an untick made one mis-click destroy that proof, and the director had no way to see
+that a hand-out had been recorded and then withdrawn. So an untick now writes
+`TournamentEntrant.PrizePaidClearedAtUtc` and leaves `PrizePaid` and `PrizePaidAtUtc` alone.
+
+**One source of truth for "paid":** `TournamentEntrant.IsPrizePaid` is `PrizePaid > 0` and no cleared
+date. The money window's tick and the board's "(paid)" note both read it, so a taken-back record is
+not shown as settled anywhere. A fresh tick clears the taken-back mark and writes the amount it pays
+now, so the record always describes the last real hand-out.
+
+**The note stays visible:** because `PaidDisplay` is non-empty for a taken-back record, the v0.87.1
+collapse keeps the line under that row - which is the point: the row says what was paid and when the
+tick was cleared. A row that was never ticked still has no line.
+
 ## 2026-12-09 — the paid note collapses when the place is not paid
 
 **The symptom:** `PrizePaymentRowViewModel.PaidDisplay` is empty until the place is ticked, but the
