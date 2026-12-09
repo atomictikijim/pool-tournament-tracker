@@ -5,6 +5,28 @@ the top of each section.
 
 ## Current status
 
+v0.85: **two rows for one player can be joined.**
+
+The roster allowed two "John Smith" rows, and nothing joined them. A player entered under two rows
+had their season history split in two, and a tournament seeded by rating could rank the same person
+twice - once with a Fargo rating and once without.
+
+**Players → Merge…** joins them. Every tournament entry of the removed row moves to the kept row, so
+the entrant keeps its id and every match, score and table stays exactly where it was. A blank
+Fargo/TAP/APA rating on the kept row is filled from the removed row; a value the kept row already has
+always wins, so a merge is not an edit. The removed row is deleted.
+
+One event cannot hold one person twice (they would play themselves), so an event that already has the
+kept player keeps its duplicate entry and is named in the status line. The duplicate row then stays,
+with only the entries that could not move.
+
+620 tests green (293 Core, 29 Data, 298 App; 6 new), build clean with 0 warnings, version stamps
+agree at 0.85.
+
+The tests cover the moved entries with a completed match still on its own entrant, the fill-the-blank
+rule, the event that holds both, the same-row refusal, the window's summary and button state, and the
+status line after a real merge.
+
 v0.84: **a repair's copy survives the clean-up until the app closes.**
 
 The copy a repair takes is an ordinary backup, so the twelve-copy pruning could delete it once twelve
@@ -2334,8 +2356,9 @@ After v0.70, in value order (the four v0.70 items are done):
 - [ ] **Skill-based race-to** for APA handicap play (a per-league rule table first).
 - [ ] **Real-picker UI regression test**, so a drop-down commit can't silently undo a pick again (the
   v0.65/v0.66 trap) without a windowed test noticing.
-- [ ] **Duplicate player merge** - the roster allows two "John Smith" rows, which splits a player's
-  history and seeding.
+- [x] **Duplicate player merge** (done in v0.85): Players → Merge… moves every tournament entry of
+  the removed row to the kept one, fills blank ratings, and deletes the removed row; an event that
+  holds both rows keeps both and is named.
 - [ ] **Per-tournament audit trail** (started, finished, table moved, score corrected, withdrawn) for
   disputes and for a printable report.
 

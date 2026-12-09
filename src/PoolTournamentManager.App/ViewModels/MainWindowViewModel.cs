@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using PoolTournamentManager.App.Services;
 using PoolTournamentManager.Core.Entities;
 using PoolTournamentManager.Core.Interfaces;
+using PoolTournamentManager.Core.Services;
 
 namespace PoolTournamentManager.App.ViewModels;
 
@@ -200,6 +201,42 @@ public partial class MainWindowViewModel : ObservableObject
 
         await LoadPlayersAsync();
         StatusMessage = ComposeDeleteStatus("player", deleted, blocked);
+    }
+
+    /// <summary>
+    /// Joins one roster row into another (see <see cref="IPlayerRepository.MergeAsync"/>): every
+    /// tournament entry moves, blank ratings are filled, and the duplicate row is deleted unless an
+    /// event already holds both. The roster and the season panel then re-read, so the joined history
+    /// shows at once. The window handles the choice and the confirmation.
+    /// </summary>
+    public async Task MergePlayersAsync(Player keep, Player duplicate)
+    {
+        try
+        {
+            var result = await _playerRepository.MergeAsync(keep.Id, duplicate.Id);
+            await LoadPlayersAsync();
+            SelectedPlayer = Players.FirstOrDefault(p => p.Id == keep.Id);
+            await LoadSelectedPlayerHistoryAsync();
+            StatusMessage = ComposeMergeStatus(result);
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"The merge could not be finished: {ex.Message}";
+        }
+    }
+
+    private static string ComposeMergeStatus(PlayerMergeResult result)
+    {
+        var moved = result.EntriesMoved == 0
+            ? $"No tournament entries moved to {result.KeptPlayerName}."
+            : $"Moved {result.EntriesMoved} tournament {(result.EntriesMoved == 1 ? "entry" : "entries")} "
+                + $"to {result.KeptPlayerName}.";
+
+        return result.RemovedRowDeleted
+            ? $"{moved} The \"{result.RemovedPlayerName}\" row is deleted."
+            : $"{moved} The \"{result.RemovedPlayerName}\" row is kept: it is also entered in "
+                + $"{string.Join(", ", result.TournamentsHoldingBoth.Select(name => $"\"{name}\""))}, "
+                + "so that event still holds both.";
     }
 
     [RelayCommand]

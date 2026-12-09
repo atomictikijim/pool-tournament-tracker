@@ -3,6 +3,32 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — merging two roster rows cannot rebuild a result
+
+**The safe way to merge:** a match points at `TournamentEntrant.Id`, not at `Player.Id` (the two
+player columns are entrant ids). So the merge moves `TournamentEntrant.PlayerId` and never touches a
+match: the entrant keeps its id, its seed, its paid amount and its withdrawn flag, and every score,
+table and bracket node that points at it still does. Rebuilding the entrant would have thrown that
+away.
+
+**Write on the tracked context, not a bulk update:** the app runs one singleton `DbContext` shared
+with the tournament board, so `MergeAsync` loads the duplicate's entrants as tracked rows and sets
+their `PlayerId` and `Player`. The first save then also updates the entrant objects the open board is
+bound to, instead of leaving it showing the removed row until a reload.
+
+**Why one event can block a merge:** two entrants for one player in one tournament means a match
+between the same person. The merge cannot invent a result, and it cannot delete the second entry
+without deleting its matches, so it leaves that event alone and reports the name. The duplicate row is
+then kept - deleting it would trip the entrant's `Restrict` foreign key.
+
+**Ratings:** `SeedingService` reads the rating through the entrant's `Player`, so a blank rating on
+the kept row is what makes a merged player sort last. Filling only blanks (never overwriting) keeps
+the merge from editing a rating the director set.
+
+**Test shape:** Data tests use a real SQLite file and assert the moved entrant's id, the completed
+match on it, the filled/kept ratings, the blocked event and the same-row refusal. App tests cover the
+window's summary and button state, and the status line after a real merge.
+
 ## 2026-12-08 — a repair copy must outlive the clean-up
 
 **Issue:** the copy a repair took was an ordinary backup, so `Prune` deleted it once twelve newer copies

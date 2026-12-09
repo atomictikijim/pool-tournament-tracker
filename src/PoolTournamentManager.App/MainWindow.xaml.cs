@@ -174,6 +174,27 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Opens the merge window with the selected row offered as the one to merge away - that row is
+    /// what the director has just noticed is a duplicate. The window names both rows and what moves
+    /// before anything is written.
+    /// </summary>
+    private async void MergePlayersButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.Players.Count < 2)
+        {
+            _viewModel.StatusMessage = "Add at least two players before merging.";
+            return;
+        }
+
+        var merge = new PlayerMergeViewModel(_viewModel.Players.ToList(), _viewModel.SelectedPlayer);
+        var window = new PlayerMergeWindow(merge, _themeService) { Owner = this };
+        if (window.ShowDialog() == true && merge.KeepPlayer is { } keep && merge.DuplicatePlayer is { } duplicate)
+        {
+            await _viewModel.MergePlayersAsync(keep, duplicate);
+        }
+    }
+
     // ----- Teams tab: same pattern as Players -----
 
     private async void NewTeamButton_OnClick(object sender, RoutedEventArgs e)

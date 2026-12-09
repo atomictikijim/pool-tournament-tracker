@@ -14,7 +14,10 @@ live results on a second screen.
   Each player also carries a **season history** on the Players tab: events
   entered and played in, win/loss record, place in the season standings, and a
   head-to-head line against every opponent, read from every event including
-  archived ones.
+  archived ones. Two rows for one person can be joined with **Merge…**: every
+  tournament entry moves to the row you keep, its blank ratings are filled from the
+  other row, and the other row is removed. Results, scores and tables are not touched.
+  An event that already holds both rows keeps both, and the status line names it.
 - **Six tournament formats**, selectable per event:
   - **Single Elimination** — standard seeded knockout bracket, with byes for
     non-power-of-2 entrant counts.

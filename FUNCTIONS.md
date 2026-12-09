@@ -124,6 +124,22 @@ confirm first, since deletion can't be undone. A player who is currently entered
 in a tournament can't be deleted — the status line at the bottom names anyone
 that was skipped for that reason.
 
+If the same person is in the list twice, join the two rows instead of deleting
+one:
+
+1. Select the row that should go, then click **Merge…** (it is already offered as
+   the row to merge away).
+2. Pick the **row to keep** and read the summary under the boxes.
+3. Click **Merge**.
+
+Every tournament entry of the removed row moves to the kept row, so the season
+history, the standings and the head-to-head lines are joined on one player.
+Scores, tables and results do not change. A blank Fargo, TAP or APA rating on the
+kept row is filled from the removed row; a rating the kept row already has stays
+as it is. The removed row is then deleted. If one event already holds both rows,
+that event keeps both and the status line names it — one event cannot have one
+person in against themselves.
+
 ### Season history
 
 Select a player and the panel beside the grid shows what they have done across

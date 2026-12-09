@@ -276,7 +276,9 @@
                     <StackPanel DockPanel.Dock="Left" Orientation="Horizontal">
                         <Button Content="New Player" Click="NewPlayerButton_OnClick" Padding="10,4" Margin="0,0,8,0" />
                         <Button Content="Edit" Click="EditPlayerButton_OnClick" Padding="10,4" Margin="0,0,8,0" />
-                        <Button Content="Delete" Click="DeletePlayersButton_OnClick" Padding="10,4" />
+                        <Button Content="Delete" Click="DeletePlayersButton_OnClick" Padding="10,4" Margin="0,0,8,0" />
+                        <Button Content="Merge…" Click="MergePlayersButton_OnClick" Padding="10,4"
+                                ToolTip="Join two rows for the same person into one" />
                     </StackPanel>
                     <Button DockPanel.Dock="Right" Style="{StaticResource HelpButtonStyle}"
                             Tag="Players" Click="HelpButton_OnClick" />

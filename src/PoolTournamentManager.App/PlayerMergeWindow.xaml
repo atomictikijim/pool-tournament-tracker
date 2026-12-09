@@ -1,0 +1,45 @@
+<Window x:Class="PoolTournamentManager.App.PlayerMergeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="Merge players"
+        Width="460" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize" ShowInTaskbar="False"
+        Icon="Assets/Logo.png"
+        Background="{DynamicResource AppBackgroundBrush}">
+    <StackPanel Margin="16">
+        <TextBlock Text="Merge two player rows" FontWeight="Bold" FontSize="16" />
+        <TextBlock Text="Use this when the same person is in the roster twice. Their entries and ratings are joined on one row, so the season history and seeding are no longer split in two."
+                   TextWrapping="Wrap"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Margin="0,4,0,14" />
+
+        <TextBlock Text="Keep this row" />
+        <ComboBox ItemsSource="{Binding Players}"
+                  SelectedItem="{Binding KeepPlayer, Mode=TwoWay}"
+                  DisplayMemberPath="FullName"
+                  Margin="0,2,0,10" />
+
+        <TextBlock Text="Merge away this row" />
+        <ComboBox ItemsSource="{Binding Players}"
+                  SelectedItem="{Binding DuplicatePlayer, Mode=TwoWay}"
+                  DisplayMemberPath="FullName"
+                  Margin="0,2,0,10" />
+
+        <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Margin="0,6,0,0" />
+        <TextBlock Text="An event that already holds both rows keeps both, and the status line names it. Merge is not possible there while both rows are in that event."
+                   TextWrapping="Wrap"
+                   FontSize="11"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Margin="0,6,0,0" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Merge" Click="Merge_Click" IsDefault="True" MinWidth="90" Padding="8,4" Margin="0,0,8,0"
+                    IsEnabled="{Binding CanMerge}" />
+            <Button Content="Cancel" Click="Cancel_Click" IsCancel="True" MinWidth="90" Padding="8,4" />
+        </StackPanel>
+    </StackPanel>
+</Window>
