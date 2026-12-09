@@ -387,7 +387,9 @@ the Prize Payouts panel and the Entries & entry fees header re-read the moment y
 
 **Prizes paid** lists every place that pays money now - the place, who holds it and what it pays -
 with a **Paid** tick. Tick it when the money has been handed over; it is saved at once, on the person
-who received it, so closing the window with Cancel keeps it. The Prize Payouts panel and the Display
+who received it, so closing the window keeps it. Because of that the close button reads **Cancel**
+only until the first tick - then it reads **Close**, and a line under the list says the ticks are
+kept and only the fee, the host cut and the places wait for **Save money**. The Prize Payouts panel and the Display
 window then show that row as "(paid)".
 
 Untick a place to take the tick back. The record stays: the amount, the day it was paid and the day

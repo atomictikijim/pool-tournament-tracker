@@ -3,6 +3,24 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — a button called Cancel that cannot cancel
+
+**The gap:** the Paid tick writes the record the moment it is pressed (v0.87), so the window's Cancel
+button never took a tick back - but its label promised it would. The button does still cancel the
+typed fee, the host cut and the places, which is why it was not simply renamed for good.
+
+**What it reads now:** `HasSavedTick` is `Payments.Any(p => p.HasRecord)` - a place with a recorded
+hand-out, taken back or not. It is true on opening a window over an earlier payment, because the
+Cancel button then cannot cancel that either. `CloseButtonLabel` is Close while it is true and Cancel
+while it is false, so the label describes what the press will really do.
+
+**The line under the list:** `TicksSavedNote` says what Close keeps and what `Save money` still holds,
+and is empty until there is a tick, so an untouched window keeps its short list. It is raised from
+`RefreshPreview`, the same path a tick, an untick and `RefreshPayments` already use - no new events.
+
+**No new state:** nothing is saved, and the field is derived, so a reopen reads the same answer from
+the entrant rows.
+
 ## 2026-12-09 — the payouts sheet reads the payouts, not a second calculation
 
 **Why a section, not a button:** the Export dialog already owns the file work, the print page and

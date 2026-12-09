@@ -83,7 +83,9 @@ live results on a second screen.
   handed over (saved at once), and the window's warning then names those places and the money already
   paid; a finished event with nothing recorded is warned about too, as are entry fees already taken.
   Taking a tick back keeps the record - the amount, the day it was paid and the day the tick was
-  cleared - so a mis-click cannot erase a hand-out, and the warning names it as taken back. When a fee
+  cleared - so a mis-click cannot erase a hand-out, and the warning names it as taken back. A tick is
+  saved at once, so the window's Cancel button reads **Close** after the first one, and a line under
+  the list says the ticks are kept and only the fee and the places wait for the save. When a fee
   change makes a place worth more or less than the amount on record, the row shows both figures
   ("recorded $24, now $30"), so the shortfall is visible at a glance. A **Still to pay** line under the
   list adds up the prizes of every place not ticked and the entry fees still short, so the pay table has

@@ -92,6 +92,12 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    Visibility="{Binding PaymentStatus, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
 
+        <!-- A tick is saved at once, so the buttons below cannot take it back. Once one has been made
+             the line says so and the Cancel button reads Close. -->
+        <TextBlock Text="{Binding TicksSavedNote}" TextWrapping="Wrap" FontSize="11" Margin="0,6,0,0"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Visibility="{Binding TicksSavedNote, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
+
         <!-- Still to pay: the prizes of every place not ticked plus the entry fees still short, added up
              in one line for the pay table. It hides while nothing is owed. -->
         <TextBlock Text="{Binding StillToPayDisplay}" TextWrapping="Wrap" FontWeight="SemiBold"
@@ -120,7 +126,7 @@
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
             <Button Content="Save money" Click="Save_Click" IsDefault="True" MinWidth="110" Padding="8,4" Margin="0,0,8,0"
                     IsEnabled="{Binding CanSave}" />
-            <Button Content="Cancel" Click="Cancel_Click" IsCancel="True" MinWidth="90" Padding="8,4" />
+            <Button Content="{Binding CloseButtonLabel}" Click="Cancel_Click" IsCancel="True" MinWidth="90" Padding="8,4" />
         </StackPanel>
     </StackPanel>
 </Window>

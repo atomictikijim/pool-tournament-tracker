@@ -576,6 +576,52 @@ public class TournamentMoneyTests : IDisposable
         Assert.False(viewModel.CanEditTournamentMoney);
     }
 
+    [Fact]
+    public async Task TheCancelButton_SaysClose_OnceATickHasBeenSaved()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+
+        // Nothing has been saved yet, so Cancel would really cancel the typed fee and places.
+        Assert.False(editor!.HasSavedTick);
+        Assert.Equal("Cancel", editor.CloseButtonLabel);
+        Assert.Equal(string.Empty, editor.TicksSavedNote);
+
+        // A tick is written at once: from here on the button can only close the window.
+        editor.Payments[0].IsPaid = true;
+        await editor.PaymentSave;
+        Assert.True(editor.HasSavedTick);
+        Assert.Equal("Close", editor.CloseButtonLabel);
+        Assert.Contains("saved the moment", editor.TicksSavedNote);
+        Assert.Contains("Close keeps it", editor.TicksSavedNote);
+
+        // A taken-back tick was still saved, so the window keeps saying Close.
+        editor.Payments[0].IsPaid = false;
+        await editor.PaymentSave;
+        Assert.True(editor.HasSavedTick);
+        Assert.Equal("Close", editor.CloseButtonLabel);
+    }
+
+    [Fact]
+    public void AWindowOpenedOnAnAlreadyPaidPlace_SaysCloseAtOnce()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        tournament.Entrants[0].PrizePaid = 24m;
+        tournament.Entrants[0].PrizePaidAtUtc = DateTime.UtcNow;
+        var editor = new TournamentMoneyViewModel(tournament);
+
+        Assert.True(editor.HasSavedTick);
+        Assert.Equal("Close", editor.CloseButtonLabel);
+        Assert.NotEqual(string.Empty, editor.TicksSavedNote);
+    }
+
     public void Dispose()
     {
         Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();

@@ -5,6 +5,23 @@ the top of each section.
 
 ## Current status
 
+v0.92: **the money window's Cancel stops calling itself Cancel after a tick.**
+
+A tick saves at once, on the person who received the money - but the button under the list still said
+Cancel, and pressing it closes the window with the tick kept. The director could believe the tick was
+thrown away, or believe Cancel had undone it.
+
+Once any place holds a recorded hand-out, the button reads **Close**, and a line under the paid list
+says why: "A tick is saved the moment you make it, so Close keeps it. Only the fee, the host cut and
+the places wait for Save money." That is also true when the window opens on a place that was paid
+earlier, so the label follows the records rather than only this visit, and a taken-back tick still
+counts as saved.
+
+The label is derived (`HasSavedTick` from the paid rows' records), refreshed with the rest of the
+window, so a tick, an untick and a rebuild after a save all reach it. The tests check Cancel before
+any tick with no note, Close and the note after a tick, Close after a taken-back tick, and Close on a
+window opened over an existing hand-out.
+
 v0.91: **the pay table can print its own sheet.**
 
 v0.87 to v0.90 gave the money window each hand-out, the shortfall and the night's total, but all

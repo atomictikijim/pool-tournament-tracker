@@ -139,6 +139,28 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
     public bool HasStillToPay => StillToPayTotal > 0m;
 
     /// <summary>
+    /// True once any place holds a recorded hand-out, whether it was ticked here or earlier. A tick
+    /// is written the moment it is made, so this window's Cancel cannot take it back - which is why
+    /// the button says Close once it is true.
+    /// </summary>
+    public bool HasSavedTick => Payments.Any(p => p.HasRecord);
+
+    /// <summary>
+    /// "Cancel" while nothing has been saved, "Close" once a tick has: there is nothing left for
+    /// Cancel to cancel, and a button that says it would be a small lie.
+    /// </summary>
+    public string CloseButtonLabel => HasSavedTick ? "Close" : "Cancel";
+
+    /// <summary>
+    /// "A tick is saved the moment you make it, so Close keeps it. Only the fee, the host cut and the
+    /// places wait for Save money." - the line under the paid list that says what closing keeps.
+    /// Empty until a tick has been made, which hides the line.
+    /// </summary>
+    public string TicksSavedNote => HasSavedTick
+        ? "A tick is saved the moment you make it, so Close keeps it. Only the fee, the host cut and the places wait for Save money."
+        : string.Empty;
+
+    /// <summary>
     /// "Still to pay: 2nd place ($12) and 3rd place ($4) - $46 in all." - the one line the pay table
     /// needs at the end of the night. It names each unpaid place, then the entry fees still short,
     /// and reads the live fee, so typing a new one moves the figure at once. Empty while nothing is
@@ -400,6 +422,9 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
         OnPropertyChanged(nameof(StillToPayTotal));
         OnPropertyChanged(nameof(HasStillToPay));
         OnPropertyChanged(nameof(StillToPayDisplay));
+        OnPropertyChanged(nameof(HasSavedTick));
+        OnPropertyChanged(nameof(CloseButtonLabel));
+        OnPropertyChanged(nameof(TicksSavedNote));
     }
 
     /// <summary>
