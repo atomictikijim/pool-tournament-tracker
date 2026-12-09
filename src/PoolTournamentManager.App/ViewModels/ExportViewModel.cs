@@ -37,11 +37,13 @@ public sealed partial class ExportViewModel : ObservableObject
         _exportedAtLocal = exportedAtLocal ?? DateTime.Now;
 
         FinalResultsTable = TournamentExportService.FinalResults(tournament);
+        PayoutsTable = TournamentExportService.Payouts(tournament);
         StandingsTable = TournamentExportService.Standings(tournament);
         RoundSheetTable = BuildRoundSheetTable(roundSheet);
         TableHistoryTable = TournamentExportService.TableHistory(tournament);
 
         _exportFinalResults = FinalResultsTable is not null;
+        _exportPayouts = PayoutsTable is not null;
         _exportStandings = StandingsTable is not null;
         _exportRoundSheet = RoundSheetTable is not null;
         _exportTableHistory = TableHistoryTable is not null;
@@ -57,6 +59,9 @@ public sealed partial class ExportViewModel : ObservableObject
 
     public ExportTable? FinalResultsTable { get; }
 
+    /// <summary>Each funded place with what it pays, what was recorded as paid and the day.</summary>
+    public ExportTable? PayoutsTable { get; }
+
     public ExportTable? StandingsTable { get; }
 
     public ExportTable? RoundSheetTable { get; }
@@ -65,6 +70,8 @@ public sealed partial class ExportViewModel : ObservableObject
     public ExportTable? TableHistoryTable { get; }
 
     public bool HasFinalResults => FinalResultsTable is not null;
+
+    public bool HasPayouts => PayoutsTable is not null;
 
     public bool HasStandings => StandingsTable is not null;
 
@@ -76,6 +83,11 @@ public sealed partial class ExportViewModel : ObservableObject
     public string FinalResultsHint => HasFinalResults
         ? string.Empty
         : "Finishing places appear once the deciding match is recorded.";
+
+    /// <summary>Why "Payouts" is greyed out, or empty when it is available.</summary>
+    public string PayoutsHint => HasPayouts
+        ? string.Empty
+        : "Payouts appear once a place has a prize to pay.";
 
     public string StandingsHint => HasStandings
         ? string.Empty
@@ -94,6 +106,10 @@ public sealed partial class ExportViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanExport))]
     private bool _exportFinalResults;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanExport))]
+    private bool _exportPayouts;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanExport))]
@@ -147,6 +163,7 @@ public sealed partial class ExportViewModel : ObservableObject
 
     public bool CanExport =>
         (ExportFinalResults && HasFinalResults)
+        || (ExportPayouts && HasPayouts)
         || (ExportStandings && HasStandings)
         || (ExportRoundSheet && HasRoundSheet)
         || (ExportTableHistory && HasTableHistory);
@@ -214,6 +231,11 @@ public sealed partial class ExportViewModel : ObservableObject
         if (ExportFinalResults && FinalResultsTable is { } results)
         {
             tables.Add(("final-results", results));
+        }
+
+        if (ExportPayouts && PayoutsTable is { } payouts)
+        {
+            tables.Add(("payouts", payouts));
         }
 
         if (ExportStandings && StandingsTable is { } standings)

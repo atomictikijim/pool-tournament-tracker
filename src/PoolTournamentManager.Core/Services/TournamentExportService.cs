@@ -87,6 +87,39 @@ public static class TournamentExportService
     }
 
     /// <summary>
+    /// The pay table as a sheet: every place that pays a prize now, what it pays, what was recorded as
+    /// handed over and the day it was recorded. Same call the money window's paid list makes
+    /// (<see cref="PrizePayoutService.ComputePayouts"/>), so the printed sheet and the screen can't
+    /// disagree. Null when no place pays anything - an elimination bracket before its final, or a
+    /// tournament with no fee or places set.
+    /// </summary>
+    public static ExportTable? Payouts(Tournament tournament)
+    {
+        var rows = PrizePayoutService.ComputePayouts(tournament)
+            .Where(row => row.Payout > 0m)
+            .OrderBy(row => row.PlaceRangeStart)
+            .ThenBy(row => row.Entrant.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (rows.Count == 0)
+        {
+            return null;
+        }
+
+        return new ExportTable(
+            "Payouts",
+            new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid on" },
+            rows.Select(row => (IReadOnlyList<string>)new[]
+            {
+                PlaceLabel(row.PlaceRangeStart, row.PlaceRangeEnd),
+                row.Entrant.DisplayName,
+                Money(row.Payout),
+                row.Entrant.PrizePaid > 0m ? Money(row.Entrant.PrizePaid) : string.Empty,
+                PaidOn(row.Entrant)
+            }).ToList());
+    }
+
+    /// <summary>
     /// The live standings panel as a table, for the formats that keep one: Round Robin, Ring Game and
     /// Chip Tournament. Elimination brackets have no standings - their finishing order is the final
     /// results - so this returns null for them.
@@ -358,6 +391,20 @@ public static class TournamentExportService
             : $"{start.ToString(CultureInfo.InvariantCulture)}-{end.ToString(CultureInfo.InvariantCulture)}";
 
     private static string Money(decimal amount) => amount.ToString("0.##", CultureInfo.InvariantCulture);
+
+    /// <summary>The day a place's prize was recorded as paid, and whether the tick was later taken
+    /// back - the amount and the date stay on the entrant, so the sheet keeps that hand-out on its
+    /// record. Empty while nothing was ever recorded.</summary>
+    private static string PaidOn(TournamentEntrant entrant)
+    {
+        if (entrant.PrizePaidAtUtc is not { } paidAt)
+        {
+            return string.Empty;
+        }
+
+        var date = FormatDate(DateOnly.FromDateTime(paidAt.ToLocalTime()));
+        return entrant.PrizePaidClearedAtUtc is null ? date : $"{date} (taken back)";
+    }
 
     private static string Signed(int value) => value > 0 ? "+" + value.ToString(CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);
 

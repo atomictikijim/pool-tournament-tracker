@@ -217,6 +217,52 @@ public class ExportViewModelTests : IDisposable
         Assert.Contains("round left to play", vm.RoundSheetHint);
     }
 
+    [Fact]
+    public void APaidPlace_IsOfferedOnThePayoutsSheet_AndWrittenWithTheDayItWasPaid()
+    {
+        var tournament = RoundRobin();
+        tournament.EntryFee = 10m;
+        tournament.PrizePlaces.Add(new TournamentPrizePlace
+        {
+            TournamentId = tournament.Id,
+            Place = 1,
+            Percentage = 100m
+        });
+        var winner = tournament.Entrants.First(e => e.DisplayName == "Ann P");
+        winner.PrizePaid = 20m;
+        winner.PrizePaidAtUtc = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc);
+
+        var vm = new ExportViewModel(tournament, null);
+
+        Assert.True(vm.HasPayouts);
+        Assert.True(vm.ExportPayouts);
+        Assert.Empty(vm.PayoutsHint);
+        Assert.Equal("Payouts", vm.PayoutsTable!.Title);
+        Assert.Equal(new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid on" }, vm.PayoutsTable.Headers);
+        Assert.Single(vm.PayoutsTable.Rows);
+        Assert.Equal("1", vm.PayoutsTable.Rows[0][0]);
+        Assert.Equal("20", vm.PayoutsTable.Rows[0][2]);
+
+        vm.SelectedFormat = ExportFormat.Csv;
+        var written = vm.Export(Path.Combine(_exportDir, "money.csv"));
+        var payouts = written.Single(file => file.EndsWith("-payouts.csv"));
+
+        var csv = File.ReadAllText(payouts);
+        Assert.StartsWith("Place,Entrant,Prize ($),Paid ($),Paid on\r\n", csv);
+        Assert.Contains("1,Ann P,20,20,", csv);
+    }
+
+    [Fact]
+    public void WithoutAPrize_ThePayoutsSectionIsGreyedOut_AndSaysWhy()
+    {
+        var vm = new ExportViewModel(RoundRobin(), null);
+
+        Assert.False(vm.HasPayouts);
+        Assert.False(vm.ExportPayouts);
+        Assert.Contains("prize to pay", vm.PayoutsHint);
+        Assert.True(vm.CanExport); // Final results and standings are still there
+    }
+
     // ---- names -------------------------------------------------------------------
 
     [Fact]

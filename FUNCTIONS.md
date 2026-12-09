@@ -837,6 +837,11 @@ the reason:
 - **Final results** — every entrant's finishing place and prize, exactly the list the
   Final Results column shows. Only available once an elimination bracket has completed
   (Round Robin and Chip Tournament always have a finishing order).
+- **Payouts** — the pay table as a sheet: every place that pays a prize, what it pays,
+  what was recorded as paid and the day it was recorded (with "taken back" when the
+  tick was cleared). Reads the same payouts the money window lists, so the sheet and the
+  screen agree. Available once a place has a prize to pay; print it and keep it for the
+  night's records.
 - **Standings** — the live standings table: wins/losses and games for Round Robin,
   buy-in/winnings/net for Ring Game, chips and place for Chip Tournament. Elimination
   brackets have no separate standings — their finishing order *is* the Final Results.
@@ -860,9 +865,8 @@ Then pick a format:
   hint line.
 - **CSV (spreadsheet)** writes one `.csv` file per ticked section, beside the file you
   choose and named after it — `...-final-results.csv`, `...-standings.csv`,
-  `...-round-sheet.csv`, `...-table-history.csv` — so a spreadsheet opens each one as
-  its own table instead of
-  three tables crammed into one sheet. The files are UTF-8 with a byte-order mark (Excel
+  `...-payouts.csv`, `...-round-sheet.csv`, `...-table-history.csv` — so a spreadsheet
+  opens each one as its own table instead of several tables crammed into one sheet. The files are UTF-8 with a byte-order mark (Excel
   reads accented names correctly) and any cell containing a comma or quote is quoted the
   standard way.
 

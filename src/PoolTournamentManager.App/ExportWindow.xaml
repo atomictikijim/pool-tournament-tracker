@@ -30,6 +30,11 @@
         <TextBlock Text="{Binding FinalResultsHint}" FontSize="11" Margin="20,0,0,10"
                    Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
 
+        <CheckBox Content="Payouts" IsChecked="{Binding ExportPayouts}"
+                  IsEnabled="{Binding HasPayouts}" Margin="0,0,0,2" />
+        <TextBlock Text="{Binding PayoutsHint}" FontSize="11" Margin="20,0,0,10"
+                   Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+
         <CheckBox Content="Standings" IsChecked="{Binding ExportStandings}"
                   IsEnabled="{Binding HasStandings}" Margin="0,0,0,2" />
         <TextBlock Text="{Binding StandingsHint}" FontSize="11" Margin="20,0,0,10"

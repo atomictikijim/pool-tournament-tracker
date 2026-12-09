@@ -89,9 +89,11 @@ live results on a second screen.
   list adds up the prizes of every place not ticked and the entry fees still short, so the pay table has
   its number at the end of the night. The Prize
   Payouts panel and the Display window mark a settled row with "(paid)".
-- **Export and print.** **Export...** on the Tournament tab writes the final results, the
-  standings, the round table sheet and the per-table history out as one printable HTML page
-  (open it and Ctrl+P) or as one CSV per section for a spreadsheet. Table history gives each
+- **Export and print.** **Export...** on the Tournament tab writes the final results, the payouts,
+  the standings, the round table sheet and the per-table history out as one printable HTML page
+  (open it and Ctrl+P) or as one CSV per section for a spreadsheet. The payouts sheet gives each
+  funded place, what it pays, what was recorded as paid and the day, so the pay table can print it
+  and keep it. Table history gives each
   table's matches run, average match length and reopened (disputed) results, read from the
   table every finished match keeps. Each tournament can carry a real **event date**,
   which the exports print instead of the day it was set up; a tournament without one exports the

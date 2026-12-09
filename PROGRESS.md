@@ -5,6 +5,26 @@ the top of each section.
 
 ## Current status
 
+v0.91: **the pay table can print its own sheet.**
+
+v0.87 to v0.90 gave the money window each hand-out, the shortfall and the night's total, but all
+of it stayed on screen: the Export... dialog printed the results, the standings and the round sheet,
+never the money. The pay table kept the night's figures by copying them.
+
+**Payouts** is a fifth Export section: one row per place that pays a prize, with its place, the
+entrant, what the place pays now, what was recorded as paid and the day it was recorded. A
+hand-out whose tick was taken back stays on the sheet with "(taken back)" beside its date, because
+the money really was given. It reads the same `PrizePayoutService.ComputePayouts` call the money
+window lists, so the printed sheet and the screen cannot disagree, and it writes
+`...-payouts.csv` beside the other sections or prints on the same page.
+
+The section is offered once a place has a prize to pay - not before an elimination bracket's final
+is played, and not with no fee or no places set - and is greyed out with that reason otherwise.
+
+The tests check the paid row, the unticked row with its two empty hand-out cells, a taken-back
+record, the absent table for a bracket with no prize and for a finished event with no fee, and
+that the dialog offers the section, writes it as its own CSV and greys it out with its reason.
+
 v0.90: **the money window adds up what is still to pay.**
 
 v0.88 and v0.89 made each hand-out visible row by row, but the pay table had to add the lines up

@@ -146,6 +146,64 @@ public class TournamentExportServiceTests
         Assert.All(table.Rows, row => Assert.Equal("1", row[0]));
     }
 
+    // ---- payouts -----------------------------------------------------------------
+
+    [Fact]
+    public void Payouts_ListEachFundedPlace_WithWhatWasPaidAndTheDay()
+    {
+        var tournament = CompletedBracket();
+        var champion = BySeed(tournament, 1);
+        champion.PrizePaid = 20m;
+        champion.PrizePaidAtUtc = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc);
+
+        var table = TournamentExportService.Payouts(tournament);
+
+        Assert.NotNull(table);
+        Assert.Equal("Payouts", table.Title);
+        Assert.Equal(new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid on" }, table.Headers);
+
+        Assert.Equal(4, table.Rows.Count);
+        Assert.Equal("1", table.Rows[0][0]);
+        Assert.Equal("Seed1 P", table.Rows[0][1]);
+        Assert.Equal("20", table.Rows[0][2]);
+        Assert.Equal("20", table.Rows[0][3]);
+        Assert.NotEmpty(table.Rows[0][4]);
+
+        // An unpaid place keeps the amount it pays and leaves the two hand-out cells empty.
+        Assert.Equal("2", table.Rows[1][0]);
+        Assert.Equal("12", table.Rows[1][2]);
+        Assert.Equal(string.Empty, table.Rows[1][3]);
+        Assert.Equal(string.Empty, table.Rows[1][4]);
+    }
+
+    [Fact]
+    public void Payouts_KeepATakenBackHandOut_AndSayTheTickWasCleared()
+    {
+        var tournament = CompletedBracket();
+        var champion = BySeed(tournament, 1);
+        champion.PrizePaid = 20m;
+        champion.PrizePaidAtUtc = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc);
+        champion.PrizePaidClearedAtUtc = new DateTime(2026, 12, 9, 20, 40, 0, DateTimeKind.Utc);
+
+        var table = TournamentExportService.Payouts(tournament)!;
+
+        Assert.Equal("20", table.Rows[0][3]);
+        Assert.Contains("taken back", table.Rows[0][4]);
+    }
+
+    [Fact]
+    public void Payouts_AreNull_UntilAPlaceHasAPrize()
+    {
+        // A bracket pays nothing until its final is played, and a finished one with no fee pays nothing at all.
+        var unfinished = BuildBracket(TournamentFormat.SingleElimination, 4);
+        new BracketGenerationService().GenerateSingleElimination(unfinished);
+        Assert.Null(TournamentExportService.Payouts(unfinished));
+
+        var tournament = CompletedBracket();
+        tournament.EntryFee = 0m;
+        Assert.Null(TournamentExportService.Payouts(tournament));
+    }
+
     // ---- standings ---------------------------------------------------------------
 
     [Fact]

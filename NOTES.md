@@ -3,6 +3,25 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — the payouts sheet reads the payouts, not a second calculation
+
+**Why a section, not a button:** the Export dialog already owns the file work, the print page and
+the CSV naming, so a payout sheet there needs no new dialog and no second writer. The money window
+stays about editing money.
+
+**Columns:** `Place | Entrant | Prize ($) | Paid ($) | Paid on`. The prize is what the place pays
+now and the paid figure is `Entrant.PrizePaid` - two amounts, so a fee change after a hand-out
+shows on the sheet as it does on the row. Both hand-out cells stay empty while nothing was
+recorded; a taken-back record keeps its amount and date and adds `(taken back)`, because the
+record is the proof that money moved.
+
+**One source:** `TournamentExportService.Payouts` calls `PrizePayoutService.ComputePayouts` -
+the call the money window's list makes - and filters to rows that pay more than nothing, the same
+rule that list uses. Nothing is recomputed, so the sheet cannot disagree with the screen.
+
+**Dates:** `Paid on` reuses the page's `FormatDate` ("9 December 2026") in invariant English, not
+the machine's short date, so a sheet filed with the league's records reads the same on any PC.
+
 ## 2026-12-09 — one line adds up the night's pay table
 
 **The gap:** every hand-out was recorded and named, but nothing totalled what was left. The director
