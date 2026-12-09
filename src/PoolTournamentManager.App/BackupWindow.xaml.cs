@@ -67,6 +67,21 @@ public partial class BackupWindow : Window
         Application.Current.Shutdown();
     }
 
+    private void CopyElsewhereButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var picker = new Microsoft.Win32.OpenFolderDialog
+        {
+            Title = "Choose a folder for the copy",
+            Multiselect = false,
+        };
+        if (picker.ShowDialog(this) != true)
+        {
+            return;
+        }
+
+        _viewModel.CopySelectedTo(picker.FolderName);
+    }
+
     private void DataCheckButton_OnClick(object sender, RoutedEventArgs e)
     {
         var window = new DataCheckWindow(new DataCheckViewModel(), _themeService) { Owner = this };

@@ -5,6 +5,22 @@ the top of each section.
 
 ## Current status
 
+v0.95: **a backup can be written to a second place.**
+
+Every copy the app made lived beside the database on the same disk, so a disk failure took the
+data and all of its backups together. The Backups window could show the folder so the user could
+copy a file by hand, but nothing in the app did it.
+
+**Save a copy elsewhere…** writes the highlighted copy into a folder the user picks: a memory
+stick, a second drive, or a folder that a cloud app syncs. The copy is checked straight away - it
+is opened and its rows are counted - and the status line names the file. A file of the same name in
+that folder is never replaced; the copy takes the next free name, so an older copy on the stick
+survives. A copy that fails its check is deleted rather than left behind looking usable.
+
+When the chosen folder is on the same drive as the data, the status line says so: a disk failure
+still takes both copies. A missing folder, such as a memory stick that was pulled out, is reported
+in the same line and writes nothing.
+
 v0.94: **a backup can be tested before it is needed.**
 
 The Backups window could restore a copy but never say whether the copy was readable. A damaged file

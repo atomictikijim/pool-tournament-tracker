@@ -28,7 +28,8 @@
             Restoring replaces your current players and tournaments with the chosen copy; a safety copy of the
             current data is taken first, and the app closes so the restored data can be loaded.
             Test this copy opens the chosen file and counts its rows, so a copy that cannot be read is
-            found now rather than when you need it. The data check looks for leftover problems in old
+            found now rather than when you need it. Save a copy elsewhere writes it to another drive
+            or memory stick, because a copy on the same disk does not survive a disk failure. The data check looks for leftover problems in old
             tournaments and offers the obvious repair.
         </TextBlock>
 
@@ -61,8 +62,9 @@
 
         <!-- The actions wrap instead of clipping when the window is narrow; Close stays on the right. -->
         <DockPanel Grid.Row="4" Margin="0,12,0,0" LastChildFill="False">
+            <!-- Top-aligned so Close keeps its own height beside the wrapped row of actions. -->
             <Button DockPanel.Dock="Right" Content="Close" Padding="14,3" IsCancel="True" IsDefault="True"
-                    Click="CloseButton_OnClick" />
+                    VerticalAlignment="Top" Click="CloseButton_OnClick" />
             <WrapPanel DockPanel.Dock="Left" Orientation="Horizontal">
                 <Button Content="Back up now" Padding="10,3" Margin="0,0,8,4"
                         Command="{Binding BackupNowCommand}" />
@@ -71,6 +73,9 @@
                         IsEnabled="{Binding HasSelection}" Click="RestoreButton_OnClick" />
                 <Button Content="Test this copy" Padding="10,3" Margin="0,0,8,4"
                         Command="{Binding TestSelectedCommand}" />
+                <!-- Click only: the folder picker and the copy both run in the code-behind. -->
+                <Button Content="Save a copy elsewhere…" Padding="10,3" Margin="0,0,8,4"
+                        IsEnabled="{Binding HasSelection}" Click="CopyElsewhereButton_OnClick" />
                 <Button Content="Open backup folder" Padding="10,3" Margin="0,0,8,4"
                         Click="OpenFolderButton_OnClick" />
                 <Button Content="Check data…" Padding="10,3" Margin="0,0,8,4"

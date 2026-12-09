@@ -323,6 +323,79 @@ public class DatabaseBackupTests : IDisposable
         Assert.Throws<FileNotFoundException>(() => service.TestBackup(Path.Combine(_directory, "gone.db")));
     }
 
+    [Fact]
+    public void CopyBackupTo_WritesTheFileIntoAnotherFolderAndChecksIt()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "INSERT INTO Tournaments (Id, Name) VALUES ('t1', 'Thursday'), ('t2', 'Friday');");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc));
+        var stick = Path.Combine(_directory, "stick");
+        Directory.CreateDirectory(stick);
+
+        var copy = service.CopyBackupTo(backup!.Path, stick);
+
+        Assert.True(File.Exists(copy.Path));
+        Assert.Equal(backup.FileName, Path.GetFileName(copy.Path));
+        Assert.Equal(stick, Path.GetDirectoryName(copy.Path));
+        Assert.Equal(2, copy.Tournaments);
+        Assert.True(File.Exists(backup.Path));            // the original stays where it was
+        Assert.Single(service.ListBackups());
+    }
+
+    [Fact]
+    public void CopyBackupTo_NeverReplacesAFileAlreadyInThatFolder()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc));
+        var stick = Path.Combine(_directory, "stick");
+        Directory.CreateDirectory(stick);
+
+        var first = service.CopyBackupTo(backup!.Path, stick);
+        var second = service.CopyBackupTo(backup.Path, stick);
+
+        Assert.NotEqual(first.Path, second.Path);
+        Assert.Equal("tournaments-20261202-120000-2.db", Path.GetFileName(second.Path));
+        Assert.Equal(2, Directory.GetFiles(stick, "*.db").Length);
+    }
+
+    [Fact]
+    public void CopyBackupTo_RejectsAFolderThatIsNotThere()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup();
+
+        var error = Assert.Throws<DirectoryNotFoundException>(
+            () => service.CopyBackupTo(backup!.Path, Path.Combine(_directory, "no-drive")));
+        Assert.Contains("drive is connected", error.Message);
+    }
+
+    [Fact]
+    public void CopyBackupTo_RejectsAMissingSource()
+    {
+        var service = new DatabaseBackupService(DatabasePath);
+
+        Assert.Throws<FileNotFoundException>(
+            () => service.CopyBackupTo(Path.Combine(_directory, "gone.db"), _directory));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -149,6 +149,52 @@ public class BackupsViewModelTests : IDisposable
         Assert.False(viewModel.TestSelectedCommand.CanExecute(null));
     }
 
+    [Fact]
+    public void CopySelectedTo_WritesTheCopyAndSaysWhereItWent()
+    {
+        CreateDatabase("Wednesday 8-ball");
+        var viewModel = new BackupsViewModel(new DatabaseBackupService(DatabasePath));
+        viewModel.BackupNowCommand.Execute(null);
+
+        var stick = Path.Combine(_directory, "stick");
+        Directory.CreateDirectory(stick);
+        viewModel.CopySelectedTo(stick);
+
+        Assert.Single(Directory.GetFiles(stick, "*.db"));
+        Assert.Contains("Saved a copy to", viewModel.StatusMessage);
+        Assert.Contains(stick, viewModel.StatusMessage);
+        Assert.Contains("readable", viewModel.StatusMessage);
+        // Both folders are on this test machine's one drive, so the warning must be there.
+        Assert.Contains("same drive", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public void CopySelectedTo_OnAMissingFolder_SaysSoAndKeepsTheData()
+    {
+        CreateDatabase("Wednesday 8-ball");
+        var viewModel = new BackupsViewModel(new DatabaseBackupService(DatabasePath));
+        viewModel.BackupNowCommand.Execute(null);
+
+        viewModel.CopySelectedTo(Path.Combine(_directory, "no-drive"));
+
+        Assert.Contains("could not be saved", viewModel.StatusMessage);
+        Assert.Contains("drive is connected", viewModel.StatusMessage);
+        Assert.Single(viewModel.Backups);
+        Assert.Equal(1, TournamentCount());
+    }
+
+    [Fact]
+    public void CopySelectedTo_WithNoBackup_DoesNothing()
+    {
+        var viewModel = new BackupsViewModel(new DatabaseBackupService(DatabasePath));
+
+        viewModel.CopySelectedTo(_directory);
+
+        // No selection, so the "no backups yet" line is left alone and nothing is written.
+        Assert.Contains("No backups yet", viewModel.StatusMessage);
+        Assert.Empty(Directory.GetFiles(_directory, "*.db"));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

@@ -3,6 +3,27 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — a copy that leaves the disk
+
+**The gap:** every backup sat in `backups` beside the database, so a disk failure took the data and
+all twelve copies with it. The window showed the folder, but the user had to copy a file by hand.
+
+**How it works:** `DatabaseBackupService.CopyBackupTo` copies the chosen file into a folder the user
+picks, then calls `TestBackup` on the new file. The check is the reason the copy is worth anything:
+a write to a failing stick can succeed and still produce a file that will not open, and the row
+counts prove the copy holds what the original did.
+
+**Why the name is never reused:** `NextFreeCopyPath` adds `-2`, `-3` and so on. Overwriting the
+stick's only copy of last week's evening to save a file name would be a poor trade.
+
+**Why a failed check deletes the copy:** a corrupt file that sits in a folder named like a backup is
+worse than no file, because the next person to look assumes it works. Only the file this call just
+wrote is deleted, and only after it fails its own check.
+
+**Where the folder comes from:** `Microsoft.Win32.OpenFolderDialog` in the window's code-behind; the
+view model takes the chosen path, so `CopySelectedTo` stays testable without a dialog. The status
+line also compares drive roots and warns when the folder is on the data's disk.
+
 ## 2026-12-09 — testing a backup before it is needed
 
 **The gap:** the Backups window could restore a copy but never say whether the copy was readable. A

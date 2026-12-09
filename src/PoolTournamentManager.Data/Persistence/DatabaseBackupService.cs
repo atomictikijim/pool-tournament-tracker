@@ -214,6 +214,66 @@ public sealed class DatabaseBackupService
         return Convert.ToInt32(count.ExecuteScalar());
     }
 
+    /// <summary>
+    /// Writes one backup as a file in another folder - a memory stick, a second drive, a folder the
+    /// cloud app syncs - then checks the copy by opening it and counting its rows. A file of the same
+    /// name in that folder is never replaced: the copy takes the next free name instead, so an older
+    /// copy on the stick survives. A copy that fails its check is deleted rather than left behind as
+    /// something that looks usable.
+    /// </summary>
+    public BackupTestResult CopyBackupTo(string backupPath, string destinationFolder)
+    {
+        if (!File.Exists(backupPath))
+        {
+            throw new FileNotFoundException("That backup file no longer exists.", backupPath);
+        }
+
+        if (!Directory.Exists(destinationFolder))
+        {
+            throw new DirectoryNotFoundException(
+                "That folder is not there. Check that the drive is connected.");
+        }
+
+        var destination = NextFreeCopyPath(destinationFolder, Path.GetFileNameWithoutExtension(backupPath));
+        File.Copy(backupPath, destination);
+
+        try
+        {
+            return TestBackup(destination);
+        }
+        catch
+        {
+            TryDelete(destination);
+            throw;
+        }
+    }
+
+    /// <summary>The copy's name, or the next free one when that name is already taken in the folder.</summary>
+    private static string NextFreeCopyPath(string folder, string nameWithoutExtension)
+    {
+        var candidate = Path.Combine(folder, nameWithoutExtension + ".db");
+        for (var n = 2; File.Exists(candidate); n++)
+        {
+            candidate = Path.Combine(folder, $"{nameWithoutExtension}-{n}.db");
+        }
+
+        return candidate;
+    }
+
+    private static void TryDelete(string path)
+    {
+        try
+        {
+            File.Delete(path);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+
     private static string ConnectionString(string path) => new SqliteConnectionStringBuilder
     {
         DataSource = path,

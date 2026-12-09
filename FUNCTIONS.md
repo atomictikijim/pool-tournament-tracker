@@ -1263,6 +1263,12 @@ reachable from every tab):
   players, teams and matches. A copy that is damaged, is not one of this app's backups, or has
   gone missing is reported in the status line, and your current data is not touched. A table the
   copy predates counts as none, so an old file still tests clean.
+- **Save a copy elsewhere…** — write the highlighted copy into another folder: a memory stick, a
+  second drive, or a folder that a cloud app syncs. The copy is checked straight away (it is
+  opened and its rows are counted), and the status line names the file. A file of the same name
+  in that folder is never replaced; the new copy takes the next free name. If the folder is on
+  the same drive as your data, the status line says so, because a disk failure still takes both
+  copies.
 
 Because the data being replaced is saved first, a restore made by mistake can be undone
 by restoring the newest backup the restore itself created.
