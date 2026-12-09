@@ -92,6 +92,12 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    Visibility="{Binding PaymentStatus, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
 
+        <!-- Still to pay: the prizes of every place not ticked plus the entry fees still short, added up
+             in one line for the pay table. It hides while nothing is owed. -->
+        <TextBlock Text="{Binding StillToPayDisplay}" TextWrapping="Wrap" FontWeight="SemiBold"
+                   Margin="0,8,0,0"
+                   Visibility="{Binding HasStillToPay, Converter={StaticResource BoolToVisibilityConverter}}" />
+
         <Border Margin="0,10,0,0" Padding="8"
                 Background="{DynamicResource CardBackgroundBrush}"
                 BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"

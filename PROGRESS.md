@@ -5,6 +5,26 @@ the top of each section.
 
 ## Current status
 
+v0.90: **the money window adds up what is still to pay.**
+
+v0.88 and v0.89 made each hand-out visible row by row, but the pay table had to add the lines up
+itself at the end of the night: which places are still unticked, and how many entry fees are still
+short.
+
+One line under the paid list now does that sum: "Still to pay: 1st place ($24), 2nd place ($12) and
+$30 in entry fees from 3 entrants - $66 in all." The places part names every place not ticked as
+paid, with the amount it pays now (a tied place is added up under its one label), and the fees part
+counts each playing entrant's shortfall against the fee typed in the box - an overpayment never
+cancels someone else's debt, the same rule the roster header follows. The line hides while nothing
+is owed.
+
+The line reads the live values, so a tick or an untick moves it at once, a collected fee moves it
+after a save, and typing a new fee moves the entry-fee figure as the box changes.
+
+The tests check the full line for an unpaid round robin, that a tick takes a place off it and an
+untick puts it back, that a bigger fee raises the fee part, and that an elimination bracket with no
+places to pay yet shows only the entry fees.
+
 v0.89: **a paid row shows what was handed over beside what it pays now.**
 
 v0.88 kept the record when a tick was taken back, so a place could hold an amount that no longer

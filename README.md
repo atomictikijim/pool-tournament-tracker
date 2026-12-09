@@ -85,7 +85,9 @@ live results on a second screen.
   Taking a tick back keeps the record - the amount, the day it was paid and the day the tick was
   cleared - so a mis-click cannot erase a hand-out, and the warning names it as taken back. When a fee
   change makes a place worth more or less than the amount on record, the row shows both figures
-  ("recorded $24, now $30"), so the shortfall is visible at a glance. The Prize
+  ("recorded $24, now $30"), so the shortfall is visible at a glance. A **Still to pay** line under the
+  list adds up the prizes of every place not ticked and the entry fees still short, so the pay table has
+  its number at the end of the night. The Prize
   Payouts panel and the Display window mark a settled row with "(paid)".
 - **Export and print.** **Export...** on the Tournament tab writes the final results, the
   standings, the round table sheet and the per-table history out as one printable HTML page

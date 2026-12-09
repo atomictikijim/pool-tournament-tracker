@@ -396,7 +396,14 @@ mis-click therefore cannot erase a hand-out. Ticking the place again records a f
 fee or place change makes the place worth a different amount than the one on record, the row also
 shows both - "recorded $24, now $30" - so a shortfall is visible without reading the note. The
 difference is not paid by itself: the record only says what was given. The
-window's warning names a taken-back record as well, so it is not lost before you save. A Round Robin or Chip
+window's warning names a taken-back record as well, so it is not lost before you save.
+
+A **Still to pay** line under the paid list gives the pay table its number at the end of the night.
+It names every place that is not ticked, with the amount it pays now, and adds the entry fees still
+short of the fee typed - for example "Still to pay: 1st place ($24), 2nd place ($12) and $30 in entry
+fees from 3 entrants - $66 in all". Ticking a place, or collecting a fee on the roster, takes it off
+the line at once, and a new fee moves the entry-fee figure as you type. The line hides while nothing
+is owed. A Round Robin or Chip
 Tournament lists its places as soon as its standings exist; an elimination bracket lists them once its
 final has been played, because until then there is no finishing order to pay.
 

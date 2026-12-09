@@ -115,6 +115,68 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
     /// applies, so this preview matches the payout panel after the save.</summary>
     public decimal PrizePool => Math.Floor(Math.Max(0m, TotalEntryFees - HostCut));
 
+    /// <summary>
+    /// The prizes of every place not ticked as paid: the money the pay table still has to hand out.
+    /// A tied place shares one label, so its rows are added up under that label.
+    /// </summary>
+    public decimal UnpaidPrizes => Payments.Where(p => !p.IsPaid).Sum(p => p.Amount);
+
+    /// <summary>
+    /// Entry fees still to collect against the fee typed now: each playing entrant's shortfall. An
+    /// overpayment never cancels someone else's debt, the same rule as OutstandingEntryFees.
+    /// </summary>
+    public decimal UnpaidEntryFees => _tournament.Entrants
+        .Where(e => !e.IsWaitlisted)
+        .Sum(e => Math.Max(0m, EntryFee - e.EntryFeePaid));
+
+    /// <summary>How many playing entrants are still short of the fee.</summary>
+    public int UnpaidEntryFeeCount => _tournament.Entrants
+        .Count(e => !e.IsWaitlisted && e.EntryFeePaid < EntryFee);
+
+    /// <summary>Everything still to pay: the unpaid prizes plus the entry fees still to collect.</summary>
+    public decimal StillToPayTotal => UnpaidPrizes + UnpaidEntryFees;
+
+    public bool HasStillToPay => StillToPayTotal > 0m;
+
+    /// <summary>
+    /// "Still to pay: 2nd place ($12) and 3rd place ($4) - $46 in all." - the one line the pay table
+    /// needs at the end of the night. It names each unpaid place, then the entry fees still short,
+    /// and reads the live fee, so typing a new one moves the figure at once. Empty while nothing is
+    /// owed, which hides the line.
+    /// </summary>
+    public string StillToPayDisplay
+    {
+        get
+        {
+            var places = Payments
+                .Where(p => !p.IsPaid)
+                .GroupBy(p => p.PlaceDisplay)
+                .Select(g => $"{g.First().PlaceLabel} ({g.Sum(p => p.Amount):C0})")
+                .ToList();
+
+            var parts = new List<string>();
+            if (places.Count > 0)
+            {
+                // One "and" in the line: a comma list of places before the fees, or JoinAnd when the
+                // places are the whole line.
+                parts.Add(UnpaidEntryFees > 0m ? string.Join(", ", places) : JoinAnd(places));
+            }
+
+            if (UnpaidEntryFees > 0m)
+            {
+                parts.Add($"{UnpaidEntryFees:C0} in entry fees from {UnpaidEntryFeeCount} "
+                    + (UnpaidEntryFeeCount == 1 ? "entrant" : "entrants"));
+            }
+
+            return parts.Count switch
+            {
+                0 => string.Empty,
+                1 => $"Still to pay: {parts[0]}.",
+                _ => $"Still to pay: {JoinAnd(parts)} - {StillToPayTotal:C0} in all."
+            };
+        }
+    }
+
     /// <summary>"Entry fees $500 from 25 entrants · Host cut (10%) $50 · Prize pool $450".</summary>
     public string Summary =>
         $"Entry fees {TotalEntryFees:C0} from {EntrantCount} {(EntrantCount == 1 ? "entrant" : "entrants")}"
@@ -332,6 +394,12 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(WarningText));
         OnPropertyChanged(nameof(HasWarning));
+        OnPropertyChanged(nameof(UnpaidPrizes));
+        OnPropertyChanged(nameof(UnpaidEntryFees));
+        OnPropertyChanged(nameof(UnpaidEntryFeeCount));
+        OnPropertyChanged(nameof(StillToPayTotal));
+        OnPropertyChanged(nameof(HasStillToPay));
+        OnPropertyChanged(nameof(StillToPayDisplay));
     }
 
     /// <summary>

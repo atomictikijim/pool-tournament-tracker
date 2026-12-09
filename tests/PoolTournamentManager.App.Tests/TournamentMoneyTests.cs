@@ -455,6 +455,84 @@ public class TournamentMoneyTests : IDisposable
     }
 
     [Fact]
+    public void StillToPay_NamesTheUnpaidPlacesAndTheUnpaidEntryFees()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);   // pays 1st $24, 2nd $12, 3rd $4
+        tournament.Entrants[0].EntryFeePaid = 10m;       // one fee of four is in hand
+        var editor = new TournamentMoneyViewModel(tournament);
+
+        Assert.True(editor.HasStillToPay);
+        Assert.Equal(40m, editor.UnpaidPrizes);          // nothing handed out yet
+        Assert.Equal(30m, editor.UnpaidEntryFees);       // three of four fees short
+        Assert.Equal(3, editor.UnpaidEntryFeeCount);
+        Assert.Equal(70m, editor.StillToPayTotal);
+        Assert.Contains("Still to pay", editor.StillToPayDisplay);
+        Assert.Contains($"1st place ({24m:C0})", editor.StillToPayDisplay);
+        Assert.Contains($"2nd place ({12m:C0})", editor.StillToPayDisplay);
+        Assert.Contains($"3rd place ({4m:C0})", editor.StillToPayDisplay);
+        Assert.Contains($"{30m:C0} in entry fees from 3 entrants", editor.StillToPayDisplay);
+        Assert.Contains($"{70m:C0} in all", editor.StillToPayDisplay);
+    }
+
+    [Fact]
+    public async Task TheStillToPayLine_FollowsTheTicksAndTheNewFee()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+
+        // Every fee is taken: only the three prizes are still to pay.
+        foreach (var entrant in editor!.Tournament.Entrants)
+        {
+            entrant.EntryFeePaid = editor.EntryFee;
+        }
+
+        editor.RefreshPayments();
+        Assert.Equal(0m, editor.UnpaidEntryFees);
+        Assert.DoesNotContain("entry fees", editor.StillToPayDisplay);
+        Assert.Contains("Still to pay", editor.StillToPayDisplay);
+
+        // Ticking a place takes its prize off the line at once.
+        editor.Payments[0].IsPaid = true;
+        await editor.PaymentSave;
+        Assert.Equal(16m, editor.UnpaidPrizes);        // 2nd $12 and 3rd $4
+        Assert.DoesNotContain("1st place", editor.StillToPayDisplay);
+        Assert.Contains($"2nd place ({12m:C0})", editor.StillToPayDisplay);
+
+        // Unticking it puts the prize back, because the tick no longer stands.
+        editor.Payments[0].IsPaid = false;
+        await editor.PaymentSave;
+        Assert.Equal(40m, editor.UnpaidPrizes);
+        Assert.Contains($"1st place ({24m:C0})", editor.StillToPayDisplay);
+
+        // A bigger fee raises what is still to collect: each of the four is $5 short of $15.
+        editor.EntryFee = 15m;
+        Assert.Equal(20m, editor.UnpaidEntryFees);
+        Assert.Contains($"{20m:C0} in entry fees from 4 entrants", editor.StillToPayDisplay);
+
+        // Nothing owed: the line hides.
+        foreach (var entrant in editor.Tournament.Entrants)
+        {
+            entrant.EntryFeePaid = 15m;
+        }
+
+        foreach (var payment in editor.Payments)
+        {
+            payment.IsPaid = true;
+        }
+
+        await editor.PaymentSave;
+        Assert.False(editor.HasStillToPay);
+        Assert.Equal(string.Empty, editor.StillToPayDisplay);
+    }
+
+    [Fact]
     public void AnEliminationBracketHasNoPaidPlacesUntilItsFinalIsPlayed()
     {
         using var ctx = NewContext();
@@ -467,6 +545,10 @@ public class TournamentMoneyTests : IDisposable
         Assert.True(editor.ShowPaymentsHint);
         Assert.Contains("No place pays a prize yet", editor.PaymentsHint);
         Assert.False(editor.HasWarning);
+
+        // No place pays yet, so the line only carries the entry fees: four at $10, none taken.
+        Assert.Equal(40m, editor.UnpaidEntryFees);
+        Assert.Equal($"Still to pay: {40m:C0} in entry fees from 4 entrants.", editor.StillToPayDisplay);
     }
 
     [Fact]

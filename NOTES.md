@@ -3,6 +3,28 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — one line adds up the night's pay table
+
+**The gap:** every hand-out was recorded and named, but nothing totalled what was left. The director
+read the paid list and the roster header and added them up by hand.
+
+**Derived, not stored:** `TournamentMoneyViewModel.StillToPayDisplay` is built from the list it sits
+under - `Payments.Where(p => !p.IsPaid)` summed by place label, so a tied place is named once - plus
+`UnpaidEntryFees`, each playing entrant's shortfall against the fee typed in the box. There is no
+new saved field and no second source of truth.
+
+**The typed fee, not the saved one:** `UnpaidEntryFees` uses the window's `EntryFee`, not
+`tournament.EntryFee`, so the figure follows the box as the director types. `OutstandingEntryFees`
+in `PrizePayoutService` reads the saved tournament and stays the roster's figure; the two agree
+whenever the box has not been edited.
+
+**Overpayments:** `Math.Max(0m, EntryFee - EntryFeePaid)` per entrant, the same rule
+`OutstandingEntryFees` uses, so one entrant paying ahead never hides another's debt.
+
+**Refresh:** `RefreshPreview` raises the six derived properties, which is the path a tick, an untick,
+a fee change and `RefreshPayments` after a save all reach. A collected fee on the roster only shows
+here after the window is rebuilt from the saved money.
+
 ## 2026-12-09 — the shortfall reads on the row, not only in the note
 
 **The gap:** after v0.88 a place kept its recorded amount, and a fee change moved the amount it pays.
