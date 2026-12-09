@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         Title="Backups"
-        Width="620" Height="430"
+        Width="700" Height="440"
         MinWidth="520" MinHeight="360"
         WindowStartupLocation="CenterOwner"
         Icon="Assets/Logo.png"
@@ -27,7 +27,9 @@
             A copy of your database is saved automatically each time the app starts, and the last few are kept.
             Restoring replaces your current players and tournaments with the chosen copy; a safety copy of the
             current data is taken first, and the app closes so the restored data can be loaded.
-            The data check looks for leftover problems in old tournaments and offers the obvious repair.
+            Test this copy opens the chosen file and counts its rows, so a copy that cannot be read is
+            found now rather than when you need it. The data check looks for leftover problems in old
+            tournaments and offers the obvious repair.
         </TextBlock>
 
         <Border Grid.Row="2" Background="{DynamicResource CardBackgroundBrush}"
@@ -57,18 +59,23 @@
         <TextBlock Grid.Row="3" Text="{Binding StatusMessage}" TextWrapping="Wrap" Margin="0,10,0,0"
                    Foreground="{DynamicResource TextSecondaryBrush}" />
 
+        <!-- The actions wrap instead of clipping when the window is narrow; Close stays on the right. -->
         <DockPanel Grid.Row="4" Margin="0,12,0,0" LastChildFill="False">
-            <Button DockPanel.Dock="Left" Content="Back up now" Padding="10,3"
-                    Command="{Binding BackupNowCommand}" />
-            <!-- Click only (no Command) so the confirmation dialog runs once; IsEnabled follows the selection. -->
-            <Button DockPanel.Dock="Left" Content="Restore selected…" Padding="10,3" Margin="8,0,0,0"
-                    IsEnabled="{Binding HasSelection}" Click="RestoreButton_OnClick" />
-            <Button DockPanel.Dock="Left" Content="Open backup folder" Padding="10,3" Margin="8,0,0,0"
-                    Click="OpenFolderButton_OnClick" />
-            <Button DockPanel.Dock="Left" Content="Check data…" Padding="10,3" Margin="8,0,0,0"
-                    Click="DataCheckButton_OnClick" />
             <Button DockPanel.Dock="Right" Content="Close" Padding="14,3" IsCancel="True" IsDefault="True"
                     Click="CloseButton_OnClick" />
+            <WrapPanel DockPanel.Dock="Left" Orientation="Horizontal">
+                <Button Content="Back up now" Padding="10,3" Margin="0,0,8,4"
+                        Command="{Binding BackupNowCommand}" />
+                <!-- Click only (no Command) so the confirmation dialog runs once; IsEnabled follows the selection. -->
+                <Button Content="Restore selected…" Padding="10,3" Margin="0,0,8,4"
+                        IsEnabled="{Binding HasSelection}" Click="RestoreButton_OnClick" />
+                <Button Content="Test this copy" Padding="10,3" Margin="0,0,8,4"
+                        Command="{Binding TestSelectedCommand}" />
+                <Button Content="Open backup folder" Padding="10,3" Margin="0,0,8,4"
+                        Click="OpenFolderButton_OnClick" />
+                <Button Content="Check data…" Padding="10,3" Margin="0,0,8,4"
+                        Click="DataCheckButton_OnClick" />
+            </WrapPanel>
         </DockPanel>
     </Grid>
 </Window>

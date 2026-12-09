@@ -3,6 +3,25 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — testing a backup before it is needed
+
+**The gap:** the Backups window could restore a copy but never say whether the copy was readable. A
+damaged file was found at the worst possible moment - after the data it was meant to replace was
+already lost.
+
+**How it works:** `DatabaseBackupService.TestBackup` opens the file read-only, runs the same
+integrity check and "is this one of our backups" check that `Restore` uses, then counts rows in
+`Tournaments`, `Players`, `Teams` and `Matches`. It never opens the live database, so the test
+cannot change anything.
+
+**Why a missing table counts as none:** `Teams` arrived after the first release, so an old copy
+would fail a plain `SELECT COUNT(*) FROM Teams`. `CountRows` checks `sqlite_master` first and
+reports 0 for a table the copy predates.
+
+**Where it shows:** a **Test this copy** button beside **Restore selected…**, enabled only with a
+selection, and the result in the window's status line. A failure is reported there too, not thrown:
+finding out that a copy is bad is the point of the button.
+
 ## 2026-12-09 — telling the director the last run was cut short
 
 **The gap:** the follow-up said "the app repairs data at startup but never tells the director what

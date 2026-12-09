@@ -5,6 +5,19 @@ the top of each section.
 
 ## Current status
 
+v0.94: **a backup can be tested before it is needed.**
+
+The Backups window could restore a copy but never say whether the copy was readable. A damaged file
+was found at the worst moment: after the data it was meant to replace was already lost.
+
+**Test this copy** opens the highlighted file read-only, runs the same integrity check the restore
+uses, and counts its rows: tournaments, players, teams and matches. The status line says what the
+copy holds, or why it cannot be read. The live database is not touched and the list is unchanged.
+
+A copy taken before a table existed counts that table as none, so an old file still tests clean. A
+file that is not one of this app's backups, or that has gone missing, is reported in the same line
+instead of being thrown at the window.
+
 v0.93: **a start after a crash says what was in play.**
 
 The app repaired nothing and said nothing: after a power cut the director saw the same window as

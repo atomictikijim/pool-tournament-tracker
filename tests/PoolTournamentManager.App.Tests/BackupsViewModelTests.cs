@@ -109,6 +109,46 @@ public class BackupsViewModelTests : IDisposable
         Assert.Contains("Restored", viewModel.StatusMessage);
     }
 
+    [Fact]
+    public void TestSelected_ReportsTheCountsInTheChosenCopy()
+    {
+        CreateDatabase("Wednesday 8-ball", "Thursday 9-ball");
+        var viewModel = new BackupsViewModel(new DatabaseBackupService(DatabasePath));
+        viewModel.BackupNowCommand.Execute(null);
+
+        Assert.True(viewModel.TestSelectedCommand.CanExecute(null));
+        viewModel.TestSelectedCommand.Execute(null);
+
+        Assert.Contains("readable", viewModel.StatusMessage);
+        Assert.Contains("2 tournaments", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public void TestSelected_OnADamagedCopy_SaysSoAndKeepsTheData()
+    {
+        CreateDatabase("Wednesday 8-ball");
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc));
+        File.WriteAllText(backup!.Path, "not a database");
+
+        var viewModel = new BackupsViewModel(service);
+        viewModel.SelectedBackup = Assert.Single(viewModel.Backups);
+
+        viewModel.TestSelectedCommand.Execute(null);
+
+        Assert.Contains("could not be read", viewModel.StatusMessage);
+        Assert.Single(viewModel.Backups);
+        Assert.Equal(1, TournamentCount());
+    }
+
+    [Fact]
+    public void TestSelected_WithNoBackup_IsNotAvailable()
+    {
+        var viewModel = new BackupsViewModel(new DatabaseBackupService(DatabasePath));
+
+        Assert.False(viewModel.TestSelectedCommand.CanExecute(null));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

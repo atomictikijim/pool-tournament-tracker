@@ -192,7 +192,8 @@ live results on a second screen.
   every startup and every ten minutes while the app is open (plus one on exit; the last
   twelve are kept), and a **Backups** button in the header takes an extra copy on demand,
   restores an earlier one (the replaced data is kept as a safety copy), or opens the
-  folder. Everything stays under `%LOCALAPPDATA%`, never beside the exe.
+  folder. **Test this copy** opens the chosen file and counts its rows, so a copy that cannot be
+  read is found now, not when it is needed. Everything stays under `%LOCALAPPDATA%`, never beside the exe.
 - **A restart note.** The app keeps a small marker file while it runs and removes it on a normal
   exit. If the last run was cut short - a crash, a power cut, a forced restart - the next start
   shows a note above the tabs: when that run started, every match the record still shows as

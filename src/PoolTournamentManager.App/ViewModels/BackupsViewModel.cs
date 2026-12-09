@@ -29,7 +29,11 @@ public partial class BackupsViewModel : ObservableObject
     /// <summary>Drives the Restore button's enabled state (nothing selected, nothing to restore).</summary>
     public bool HasSelection => SelectedBackup is not null;
 
-    partial void OnSelectedBackupChanged(DatabaseBackupFile? value) => OnPropertyChanged(nameof(HasSelection));
+    partial void OnSelectedBackupChanged(DatabaseBackupFile? value)
+    {
+        OnPropertyChanged(nameof(HasSelection));
+        TestSelectedCommand.NotifyCanExecuteChanged();
+    }
 
     [ObservableProperty]
     private string? _statusMessage;
@@ -64,6 +68,28 @@ public partial class BackupsViewModel : ObservableObject
         StatusMessage = backup is null
             ? "There's no database to back up yet."
             : $"Backed up to {backup.FileName}.";
+    }
+
+    /// <summary>
+    /// Opens the selected copy read-only and counts its rows. A copy that cannot be read is
+    /// reported in the status line, not thrown: finding that out now is the point of the button.
+    /// </summary>
+    [RelayCommand(CanExecute = nameof(HasSelection))]
+    private void TestSelected()
+    {
+        if (SelectedBackup is null)
+        {
+            return;
+        }
+
+        try
+        {
+            StatusMessage = _service.TestBackup(SelectedBackup.Path).Summary;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"That copy could not be read: {ex.Message}";
+        }
     }
 
     /// <summary>Replaces the live database with the selected backup; throws if the file is bad.</summary>

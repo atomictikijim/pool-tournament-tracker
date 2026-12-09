@@ -224,6 +224,105 @@ public class DatabaseBackupTests : IDisposable
         Assert.Equal(0, Scalar(DatabasePath, "SELECT COUNT(*) FROM Tournaments;"));
     }
 
+    [Fact]
+    public void TestBackup_CountsTheRowsInTheCopy()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "CREATE TABLE Players (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "CREATE TABLE Teams (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "CREATE TABLE Matches (Id TEXT PRIMARY KEY);");
+            Execute(live, "INSERT INTO Tournaments (Id, Name) VALUES ('t1', 'Thursday'), ('t2', 'Friday');");
+            Execute(live, "INSERT INTO Players (Id, Name) VALUES ('p1', 'Ann'), ('p2', 'Dan'), ('p3', 'Eve');");
+            Execute(live, "INSERT INTO Teams (Id, Name) VALUES ('m1', 'Rack Pack');");
+            Execute(live, "INSERT INTO Matches (Id) VALUES ('x1'), ('x2'), ('x3'), ('x4');");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc));
+        Assert.NotNull(backup);
+
+        var result = service.TestBackup(backup!.Path);
+
+        Assert.Equal(2, result.Tournaments);
+        Assert.Equal(3, result.Players);
+        Assert.Equal(1, result.Teams);
+        Assert.Equal(4, result.Matches);
+        Assert.Equal("This copy is readable: 2 tournaments, 3 players, 1 team, 4 matches.", result.Summary);
+    }
+
+    [Fact]
+    public void TestBackup_CountsATableTheCopyPredatesAsNone()
+    {
+        // Teams arrived after the first release, so an old copy must still test clean.
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);");
+            Execute(live, "INSERT INTO Tournaments (Id, Name) VALUES ('t1', 'Thursday');");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var backup = service.CreateBackup(new DateTime(2026, 12, 2, 12, 0, 0, DateTimeKind.Utc));
+
+        var result = service.TestBackup(backup!.Path);
+
+        Assert.Equal(1, result.Tournaments);
+        Assert.Equal(0, result.Teams);
+        Assert.Equal(0, result.Matches);
+    }
+
+    [Fact]
+    public void TestBackup_RejectsGarbageAndLeavesTheLiveDatabaseAlone()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY);");
+        }
+
+        var junk = Path.Combine(_directory, "junk.db");
+        File.WriteAllText(junk, "this is not a database");
+
+        var service = new DatabaseBackupService(DatabasePath);
+
+        var error = Assert.Throws<InvalidOperationException>(() => service.TestBackup(junk));
+        Assert.Contains("readable database backup", error.Message);
+        Assert.Equal(0, Scalar(DatabasePath, "SELECT COUNT(*) FROM Tournaments;"));
+    }
+
+    [Fact]
+    public void TestBackup_RejectsAFileThatIsNotOneOfOurBackups()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Tournaments (Id TEXT PRIMARY KEY);");
+        }
+
+        var foreign = Path.Combine(_directory, "not-ours.db");
+        using (var connection = new SqliteConnection($"Data Source={foreign}"))
+        {
+            connection.Open();
+            Execute(connection, "CREATE TABLE SomethingElse (Id INTEGER PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+
+        var error = Assert.Throws<InvalidOperationException>(() => service.TestBackup(foreign));
+        Assert.Contains("Pool Tournament Manager backup", error.Message);
+    }
+
+    [Fact]
+    public void TestBackup_RejectsAMissingFile()
+    {
+        var service = new DatabaseBackupService(DatabasePath);
+
+        Assert.Throws<FileNotFoundException>(() => service.TestBackup(Path.Combine(_directory, "gone.db")));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

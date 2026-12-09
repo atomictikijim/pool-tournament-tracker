@@ -164,6 +164,56 @@ public sealed class DatabaseBackupService
         File.Copy(backupPath, DatabasePath, overwrite: true);
     }
 
+    /// <summary>
+    /// Opens a backup read-only, runs the same integrity and "is this one of our backups" checks
+    /// that a restore uses, and counts its rows. The live database is never opened, so testing a
+    /// copy cannot change anything. Throws when the file is missing or cannot be read, so a bad
+    /// copy is found now rather than at the moment it is needed.
+    /// </summary>
+    public BackupTestResult TestBackup(string backupPath)
+    {
+        if (!File.Exists(backupPath))
+        {
+            throw new FileNotFoundException("That backup file no longer exists.", backupPath);
+        }
+
+        ValidateBackup(backupPath);
+
+        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder
+        {
+            DataSource = backupPath,
+            Mode = SqliteOpenMode.ReadOnly,
+            Pooling = false,
+        }.ToString());
+        connection.Open();
+
+        return new BackupTestResult(
+            backupPath,
+            CountRows(connection, "Tournaments"),
+            CountRows(connection, "Players"),
+            CountRows(connection, "Teams"),
+            CountRows(connection, "Matches"));
+    }
+
+    /// <summary>
+    /// Rows in one table of a backup. A table the copy predates counts as none: Teams arrived after
+    /// the first release, so an old copy must still test clean instead of failing on a missing table.
+    /// </summary>
+    private static int CountRows(SqliteConnection connection, string table)
+    {
+        using var exists = connection.CreateCommand();
+        exists.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = $name;";
+        exists.Parameters.AddWithValue("$name", table);
+        if (Convert.ToInt64(exists.ExecuteScalar()) == 0)
+        {
+            return 0;
+        }
+
+        using var count = connection.CreateCommand();
+        count.CommandText = $"SELECT COUNT(*) FROM \"{table}\";";
+        return Convert.ToInt32(count.ExecuteScalar());
+    }
+
     private static string ConnectionString(string path) => new SqliteConnectionStringBuilder
     {
         DataSource = path,
