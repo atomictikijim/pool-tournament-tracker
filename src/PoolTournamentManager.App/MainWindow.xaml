@@ -224,6 +224,7 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
@@ -256,7 +257,41 @@
             </DockPanel>
         </Border>
 
-        <TabControl x:Name="MainTabControl" Grid.Row="1" Margin="10" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+        <!-- Restart note: shown above the tabs when the last run did not shut down (see
+             SessionMarker and RestartNoteBuilder). It names what was in play, says what to compare,
+             and hides while the app has no such news - a normal start shows nothing here. -->
+        <Border Grid.Row="1" Margin="10,4,10,0" Padding="10,8"
+                Background="{DynamicResource CardBackgroundBrush}"
+                BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"
+                Visibility="{Binding HasRestartNote, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="{Binding RestartHeadline}" FontWeight="Bold" TextWrapping="Wrap" />
+                    <ItemsControl ItemsSource="{Binding RestartInPlayLines}" Margin="0,4,0,0">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <TextBlock TextWrapping="Wrap" FontSize="11" Margin="0,1,0,0">
+                                    <Run Text="•  " Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <Run Text="{Binding Mode=OneWay}" />
+                                </TextBlock>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{Binding RestartCheckText}" TextWrapping="Wrap" FontSize="11"
+                               Margin="0,6,0,0" Foreground="{DynamicResource TextSecondaryBrush}" />
+                </StackPanel>
+                <Button Grid.Column="1" Content="Close" Padding="10,2" Margin="10,0,0,0"
+                        VerticalAlignment="Top"
+                        Command="{Binding DismissRestartNoteCommand}"
+                        ToolTip="Hide this note for now - it returns only if the app is cut short again" />
+            </Grid>
+        </Border>
+
+        <TabControl x:Name="MainTabControl" Grid.Row="2" Margin="10" SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
         <TabItem Header="Players">
             <Grid Margin="10">
                 <Grid.RowDefinitions>

@@ -14,6 +14,7 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly ITeamRepository _teamRepository;
     private readonly ITournamentRepository _tournamentRepository;
     private readonly IUpdateCheckService _updateCheck;
+    private readonly SessionMarker _sessionMarker;
     private int _historyLoadVersion;
 
     public ObservableCollection<Player> Players { get; } = new();
@@ -55,6 +56,25 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool HasUpdateNotice => UpdateNotice is not null;
 
+    /// <summary>
+    /// "The app did not shut down. It started on ... Here is what the record says was in play." -
+    /// shown in the banner above the tabs when the last run was cut short. Null when the last run
+    /// closed normally, or once the director dismisses the note.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRestartNote))]
+    private string? _restartHeadline;
+
+    /// <summary>One line per tournament or match that was in play when the last run ended.</summary>
+    public ObservableCollection<string> RestartInPlayLines { get; } = new();
+
+    /// <summary>The sentences under the list: what to compare and where the repair is.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasRestartNote))]
+    private string? _restartCheckText;
+
+    public bool HasRestartNote => RestartHeadline is not null;
+
     /// <summary>Index of the selected tab on the main window's TabControl (0=Players, 1=Teams,
     /// 2=Tournament, 3=Tournament Settings). Set from code-behind when "Edit Tournament" is
     /// clicked, and automatically to 2 whenever a tournament is created or saved (see
@@ -69,15 +89,60 @@ public partial class MainWindowViewModel : ObservableObject
         ITournamentRepository tournamentRepository,
         TournamentViewModel tournamentViewModel,
         ThemeService themeService,
-        IUpdateCheckService? updateCheck = null)
+        IUpdateCheckService? updateCheck = null,
+        SessionMarker? sessionMarker = null)
     {
         _playerRepository = playerRepository;
         _teamRepository = teamRepository;
         _tournamentRepository = tournamentRepository;
         _updateCheck = updateCheck ?? new UpdateCheckService();
+        _sessionMarker = sessionMarker ?? new SessionMarker();
         Tournament = tournamentViewModel;
         Theme = themeService;
         Tournament.TournamentReady += () => SelectedTabIndex = 2;
+    }
+
+    /// <summary>
+    /// Marks this run as open and, when the last one never closed, reads the saved state into the
+    /// banner: what was in play, and what to check. A read that fails leaves no banner - the note is
+    /// a courtesy at startup, so it must never be the reason the app does not open.
+    /// </summary>
+    public async Task LoadRestartNoteAsync()
+    {
+        var previousRunStarted = _sessionMarker.Begin(DateTime.UtcNow);
+        if (previousRunStarted is null)
+        {
+            return;
+        }
+
+        RestartNote note;
+        try
+        {
+            var tournaments = await _tournamentRepository.GetIntegritySnapshotAsync();
+            note = RestartNoteBuilder.Build(tournaments, previousRunStarted.Value);
+        }
+        catch
+        {
+            return;
+        }
+
+        RestartInPlayLines.Clear();
+        foreach (var line in note.InPlay)
+        {
+            RestartInPlayLines.Add(line);
+        }
+
+        RestartCheckText = string.Join(" ", note.Check);
+        RestartHeadline = note.Headline;
+    }
+
+    /// <summary>Puts the restart banner away for the rest of this run.</summary>
+    [RelayCommand]
+    public void DismissRestartNote()
+    {
+        RestartHeadline = null;
+        RestartCheckText = null;
+        RestartInPlayLines.Clear();
     }
 
     /// <summary>

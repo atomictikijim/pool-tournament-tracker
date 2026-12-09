@@ -50,6 +50,10 @@ public partial class MainWindow : Window
         await _viewModel.Tournament.InitializeAsync();
         await _viewModel.LoadSelectedPlayerHistoryAsync();
 
+        // Only after the board is loaded: the note names what the record shows was in play, and the
+        // banner must not hold up a single tab.
+        await _viewModel.LoadRestartNoteAsync();
+
         // Not awaited: an update check must never hold up the window, and a machine with no network
         // simply gets no notice (see UpdateCheckService - every failure is quiet).
         _ = _viewModel.CheckForUpdatesAsync();

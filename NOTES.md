@@ -3,6 +3,34 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — telling the director the last run was cut short
+
+**The gap:** the follow-up said "the app repairs data at startup but never tells the director what
+happened". There is no automatic repair at startup - migrations run, a backup is taken, and that is
+all - so the honest fix is a note that names what the record shows and points at **Check data…**,
+not a claim that something was fixed.
+
+**How a cut-short run is known:** `SessionMarker` writes `%LOCALAPPDATA%\PoolTournamentManager\
+session.txt` with the run's start (ISO 8601, UTC) as the window loads, and `App.OnExit` deletes it.
+A marker on disk at the next start is the only signal needed - no heartbeat, no write per action.
+A forced kill, a power cut and a crash all leave it; a normal close never does. Every failure in
+the marker is swallowed: a read-only folder must not stop the app from opening.
+
+**Why the note is built from a snapshot:** `RestartNoteBuilder` is pure and takes the tournaments
+plus the previous start and a UTC-to-local function, so the words are testable on any machine and
+the note can only say what the rows hold. It reads `GetIntegritySnapshotAsync` (AsNoTracking) so
+the board's tracked tournament is untouched.
+
+**What it says:** the run's start in local time, one line per in-progress match (names, score,
+table, round), a ring game's rack and shooter, a chip event's remaining players, or "still in
+progress, with no match running". The check list only names the score comparison when a match was
+running, adds the money ticks when any hand-out or fee is on record, and always names **Check
+data…**. An idle run gets one line: nothing was in play, copies are under Backups.
+
+**Where it shows:** a card above the tab strip in the main window, bound to `HasRestartNote`, with
+**Close** (`DismissRestartNoteCommand`). Not a modal: a note that blocks the board at the start of
+a busy evening would be worse than the silence it replaces.
+
 ## 2026-12-09 — a button called Cancel that cannot cancel
 
 **The gap:** the Paid tick writes the record the moment it is pressed (v0.87), so the window's Cancel

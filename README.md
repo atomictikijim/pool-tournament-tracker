@@ -193,6 +193,11 @@ live results on a second screen.
   twelve are kept), and a **Backups** button in the header takes an extra copy on demand,
   restores an earlier one (the replaced data is kept as a safety copy), or opens the
   folder. Everything stays under `%LOCALAPPDATA%`, never beside the exe.
+- **A restart note.** The app keeps a small marker file while it runs and removes it on a normal
+  exit. If the last run was cut short - a crash, a power cut, a forced restart - the next start
+  shows a note above the tabs: when that run started, every match the record still shows as
+  playing (with its score and table), a ring game's rack and shooter, and what to check. It
+  changes nothing by itself; **Close** hides it.
 - **Built-in contextual help.** Every tab has a **?** button that opens a pop-up guide
   for that tab, so the instructions are available right inside the app.
 - **About box.** An **About** button in the header (on every screen) shows the app

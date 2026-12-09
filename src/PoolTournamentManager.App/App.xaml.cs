@@ -125,6 +125,9 @@ public partial class App : Application
         services.AddSingleton<ChipGameService>();
         services.AddSingleton<Services.TournamentStateService>();
         services.AddSingleton<Services.ThemeService>();
+        // The small file that tells the next start whether this run closed cleanly (see
+        // MainWindowViewModel.LoadRestartNoteAsync and OnExit below).
+        services.AddSingleton<Services.SessionMarker>();
         // Prompts that guard a view-model action (e.g. stopping a match in progress by reopening its
         // feeder). Injected rather than called inline so the decision is testable without a window.
         services.AddSingleton<Services.IUserConfirmation, Services.MessageBoxUserConfirmation>();
@@ -212,6 +215,17 @@ public partial class App : Application
         // moment the last few results would otherwise sit only in the live file.
         _backupTimer?.Stop();
         TryTakeBackup();
+
+        // A normal exit removes the session marker, so the next start stays quiet. A marker left on
+        // disk is what makes the restart note appear.
+        try
+        {
+            _appScope?.ServiceProvider.GetService<Services.SessionMarker>()?.Clear();
+        }
+        catch
+        {
+            // Leaving the marker only costs one unnecessary note next time.
+        }
 
         _singleInstance.Dispose();
         _themeService?.Stop();

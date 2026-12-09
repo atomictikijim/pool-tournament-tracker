@@ -1240,6 +1240,14 @@ kept and older ones are deleted automatically, so the folder can't grow without 
 Every copy is taken with SQLite's online backup, which includes results still sitting in the
 write-ahead log — a plain file copy can miss those.
 
+**After a crash or a power cut.** The app keeps a small marker file while it runs and removes it
+when it closes normally. If the marker is still there at the next start, the last run was cut
+short, and a note appears above the tabs: when that run started, every match the record still
+shows as playing (with its score and table), a ring game's rack and shooter, or a chip event's
+remaining players, and what to check. The note names the scores to compare with your paper sheet,
+any money ticks that were saved, and **Check data…** for anything the early end left behind. It
+changes nothing by itself. **Close** hides it until the app is opened again.
+
 **The Backups window.** Click **Backups** in the app header (next to **About**, so it is
 reachable from every tab):
 

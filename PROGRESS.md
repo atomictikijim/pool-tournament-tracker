@@ -5,6 +5,22 @@ the top of each section.
 
 ## Current status
 
+v0.93: **a start after a crash says what was in play.**
+
+The app repaired nothing and said nothing: after a power cut the director saw the same window as
+after a normal close, with no sign that the last run ended early or which match was on a table.
+
+A run now writes a small marker file as it opens and deletes it on a normal exit. A marker still on
+disk at the next start means the last run was cut short, and a note appears above the tabs: when
+that run started, every match the record still shows as playing (names, score, table, round), a
+ring game's rack and shooter, or a chip event's remaining players, and what to check - the scores
+against the paper sheet, any money ticks that were saved, and **Check data…** for leftovers. It
+changes nothing by itself, and **Close** hides it until the app is opened again.
+
+The note is built from the saved rows only, so it never claims more than the database holds. An
+archived event is not in play. A marker that cannot be read or written is ignored, so the note can
+never be the reason the app does not open.
+
 v0.92: **the money window's Cancel stops calling itself Cancel after a tick.**
 
 A tick saves at once, on the person who received the money - but the button under the list still said
