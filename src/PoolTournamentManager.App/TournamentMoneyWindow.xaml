@@ -48,6 +48,43 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,4,0,0" />
 
+        <!-- Prizes paid: tick a place when its money has been handed over. The tick saves at once, so
+             the record survives even if this window is cancelled. -->
+        <TextBlock Text="Prizes paid" FontWeight="Bold" Margin="0,14,0,4" />
+        <TextBlock Text="{Binding PaymentsHint}" TextWrapping="Wrap" FontSize="11"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Visibility="{Binding ShowPaymentsHint, Converter={StaticResource BoolToVisibilityConverter}}" />
+        <ItemsControl ItemsSource="{Binding Payments}"
+                      Visibility="{Binding HasPayments, Converter={StaticResource BoolToVisibilityConverter}}">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel Margin="0,0,0,4">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="110" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center"
+                                      IsChecked="{Binding IsPaid, UpdateSourceTrigger=PropertyChanged}"
+                                      ToolTip="Tick when this place's prize has been handed over" />
+                            <TextBlock Grid.Column="1" Text="{Binding PlaceDisplay}" FontWeight="SemiBold"
+                                       VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="{Binding EntrantName}" TextTrimming="CharacterEllipsis"
+                                       Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="3" Text="{Binding AmountDisplay}" VerticalAlignment="Center" />
+                        </Grid>
+                        <TextBlock Text="{Binding PaidDisplay}" FontSize="11" Margin="24,1,0,0"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </StackPanel>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Text="{Binding PaymentStatus}" TextWrapping="Wrap" FontSize="11" Margin="0,4,0,0"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   Visibility="{Binding PaymentStatus, Converter={StaticResource NonEmptyToVisibilityConverter}}" />
+
         <Border Margin="0,10,0,0" Padding="8"
                 Background="{DynamicResource CardBackgroundBrush}"
                 BorderBrush="{DynamicResource AppBorderBrush}" BorderThickness="1"

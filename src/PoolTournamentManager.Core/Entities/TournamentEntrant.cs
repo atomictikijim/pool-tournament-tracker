@@ -27,6 +27,16 @@ public class TournamentEntrant
     /// </summary>
     public decimal EntryFeePaid { get; set; }
 
+    /// <summary>
+    /// The prize money recorded as handed to this entrant, in the tournament's currency. 0 means
+    /// nothing has been paid out yet. The place it was paid for is read from the finishing order (see
+    /// PrizePayoutService), so a corrected result never invents a payment that was not made.
+    /// </summary>
+    public decimal PrizePaid { get; set; }
+
+    /// <summary>When the prize was recorded as paid (UTC). Null while nothing has been paid.</summary>
+    public DateTime? PrizePaidAtUtc { get; set; }
+
     /// <summary>Double elimination only: true when this entrant is currently on the waitlist rather
     /// than in the playing bracket. The bracket always runs at a power of two, so any entrants above
     /// the largest power of two that fits sit here (the lowest seeds) until enough more join to reach

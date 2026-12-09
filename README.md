@@ -79,8 +79,10 @@ live results on a second screen.
   unpaid or comped entry reads as money still to come rather than silently shrinking the prizes.
   **Money...** on the Tournament tab changes the fee, the host's cut and the paid places at any
   status - including after the event has finished - by writing those values alone, so the bracket and
-  every result stay where they are. It warns when a finished event's places may already have been
-  paid out, and when entry fees have already been taken.
+  every result stay where they are. A **Paid** tick on each place records that its prize has been
+  handed over (saved at once), and the window's warning then names those places and the money already
+  paid; a finished event with nothing recorded is warned about too, as are entry fees already taken.
+  The Prize Payouts panel and the Display window mark a settled row with "(paid)".
 - **Export and print.** **Export...** on the Tournament tab writes the final results, the
   standings, the round table sheet and the per-table history out as one printable HTML page
   (open it and Ctrl+P) or as one CSV per section for a spreadsheet. Table history gives each

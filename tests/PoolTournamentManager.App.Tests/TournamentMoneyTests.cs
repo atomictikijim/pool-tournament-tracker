@@ -72,6 +72,34 @@ public class TournamentMoneyTests : IDisposable
         return tournament;
     }
 
+    /// <summary>A four-player Round Robin with three funded places ($24 / $12 / $4 of a $40 pool).</summary>
+    private static Tournament NewRoundRobinTournament(PoolTournamentDbContext ctx)
+    {
+        var tournament = new Tournament
+        {
+            Name = "League",
+            Format = TournamentFormat.RoundRobin,
+            EntryFee = 10m,
+            HostFeePercentage = 0m
+        };
+        for (var i = 1; i <= 4; i++)
+        {
+            tournament.Entrants.Add(new TournamentEntrant
+            {
+                TournamentId = tournament.Id,
+                SeedNumber = i,
+                Player = new Player { FirstName = "Player", LastName = i.ToString() }
+            });
+        }
+
+        tournament.PrizePlaces.Add(new TournamentPrizePlace { TournamentId = tournament.Id, Place = 1, Percentage = 60m });
+        tournament.PrizePlaces.Add(new TournamentPrizePlace { TournamentId = tournament.Id, Place = 2, Percentage = 30m });
+        tournament.PrizePlaces.Add(new TournamentPrizePlace { TournamentId = tournament.Id, Place = 3, Percentage = 10m });
+        new RoundRobinSchedulingService().GenerateSchedule(tournament);
+        ctx.Tournaments.Add(tournament);
+        return tournament;
+    }
+
     [Fact]
     public void Preview_ShowsTheFeesTheHostCutAndThePool()
     {
@@ -218,6 +246,114 @@ public class TournamentMoneyTests : IDisposable
         editor.EntryFee = -1m;
         Assert.False(editor.CanSave);
         Assert.Contains("can't be negative", editor.Error);
+    }
+
+    [Fact]
+    public async Task RecordingAPrizePayment_SavesIt_AndTheWarningNamesThePlace()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        tournament.Status = TournamentStatus.InProgress;
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+
+        // One row per place that pays money: 1st $24, 2nd $12, 3rd $4; 4th pays nothing.
+        Assert.Equal(3, editor!.Payments.Count);
+        Assert.Equal("1st", editor.Payments[0].PlaceDisplay);
+        Assert.True(editor.HasPayments);
+        Assert.Equal(string.Empty, editor.WarningText);
+
+        var first = editor.Payments[0];
+        first.IsPaid = true;
+        await editor.PaymentSave;
+
+        Assert.True(first.IsPaid);
+        Assert.Contains("recorded as paid", editor.PaymentStatus);
+        Assert.Contains("Recorded as paid", editor.WarningText);
+        Assert.Contains("1st place", editor.WarningText);
+        Assert.Contains(first.EntrantName, editor.WarningText);
+        Assert.Contains("not adjusted", editor.WarningText);
+
+        // It is written at once, on the entrant, and survives a fresh read of the database.
+        using var verify = NewContext();
+        var stored = verify.TournamentEntrants.Single(e => e.Id == first.Entrant.Id);
+        Assert.Equal(first.Amount, stored.PrizePaid);
+        Assert.NotNull(stored.PrizePaidAtUtc);
+    }
+
+    [Fact]
+    public async Task UntickingAPrizePayment_ClearsTheRecord()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var second = editor!.Payments[1];
+
+        second.IsPaid = true;
+        await editor.PaymentSave;
+        Assert.True(second.IsPaid);
+
+        second.IsPaid = false;
+        await editor.PaymentSave;
+
+        Assert.False(second.IsPaid);
+        Assert.Equal(0m, second.Entrant.PrizePaid);
+        Assert.Null(second.Entrant.PrizePaidAtUtc);
+        Assert.DoesNotContain("Recorded as paid", editor.WarningText);
+
+        using var verify = NewContext();
+        Assert.Equal(0m, verify.TournamentEntrants.Single(e => e.Id == second.Entrant.Id).PrizePaid);
+    }
+
+    [Fact]
+    public async Task APaidPlaceIsStillNamed_AfterTheFeeAndThePlacesChange()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var first = editor!.Payments[0];
+        first.IsPaid = true;
+        await editor.PaymentSave;
+        var paidAmount = first.Amount;
+
+        // A bigger fee raises every place, but the money already handed over stays on the entrant.
+        editor.EntryFee = 20m;
+        await viewModel.SaveMoneySettingsAsync(editor);
+
+        Assert.True(editor.Payments[0].IsPaid);
+        Assert.True(editor.Payments[0].Amount > paidAmount);
+        Assert.Equal(paidAmount, editor.Payments[0].Entrant.PrizePaid);
+        Assert.Contains("Recorded as paid", editor.WarningText);
+        Assert.Contains("1st place", editor.WarningText);
+    }
+
+    [Fact]
+    public void AnEliminationBracketHasNoPaidPlacesUntilItsFinalIsPlayed()
+    {
+        using var ctx = NewContext();
+        var tournament = NewBracketTournament(ctx);
+        tournament.Status = TournamentStatus.InProgress;
+        ctx.SaveChanges();
+        var editor = new TournamentMoneyViewModel(tournament);
+
+        Assert.False(editor.HasPayments);
+        Assert.True(editor.ShowPaymentsHint);
+        Assert.Contains("No place pays a prize yet", editor.PaymentsHint);
+        Assert.False(editor.HasWarning);
     }
 
     [Fact]

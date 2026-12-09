@@ -495,6 +495,12 @@ namespace PoolTournamentManager.Data.Migrations
                     b.Property<Guid?>("PlayerId")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal>("PrizePaid")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("PrizePaidAtUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("SeedNumber")
                         .HasColumnType("INTEGER");
 

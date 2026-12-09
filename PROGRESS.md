@@ -5,6 +5,30 @@ the top of each section.
 
 ## Current status
 
+v0.87: **a prize place can be recorded as paid.**
+
+v0.86's money window only warned when the whole event had finished, because the app kept no record of
+money handed out. **Money...** now lists every place that pays money, with a **Paid** tick beside it.
+Ticking saves at once, on the entrant who holds the place, and unticking clears it - the same rule the
+roster's entry-fee Paid box follows.
+
+The warning then names those places: "Recorded as paid: 1st place (Ann Lee, $100), paid 12/9/2026.
+Saving changes what a place is worth; money already handed out is not adjusted." It shows at any
+status, so a place paid during the evening is called out while the event is still running. The
+finished-event warning stays as the fallback for an event that has been played out with nothing
+recorded.
+
+The record lives on `TournamentEntrant.PrizePaid` / `PrizePaidAtUtc` (migration
+`AddPrizePaidToEntrant`), so a corrected result never invents or erases a payment: the entrant keeps
+what they were given, and the place is read from the finishing order. The board's Prize Payouts panel
+and the Display window mark a settled row with "(paid)".
+
+A Round Robin or Chip Tournament lists its places as soon as its standings exist; an elimination
+bracket lists them once its final has been played, because until then there is no finishing order to
+pay, and the window says so. The tests cover the tick and its save to the database, the named warning
+while the event is running, the untick, a fee change after a payment, and the bracket with no place to
+pay yet.
+
 v0.86: **a running tournament's money can be corrected.**
 
 The entry fee, the host's cut and the paid places were frozen the moment a match started, because

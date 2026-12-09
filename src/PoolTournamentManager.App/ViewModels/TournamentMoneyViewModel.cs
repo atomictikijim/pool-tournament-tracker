@@ -17,10 +17,16 @@ namespace PoolTournamentManager.App.ViewModels;
 public sealed partial class TournamentMoneyViewModel : ObservableObject
 {
     private readonly Tournament _tournament;
+    private readonly Func<Task>? _savePayment;
 
-    public TournamentMoneyViewModel(Tournament tournament)
+    /// <param name="tournament">The tournament whose money is being edited.</param>
+    /// <param name="savePayment">Writes a recorded prize payment at once, the moment its box is
+    /// ticked - the same immediate save the roster's Paid tick uses. null in a test that only builds
+    /// the words.</param>
+    public TournamentMoneyViewModel(Tournament tournament, Func<Task>? savePayment = null)
     {
         _tournament = tournament;
+        _savePayment = savePayment;
         _entryFee = tournament.EntryFee;
         _hostFeePercentage = tournament.HostFeePercentage;
         _payoutPlaceCount = Math.Max(0, tournament.PrizePlaces.Count);
@@ -34,6 +40,8 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
                 row.Percentage = place.Percentage;
             }
         }
+
+        BuildPaymentRows();
     }
 
     /// <summary>The tournament being edited - the window's save writes onto this row.</summary>
@@ -47,6 +55,29 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
 
     /// <summary>One "1st place: __ %" row per paid place, the same rows the settings form uses.</summary>
     public ObservableCollection<PrizePlaceInputViewModel> Places { get; } = new();
+
+    /// <summary>
+    /// One row per place that pays money now, with a Paid tick: this is where a hand-out is recorded,
+    /// so the warning below can name the places that already have money against them. Empty while no
+    /// finishing order exists yet (an elimination bracket pays nothing until its final is played).
+    /// </summary>
+    public ObservableCollection<PrizePaymentRowViewModel> Payments { get; } = new();
+
+    public bool HasPayments => Payments.Count > 0;
+
+    /// <summary>Shown in place of the list when there is no place to pay yet.</summary>
+    public string PaymentsHint => HasPayments
+        ? string.Empty
+        : "No place pays a prize yet - the places appear once the finishing order is known.";
+
+    public bool ShowPaymentsHint => !HasPayments;
+
+    /// <summary>"1st place (Ann Lee, $100) recorded as paid." - the line under the paid list.</summary>
+    [ObservableProperty]
+    private string _paymentStatus = string.Empty;
+
+    /// <summary>The pending write for a Paid tick, so a test can wait for the save instead of racing it.</summary>
+    public Task PaymentSave { get; private set; } = Task.CompletedTask;
 
     [ObservableProperty]
     private decimal _entryFee;
@@ -141,7 +172,13 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
         {
             var lines = new List<string>();
 
-            if (_tournament.Status == TournamentStatus.Completed && PayoutPlaceCount > 0)
+            var paid = Payments.Where(p => p.IsPaid).Select(p => p.PaidDisplay).ToList();
+            if (paid.Count > 0)
+            {
+                lines.Add($"Recorded as paid: {JoinAnd(paid)}. "
+                    + "Saving changes what a place is worth; money already handed out is not adjusted.");
+            }
+            else if (_tournament.Status == TournamentStatus.Completed && PayoutPlaceCount > 0)
             {
                 lines.Add($"This event has finished, so {PlaceNames()} may already have been paid out. "
                     + "Saving changes what each place is worth; money already handed out is not adjusted.");
@@ -178,6 +215,69 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
             _ => string.Join(", ", names.Take(names.Count - 1)) + " and " + names[^1]
         };
     }
+
+    /// <summary>
+    /// Builds the "prizes paid" list from the places that pay money now. Only funded rows are listed:
+    /// a place that pays nothing has no hand-out to record.
+    /// </summary>
+    private void BuildPaymentRows()
+    {
+        Payments.Clear();
+        foreach (var row in PrizePayoutService.ComputePayouts(_tournament)
+                     .Where(r => r.Payout > 0m)
+                     .OrderBy(r => r.PlaceRangeStart)
+                     .ThenBy(r => r.Entrant.DisplayName, StringComparer.OrdinalIgnoreCase))
+        {
+            var paymentRow = new PrizePaymentRowViewModel(row);
+            paymentRow.PaidChanged += OnPaymentChanged;
+            Payments.Add(paymentRow);
+        }
+
+        OnPropertyChanged(nameof(HasPayments));
+        OnPropertyChanged(nameof(PaymentsHint));
+        OnPropertyChanged(nameof(ShowPaymentsHint));
+    }
+
+    /// <summary>
+    /// A Paid tick is written on the entrant straight away, so a recorded hand-out survives closing
+    /// the window without a save - the same rule the roster's Paid box follows.
+    /// </summary>
+    private void OnPaymentChanged(object? sender, EventArgs e)
+    {
+        if (sender is PrizePaymentRowViewModel row)
+        {
+            PaymentStatus = row.IsPaid
+                ? $"{row.PlaceLabel} ({row.EntrantName}, {row.Amount:C0}) recorded as paid."
+                : $"{row.PlaceLabel} ({row.EntrantName}) marked as not paid.";
+            RefreshPreview();
+            PaymentSave = PersistPaymentAsync();
+        }
+    }
+
+    private async Task PersistPaymentAsync()
+    {
+        if (_savePayment is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _savePayment();
+        }
+        catch (Exception ex)
+        {
+            PaymentStatus = $"The payment was not saved: {ex.Message}";
+        }
+    }
+
+    /// <summary>"a", "a and b", "a, b and c".</summary>
+    private static string JoinAnd(List<string> parts) => parts.Count switch
+    {
+        1 => parts[0],
+        2 => $"{parts[0]} and {parts[1]}",
+        _ => string.Join(", ", parts.Take(parts.Count - 1)) + " and " + parts[^1]
+    };
 
     private void BuildPlaceRows()
     {
@@ -219,5 +319,15 @@ public sealed partial class TournamentMoneyViewModel : ObservableObject
         OnPropertyChanged(nameof(HasError));
         OnPropertyChanged(nameof(WarningText));
         OnPropertyChanged(nameof(HasWarning));
+    }
+
+    /// <summary>
+    /// Re-reads the paid rows after the saved money changed: a new fee or a new set of places changes
+    /// what each place pays, so the list and the warning have to be built again from the new amounts.
+    /// </summary>
+    public void RefreshPayments()
+    {
+        BuildPaymentRows();
+        RefreshPreview();
     }
 }

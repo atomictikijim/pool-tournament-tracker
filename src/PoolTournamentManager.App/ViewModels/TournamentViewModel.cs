@@ -1353,7 +1353,15 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         var tournament = await _tournamentRepository.GetByIdAsync(selected.Id);
-        return tournament is null ? null : new TournamentMoneyViewModel(tournament);
+        return tournament is null
+            ? null
+            : new TournamentMoneyViewModel(tournament, async () =>
+            {
+                // A Paid tick is written on the entrant at once; this saves it and re-reads the
+                // board's payout rows so the "(paid)" note appears without closing the window.
+                await _tournamentRepository.SaveChangesAsync();
+                State.RefreshMoneySummary();
+            });
     }
 
     /// <summary>
@@ -1389,6 +1397,10 @@ public partial class TournamentViewModel : ObservableObject
         }
 
         await _tournamentRepository.SaveChangesAsync();
+
+        // The new fee and places change what every place pays, so the window's paid list re-reads
+        // them - a recorded payment stays on its entrant and is named against the new amount.
+        editor.RefreshPayments();
 
         // The board reads the pot, the payout rows and the roster's collected line straight off the
         // tournament, so they are re-read here. Nothing about the rounds changed, so no bracket work.

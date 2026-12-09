@@ -15,7 +15,12 @@ public class PrizePayoutRowViewModel
     public PrizePayoutRowViewModel(PrizePayoutRow row)
     {
         EntrantName = row.Entrant.DisplayName;
-        Payout = row.Payout.ToString("C0");
+
+        // A prize already recorded as handed over says so beside the amount, so the board and the
+        // Display window show which places are settled (see PrizePaymentRowViewModel).
+        Payout = row.Payout > 0m && row.Entrant.PrizePaid > 0m
+            ? $"{row.Payout:C0} (paid)"
+            : row.Payout.ToString("C0");
         PlaceDisplay = row.PlaceRangeStart == row.PlaceRangeEnd
             ? Ordinal(row.PlaceRangeStart)
             : $"{Ordinal(row.PlaceRangeStart)}-{Ordinal(row.PlaceRangeEnd)} (tied)";

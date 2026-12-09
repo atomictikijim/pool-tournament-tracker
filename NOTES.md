@@ -3,6 +3,28 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — a paid prize is recorded on the person, not the place
+
+**Why the entrant:** `TournamentPrizePlace` rows are configuration and are replaced on every money
+save, so a paid flag there would be deleted by the next edit. The place is derived from the finished
+board (`PrizePayoutService`), so the payment belongs to the entrant who received it:
+`TournamentEntrant.PrizePaid` and `PrizePaidAtUtc`. A corrected result then moves the place label but
+never the fact that money changed hands.
+
+**Immediate save, like the roster:** a tick writes the row's amount onto the entrant and saves through
+the money window's `savePayment` callback (the repository, then `State.RefreshMoneySummary`), so a
+recorded hand-out survives closing the window with Cancel. `PaymentSave` exposes the pending write so
+a test can await it instead of racing it - the same shape `EntryFeeSave` uses.
+
+**The warning has two sources, in this order:** recorded payments (named, with person and amount)
+come first; "this event has finished, so its places may already have been paid out" stays as the
+fallback for a finished event with nothing recorded. Entry fees already ticked are named on their own
+line either way.
+
+**When there is nothing to tick:** `ComputePayouts` returns rows only from a finishing order - an
+elimination bracket has none until its final has been played - so the window says "No place pays a
+prize yet" rather than showing a list that looks broken.
+
 ## 2026-12-09 — the money can change after the start; the board cannot
 
 **Why a second window:** the settings form's save is a clear-and-rebuild (`ClearTournamentContent`

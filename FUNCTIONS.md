@@ -385,10 +385,20 @@ starts, the scores and the recorded results are not touched, so the event keeps 
 as it was. The window shows the total entry fees, the host's cut and the prize pool as you type, and
 the Prize Payouts panel and the Entries & entry fees header re-read the moment you save.
 
+**Prizes paid** lists every place that pays money now - the place, who holds it and what it pays -
+with a **Paid** tick. Tick it when the money has been handed over; it is saved at once, on the person
+who received it, so closing the window with Cancel keeps it. Untick it to take the record back. The
+Prize Payouts panel and the Display window then show that row as "(paid)". A Round Robin or Chip
+Tournament lists its places as soon as its standings exist; an elimination bracket lists them once its
+final has been played, because until then there is no finishing order to pay.
+
 The window asks you to look again before you save when money may already have moved:
 
-- A **finished** event names the places that may already have been paid out, and says that money
-  already handed out is not adjusted by the change.
+- Places **already ticked as paid** are named, with the person and the amount, at any status - so a
+  prize paid during the evening is called out while the event is still running. The change does not
+  adjust money already handed out.
+- A **finished** event with nothing recorded still warns that its places may already have been paid
+  out.
 - Entry fees **already ticked as paid** are named too. They stay on each entrant; the new fee changes
   only what is still to collect.
 
