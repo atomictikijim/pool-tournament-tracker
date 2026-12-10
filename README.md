@@ -340,7 +340,8 @@ Free code signing provided by [SignPath.io](https://about.signpath.io/), certifi
 | Reviewers | [atomictikijim](https://github.com/atomictikijim) | Must review each change from a person who cannot commit. |
 | Approvers | [atomictikijim](https://github.com/atomictikijim) | Decides if a release can be signed. |
 
-**Privacy:** the app sends one request to GitHub at startup, to
+See [PRIVACY.md](PRIVACY.md) for the full privacy policy. In short: the app sends one
+request to GitHub at startup, to
 `https://api.github.com/repos/atomictikijim/pool-tournament-tracker/releases/latest`,
 to see whether a newer version is published. That request holds no personal data and
 no tournament data, and the app sends nothing else unless the user asks for it.
