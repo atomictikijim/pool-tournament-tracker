@@ -13,6 +13,11 @@ obj/
 publish/
 installer/output/
 
+## Signing material (a .pfx holds the private key: keep it out of the repository)
+*.pfx
+*.p12
+*.cer
+
 ## Local app data (never committed; app writes its DB under %LOCALAPPDATA%)
 *.db
 *.db-shm

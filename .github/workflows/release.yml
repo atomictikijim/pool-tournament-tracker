@@ -70,11 +70,33 @@ jobs:
           -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
           --output publish/win-x64
 
+      # The certificate is optional on purpose: a repository without the secrets still publishes,
+      # and the step says out loud that the setup is unsigned (see "Signing the installer" in
+      # README.md). The app exe is signed before it is packed, so the copy under Program Files is
+      # signed too; the finished setup is signed after Inno Setup compiles it.
+      - name: Sign the app exe
+        shell: pwsh
+        env:
+          PTM_SIGN_PFX_BASE64: ${{ secrets.PTM_SIGN_PFX_BASE64 }}
+          PTM_SIGN_PFX_PASSWORD: ${{ secrets.PTM_SIGN_PFX_PASSWORD }}
+          PTM_SIGN_THUMBPRINT: ${{ secrets.PTM_SIGN_THUMBPRINT }}
+        run: ./installer/Sign-Build.ps1 -File publish/win-x64/PoolTournamentManager.App.exe -AllowUnsigned
+
       - name: Install Inno Setup
         run: choco install innosetup --no-progress -y
 
       - name: Compile installer
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\PoolTournamentManager.iss'
+
+      - name: Sign the installer
+        shell: pwsh
+        env:
+          PTM_SIGN_PFX_BASE64: ${{ secrets.PTM_SIGN_PFX_BASE64 }}
+          PTM_SIGN_PFX_PASSWORD: ${{ secrets.PTM_SIGN_PFX_PASSWORD }}
+          PTM_SIGN_THUMBPRINT: ${{ secrets.PTM_SIGN_THUMBPRINT }}
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart('v')
+          ./installer/Sign-Build.ps1 -File "installer/output/PoolTournamentManager-Setup-v$version.exe" -AllowUnsigned
 
       - name: Attach the installer to a GitHub Release
         shell: pwsh

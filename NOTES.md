@@ -3,6 +3,46 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-10 — signing the installer, ready for a certificate
+
+**The gap:** every download of the setup showed "Windows protected your PC", because the file carried
+no signature.
+
+**What can be done without the certificate:** everything but the signature. The build, the release
+workflow and the checks are in place; the certificate needs a person to obtain one.
+
+**Three ways in, one script:** `installer/Sign-Build.ps1` takes the certificate from a .pfx file
+(`PTM_SIGN_PFX` + `PTM_SIGN_PFX_PASSWORD`), from base64 of that file (`PTM_SIGN_PFX_BASE64`, which is
+how a GitHub secret holds a binary file), or from a certificate in the store (`PTM_SIGN_THUMBPRINT`,
+with `PTM_SIGN_STORE=LocalMachine` when it lives there). It runs signtool with SHA-256 and a
+timestamp, then `signtool verify /pa` on the result: a signature that cannot be checked is not a
+signed build.
+
+**Sign before packing, and again after:** the app exe is signed in `publish/win-x64` before Inno Setup
+packs it, so the copy under Program Files is signed too; the setup is signed after ISCC compiles it.
+Signing the uninstaller would need Inno Setup's `SignTool` directive, which depends on the compiler's
+own settings, so the uninstaller stays unsigned - and that is not the file SmartScreen checks on a
+download.
+
+**The quiet failure the guard stops:** `-Sign` with no certificate must not publish. `-Check` runs
+before `dotnet publish` and stops with the variable names and the README section. A release with no
+secrets is allowed to go unsigned on purpose: `-AllowUnsigned` prints "UNSIGNED" and the file name, so
+the log of a release says what it shipped.
+
+**Tests that bite:** `InstallerSigningTests` runs the real script three ways (no certificate,
+`-AllowUnsigned`, `-Check`) and checks the exit code and the words. It also fails if a line that
+writes to the log ever carries the password, and if the build script and the release workflow stop
+signing the same two files.
+
+**What is still needed:** a certificate. The free route for an open-source project is SignPath
+Foundation (GPL-3.0 qualifies; they check the build comes from this repository). Azure Artifact
+Signing is about $10 a month, and public certificates for individuals are limited to the USA and
+Canada. A bought certificate is $300-500 a year and needs a hardware token or a cloud key store.
+
+**Expectation:** a signature does not silence SmartScreen on day one - reputation builds from clean
+downloads over some weeks. The signature gives the file a publisher name and lets the warning fade;
+an unsigned file never gets there.
+
 ## 2026-12-10 — a test that opens the money window
 
 **The gap:** the accessibility test read `TournamentMoneyWindow.xaml` as text, so it proved only that

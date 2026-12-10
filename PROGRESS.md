@@ -5,6 +5,27 @@ the top of each section.
 
 ## Current status
 
+v0.96: **the installer can be signed.**
+
+Windows SmartScreen warns on every download of a setup file with no signature, and the release
+shipped one. The build can now sign the app and the setup, check both signatures, and say plainly
+when it ships unsigned.
+
+- `./build-installer.ps1 -Sign` signs the app exe before Inno Setup packs it and the setup after
+  compiling it. The certificate comes from a .pfx file (`PTM_SIGN_PFX` with
+  `PTM_SIGN_PFX_PASSWORD`) or from a certificate already in the Windows store
+  (`PTM_SIGN_THUMBPRINT`). With `-Sign` and no certificate, the build stops before it publishes.
+- The release workflow signs by itself when the repository holds the secrets
+  `PTM_SIGN_PFX_BASE64` and `PTM_SIGN_PFX_PASSWORD`. Without them the release still publishes, and
+  the log says the setup is unsigned.
+- The signing script never writes the password out, and the repository now ignores `*.pfx`,
+  `*.p12` and `*.cer`.
+- **This release is not signed yet.** A certificate is the one part a person must get. README.md
+  lists the free open-source route (SignPath Foundation), Azure Artifact Signing and a bought
+  certificate.
+- Tests run the guard: without a certificate it stops and names what is missing, and a release
+  allowed to go unsigned says so without failing.
+
 v0.95.3: **a test opens the money window and ticks a place.**
 
 The money window had no test that worked its controls. The v0.66 picker showed that a binding can

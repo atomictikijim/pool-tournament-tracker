@@ -262,6 +262,49 @@ Uninstalling the app removes the installed program files only — it never touch
 `%LOCALAPPDATA%\PoolTournamentManager`, so a reinstall picks up existing tournament
 data untouched.
 
+## Signing the installer
+
+A setup file with no signature makes Windows SmartScreen warn on every download. The
+build signs the setup when it is given a certificate:
+
+```powershell
+$env:PTM_SIGN_PFX = "C:\keys\pool-tournament.pfx"
+$env:PTM_SIGN_PFX_PASSWORD = "..."   # read from a password manager; never write it into a file
+./build-installer.ps1 -Sign
+```
+
+A certificate that is already in the Windows store (a hardware token or a cloud key
+store) works too: set `PTM_SIGN_THUMBPRINT` instead, and `PTM_SIGN_STORE=LocalMachine`
+if that is where it lives. `PTM_SIGN_TIMESTAMP_URL` changes the timestamp server.
+
+The build signs the app exe before Inno Setup packs it and the setup after compiling
+it, then checks both signatures with `signtool verify`. When `-Sign` is given and no
+certificate is set, the build stops before it publishes anything.
+
+The release workflow signs by itself when the repository has the secrets
+`PTM_SIGN_PFX_BASE64` (the .pfx file in base64) and `PTM_SIGN_PFX_PASSWORD`. Without
+them the release still publishes, and its log says the setup is unsigned.
+
+How to get a certificate, in order of cost:
+
+- **SignPath Foundation** — free for open-source projects under an OSI licence (this
+  one is GPL-3.0). They check that the file was built from this repository and sign it
+  with their certificate, whose key is held in their hardware security module. They sign in
+  their own service, not with a key you hold, so this route replaces the two secrets below
+  with SignPath's own GitHub Action. Apply at [signpath.org](https://signpath.org/).
+- **Azure Artifact Signing** (formerly Trusted Signing) — about US$10 a month, on a paid
+  Azure subscription. Public certificates for individual developers are limited to the
+  USA and Canada.
+- **A code-signing certificate from a certificate authority** — about US$300–500 a
+  year, and it needs a hardware token or a cloud key store.
+
+Signing does not remove the warning on the first download: SmartScreen builds
+reputation from clean installs over some weeks. It does show the publisher's name, and
+the warning stops once the file has enough download history.
+
+`installer/Sign-Build.ps1` does the work; run it with `-Check` to see whether this
+machine is set up to sign.
+
 ## Tests
 
 ```powershell
