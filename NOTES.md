@@ -3,6 +3,33 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-10 — a test that opens the money window
+
+**The gap:** the accessibility test read `TournamentMoneyWindow.xaml` as text, so it proved only that
+the file still held the right words. It could not show that a key reaches a box, or that a tick stays
+ticked. That was item 11.
+
+**A host, not a mock:** `WpfTestHost` starts one thread whose apartment is set to STA, creates the one
+`Application` WPF allows, adds the same palette, theme and converter resources `App.xaml` merges, and
+runs a dispatcher. A test sends its body there with `Run`, so the window opens at its real size off
+screen (`Left = -20000`).
+
+**Why a framework reference, not `<UseWPF>`:** that switch swaps the implicit usings for WPF's own
+set, which drops `System.IO` and broke about 200 lines of the existing path-heavy tests.
+`FrameworkReference Microsoft.WindowsDesktop.App.WPF` gives the types and leaves the usings alone.
+
+**The tick is clicked, not set:** `Toggle` uses `CheckBoxAutomationPeer` and `IToggleProvider`, so the
+click takes the same path as a keyboard and travels through the binding. Writing `IsChecked` in the
+test would skip exactly what the test is for. Changing the binding to `Mode=OneTime` makes two of the
+tests fail, so the check has teeth.
+
+**The keys come back as typed:** `AccessText.AccessKey` is a `char` and keeps the letter's case, so
+"T_ournament" gives `'o'`. Alt ignores case, so the test upper-cases the letters first.
+
+**What the open window showed:** all four keys are rendered, each caption's `Target` is its box, the
+three fee boxes and the three percent boxes carry their names, and the first Paid tick reads
+"Prize paid to Ann Lee for 1st place, $24". The markup test and its copied XAML are gone.
+
 ## 2026-12-09 — keys and names on the money window
 
 **The gap:** the captions were `TextBlock`s, so no access key existed and a screen reader reached each

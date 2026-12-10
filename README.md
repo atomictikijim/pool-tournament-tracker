@@ -272,6 +272,11 @@ Core tournament logic (bracket generation for all three elimination formats,
 seeding, round-robin scheduling/standings, ring game, chip tournament) is covered by
 fast, UI-free unit tests in `tests/PoolTournamentManager.Core.Tests`.
 
+The money window also has a UI test in `tests/PoolTournamentManager.App.Tests`. It
+opens the real window off screen on its own STA thread, reads the access keys and
+screen-reader names, ticks a place and types a fee, so a binding that undoes a tick
+fails the build.
+
 ## License
 
 Copyright © 2026 James Milne.

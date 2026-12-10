@@ -5,6 +5,21 @@ the top of each section.
 
 ## Current status
 
+v0.95.3: **a test opens the money window and ticks a place.**
+
+The money window had no test that worked its controls. The v0.66 picker showed that a binding can
+undo a tick, and only the running window can show that it does not. This release adds the test; the
+app itself is unchanged.
+
+- The test opens the real window on its own thread, with the app's own colours and converters.
+- It reads the open window: **Alt+E**, **Alt+O**, **Alt+P** and **Alt+S** are there, each caption
+  points at its box, and each box and each **Paid** tick carries the name a screen reader reads.
+- It ticks a place the way a keyboard does, then checks that the tick stays on, the money is
+  recorded on the entrant, the save is asked for and the second button reads **Close**. A tick made
+  on the row shows in the window, and a typed fee reaches both the row and the summary line.
+- The old test read the window's markup. The new one replaces it, so the copy of the window file that
+  the tests needed is gone.
+
 v0.95.2: **the money window works from the keyboard and a screen reader.**
 
 The window's captions were plain text, so no key reached a box, and the Paid tick had only a

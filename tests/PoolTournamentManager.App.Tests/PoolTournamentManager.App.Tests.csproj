@@ -20,20 +20,19 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- MoneyWindowUiTests opens the real window on its own STA thread, so the tests need the desktop
+       stack the app uses. A framework reference rather than UseWPF: UseWPF swaps the implicit usings
+       for WPF's own set, which drops System.IO and breaks the path-heavy existing tests. -->
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.WindowsDesktop.App.WPF" />
+  </ItemGroup>
+
   <!-- PaletteDictionaryTests reads the palette dictionaries as XML to check every scheme declares
        the same brushes. They are Pages in the App project (compiled into its resources), so copy the
        source files next to the tests rather than having the test reach into the source tree. -->
   <ItemGroup>
     <Content Include="..\..\src\PoolTournamentManager.App\Themes\Palette.*.xaml"
              Link="Themes\%(Filename)%(Extension)"
-             CopyToOutputDirectory="PreserveNewest" />
-  </ItemGroup>
-
-  <!-- MoneyWindowAccessibilityTests reads the money window's markup, because the app has no UI test
-       harness yet: the file is copied next to the tests the same way the palettes are. -->
-  <ItemGroup>
-    <Content Include="..\..\src\PoolTournamentManager.App\TournamentMoneyWindow.xaml"
-             Link="Windows\TournamentMoneyWindow.xaml"
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
