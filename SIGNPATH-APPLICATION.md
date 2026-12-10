@@ -60,11 +60,16 @@ https://github.com/atomictikijim/pool-tournament-tracker/releases/latest
 ```
 
 The help text asks that this page names SignPath. The releases page shows the
-release notes, so put this line at the top of the notes of the next release:
+release notes, and the release workflow puts this line at the top of them:
 
 ```
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 ```
+
+No person has to type it. `.github/workflows/release.yml` adds the line when it
+creates the release, after GitHub writes the generated notes. Release v0.96 was
+published before that step existed, so its page does not have the line yet. Edit
+that release's notes once if you want the page right before you send the form.
 
 ### Privacy Policy URL
 

@@ -113,5 +113,18 @@ jobs:
             gh release upload $tag $setup --clobber
           } else {
             gh release create $tag $setup --title "$tag" --generate-notes
+            if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
+
+            # SignPath's terms require the download page to name the code signing service, and the
+            # release notes are that page. GitHub writes the generated notes, so read them back and
+            # put the line first. A run that found the line already there changes nothing.
+            $attribution = 'Free code signing provided by SignPath.io, certificate by SignPath Foundation.'
+            $body = (gh release view $tag --json body --jq .body | Out-String).TrimEnd()
+            if ($body -notlike "$attribution*") {
+              $notesFile = Join-Path $env:RUNNER_TEMP "release-notes-$version.md"
+              Set-Content -LiteralPath $notesFile -Value "$attribution`n`n$body" -Encoding utf8
+              gh release edit $tag --notes-file $notesFile
+              if ($LASTEXITCODE -ne 0) { throw "Could not add the signing line to the notes of $tag." }
+            }
           }
           Write-Host "Published $setup to release $tag."
