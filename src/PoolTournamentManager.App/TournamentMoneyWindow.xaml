@@ -21,21 +21,29 @@
                    Foreground="{DynamicResource TextSecondaryBrush}"
                    Margin="0,4,0,14" />
 
-        <TextBlock Text="Entry fee per entrant" />
-        <TextBox Text="{Binding EntryFee, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
+        <!-- Each caption is a Label whose Target is its box, so Alt+E, Alt+O and Alt+P jump to the
+             box. A Target alone does not name the box for a screen reader, so each box carries its
+             caption as its own name as well. -->
+        <Label Content="_Entry fee per entrant" Target="{Binding ElementName=EntryFeeBox}" Padding="0" />
+        <TextBox x:Name="EntryFeeBox" AutomationProperties.Name="Entry fee per entrant"
+                 Text="{Binding EntryFee, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
 
-        <TextBlock Text="Tournament host fee (%)" />
-        <TextBox Text="{Binding HostFeePercentage, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
+        <Label Content="T_ournament host fee (%)" Target="{Binding ElementName=HostFeeBox}" Padding="0" />
+        <TextBox x:Name="HostFeeBox" AutomationProperties.Name="Tournament host fee (%)"
+                 Text="{Binding HostFeePercentage, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
 
-        <TextBlock Text="Number of payout places" />
-        <TextBox Text="{Binding PayoutPlaceCount, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
+        <Label Content="Number of payout _places" Target="{Binding ElementName=PayoutPlacesBox}" Padding="0" />
+        <TextBox x:Name="PayoutPlacesBox" AutomationProperties.Name="Number of payout places"
+                 Text="{Binding PayoutPlaceCount, UpdateSourceTrigger=PropertyChanged}" Margin="0,2,0,8" />
 
         <ItemsControl ItemsSource="{Binding Places}" Margin="0,0,0,4">
             <ItemsControl.ItemTemplate>
                 <DataTemplate>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                         <TextBlock Text="{Binding PlaceLabel}" Width="90" VerticalAlignment="Center" />
-                        <TextBox Text="{Binding Percentage, UpdateSourceTrigger=PropertyChanged}" Width="60" />
+                        <!-- The row's own caption names the box for a screen reader. -->
+                        <TextBox Text="{Binding Percentage, UpdateSourceTrigger=PropertyChanged}" Width="60"
+                                 AutomationProperties.Name="{Binding PlaceLabel, StringFormat='{}{0} percent of the prize pool'}" />
                         <TextBlock Text="%" VerticalAlignment="Center" Margin="4,0,0,0" />
                     </StackPanel>
                 </DataTemplate>
@@ -68,6 +76,7 @@
                             </Grid.ColumnDefinitions>
                             <CheckBox Grid.Column="0" Margin="0,0,6,0" VerticalAlignment="Center"
                                       IsChecked="{Binding IsPaid, UpdateSourceTrigger=PropertyChanged}"
+                                      AutomationProperties.Name="{Binding PaidTickName}"
                                       ToolTip="Tick when this place's prize has been handed over" />
                             <TextBlock Grid.Column="1" Text="{Binding PlaceDisplay}" FontWeight="SemiBold"
                                        VerticalAlignment="Center" />
@@ -124,8 +133,20 @@
         </TextBlock>
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
-            <Button Content="Save money" Click="Save_Click" IsDefault="True" MinWidth="110" Padding="8,4" Margin="0,0,8,0"
-                    IsEnabled="{Binding CanSave}" />
+            <!-- Alt+S saves; Esc cancels or closes, so the second button needs no key of its own. The
+                 app's Button style draws its content with its own TextBlock template, which would
+                 print the underscore, so this button draws AccessText instead - that reads "_" as a
+                 key, underlines the letter and keeps the themed Foreground. -->
+            <Button Content="_Save money" Click="Save_Click" IsDefault="True" MinWidth="110" Padding="8,4" Margin="0,0,8,0"
+                    IsEnabled="{Binding CanSave}"
+                    AutomationProperties.AccessKey="Alt+S">
+                <Button.ContentTemplate>
+                    <DataTemplate>
+                        <AccessText Text="{Binding}"
+                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                    </DataTemplate>
+                </Button.ContentTemplate>
+            </Button>
             <Button Content="{Binding CloseButtonLabel}" Click="Cancel_Click" IsCancel="True" MinWidth="90" Padding="8,4" />
         </StackPanel>
     </StackPanel>

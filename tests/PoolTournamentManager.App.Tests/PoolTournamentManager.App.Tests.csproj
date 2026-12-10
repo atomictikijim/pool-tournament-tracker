@@ -29,6 +29,14 @@
              CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- MoneyWindowAccessibilityTests reads the money window's markup, because the app has no UI test
+       harness yet: the file is copied next to the tests the same way the palettes are. -->
+  <ItemGroup>
+    <Content Include="..\..\src\PoolTournamentManager.App\TournamentMoneyWindow.xaml"
+             Link="Windows\TournamentMoneyWindow.xaml"
+             CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\PoolTournamentManager.App\PoolTournamentManager.App.csproj" />
   </ItemGroup>

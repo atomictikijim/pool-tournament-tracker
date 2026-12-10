@@ -401,6 +401,11 @@ shows both - "recorded $24, now $30" - so a shortfall is visible without reading
 difference is not paid by itself: the record only says what was given. The
 window's warning names a taken-back record as well, so it is not lost before you save.
 
+The window works from the keyboard as well as the mouse. **Alt+E** jumps to the entry fee, **Alt+O**
+to the host fee, **Alt+P** to the number of payout places and **Alt+S** saves; **Esc** cancels or
+closes. A screen reader names each **Paid** tick with its place, the person and the amount, and each
+place percentage box with its place, so a listener knows which row is which.
+
 A **Still to pay** line under the paid list gives the pay table its number at the end of the night.
 It names every place that is not ticked, with the amount it pays now, and adds the entry fees still
 short of the fee typed - for example "Still to pay: 1st place ($24), 2nd place ($12) and $30 in entry

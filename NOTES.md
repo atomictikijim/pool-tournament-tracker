@@ -3,6 +3,40 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — keys and names on the money window
+
+**The gap:** the captions were `TextBlock`s, so no access key existed and a screen reader reached each
+box with no name at all. The Paid tick carried a `ToolTip`, which is a hover hint - UI Automation does
+not read it as the box's name.
+
+**Labels for the keys:** WPF access keys come from `Label Content="_Entry fee"` plus `Target`, and the
+implicit `Label` style in `Themes/Generic.xaml` already sets `Foreground` to `TextPrimaryBrush`, so dark
+mode still reads. `Padding="0"` keeps the spacing of the `TextBlock` it replaced.
+
+**A Target alone does not name the box:** the render harness read `AutomationProperties.GetName` off
+the live window and the three fee boxes came back empty - `Label.Target` links the key and the focus,
+not the accessible name. Each box now carries `AutomationProperties.Name` with its caption in words.
+That is the duplicate this window accepts: two places to keep in step, guarded by a test, in return
+for a name every reader reports.
+
+**Names built from the row:** `PrizePaymentRowViewModel.PaidTickName` is
+"Prize paid to Ann Lee for 1st place, $24". Every tick otherwise reads as an identical "check box",
+which is useless in a list of three or more. The ticked state is left to the reader.
+
+**Why the test reads the markup:** there is no UI test harness yet (that is item 11), so a test that
+loads the window would need a new STA host. The markup is copied next to the tests the way the palettes
+are, and the test fails if a key or a name is dropped.
+
+**The Button style prints the underscore:** `Content="_Save money"` read literally, because the
+implicit Button style in `Themes/Generic.xaml` draws its content through its own `TextBlock`
+`ContentTemplate` - no `AccessText`, so no key and a stray `_` on screen. This button now sets its own
+`ContentTemplate` with an `AccessText` (keeping the themed `Foreground` binding the style needs) and
+`AutomationProperties.AccessKey="Alt+S"` for the reader. The shared Button style was left alone: that
+is a theme change for every button in the app, and no other button uses a key yet.
+
+**No key on Close:** the second button's label is bound (`Cancel`/`Close`), and putting `_` in the
+bound text would leak into the label and its automation name. Esc already closes the window.
+
 ## 2026-12-09 — a payment says when, not just which day
 
 **The gap:** `Paid on` printed a date, so three prizes handed over between eight and nine o'clock

@@ -334,6 +334,26 @@ public class TournamentMoneyTests : IDisposable
     }
 
     [Fact]
+    public async Task ThePaidTick_NamesThePlaceThePersonAndTheAmount_ForAScreenReader()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var first = editor!.Payments[0];
+
+        // A listener hears which hand-out this box records, not just "check box".
+        Assert.StartsWith("Prize paid to ", first.PaidTickName);
+        Assert.Contains(first.EntrantName, first.PaidTickName);
+        Assert.Contains(first.PlaceLabel, first.PaidTickName);
+        Assert.Contains(first.AmountDisplay, first.PaidTickName);
+    }
+
+    [Fact]
     public async Task APaidRow_ShowsTheTimeOfThePayment_SoTwoInOneEveningReadApart()
     {
         using var ctx = NewContext();

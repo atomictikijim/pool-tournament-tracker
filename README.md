@@ -90,7 +90,10 @@ live results on a second screen.
   ("recorded $24, now $30"), so the shortfall is visible at a glance. A **Still to pay** line under the
   list adds up the prizes of every place not ticked and the entry fees still short, so the pay table has
   its number at the end of the night. The Prize
-  Payouts panel and the Display window mark a settled row with "(paid)".
+  Payouts panel and the Display window mark a settled row with "(paid)". The window is usable from
+  the keyboard - Alt+E, Alt+O, Alt+P and Alt+S reach the fee, the host cut, the places and Save
+  money, and Esc closes - and each Paid tick carries a screen-reader name with its place, person and
+  amount.
 - **Export and print.** **Export...** on the Tournament tab writes the final results, the payouts,
   the standings, the round table sheet and the per-table history out as one printable HTML page
   (open it and Ctrl+P) or as one CSV per section for a spreadsheet. The payouts sheet gives each

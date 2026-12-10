@@ -77,6 +77,13 @@ public class PrizePaymentRowViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// The tick box's name for a screen reader: the place, the person and the amount, so a listener
+    /// knows which hand-out the box records without seeing the row. The ticked state is read by the
+    /// reader itself, so it is not repeated here.
+    /// </summary>
+    public string PaidTickName => $"Prize paid to {EntrantName} for {PlaceLabel}, {AmountDisplay}";
+
     /// <summary>True once a payment has been recorded, whether it still stands or was taken back.</summary>
     public bool HasRecord => Entrant.PrizePaid > 0m;
 

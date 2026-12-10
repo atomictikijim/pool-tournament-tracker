@@ -5,6 +5,19 @@ the top of each section.
 
 ## Current status
 
+v0.95.2: **the money window works from the keyboard and a screen reader.**
+
+The window's captions were plain text, so no key reached a box, and the Paid tick had only a
+tooltip - which a screen reader does not read out. Nothing about the money changed; this is an
+accessibility fix.
+
+- Each caption is a **Label** aimed at its box: **Alt+E** reaches the entry fee, **Alt+O** the host
+  fee, **Alt+P** the payout places and **Alt+S** saves. The label also becomes the box's name for a
+  screen reader.
+- Every **Paid** tick is named "Prize paid to <person> for <place>, <amount>", built from the row, so
+  a listener knows which hand-out the box records. Each percentage box is named with its place.
+- Esc still cancels or closes, so the second button needs no key of its own.
+
 v0.95.1: **a payment shows its time, not only its day.**
 
 Two prizes handed over in one evening printed the same date, so the paid list and the payout sheet
