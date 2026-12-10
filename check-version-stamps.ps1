@@ -10,6 +10,9 @@
 #
 # -SkipWinget is for the Release workflow: the winget manifest pins the setup by its SHA-256, and
 # that file does not exist until the same workflow has built it.
+#
+# The winget block checks the version, and that InstallerSha256 is 64 hexadecimal characters. It
+# does not compare the hash with the file, because the setup is not in this repository.
 
 param(
     [string]$Tag = '',
@@ -64,6 +67,13 @@ if (-not $SkipWinget) {
         }
         if ($text -match 'InstallerUrl:\s*(\S+)' -and $Matches[1] -notmatch "/download/v$([regex]::Escape($appVersion))/") {
             throw "$($file.Name) points InstallerUrl at $($Matches[1]) - it must name the v$appVersion file."
+        }
+        # A short hash still validates as text, so check the length and the alphabet here.
+        if ($text -match 'InstallerSha256:[ \t]*(\S*)') {
+            $sha = $Matches[1].Trim('"', "'")
+            if ($sha -notmatch '^[0-9A-Fa-f]{64}$') {
+                throw "$($file.Name) has InstallerSha256 '$sha' ($($sha.Length) characters) - it must be 64 hexadecimal characters."
+            }
         }
     }
 

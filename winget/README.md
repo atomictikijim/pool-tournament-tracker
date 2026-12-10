@@ -50,8 +50,10 @@ version per pull request is the rule.
 folder here is not the app's `<Version>`, when a file's `PackageVersion` does
 not match its folder, or when `InstallerUrl` does not name that version. So a
 release with no winget folder keeps the build red until the folder is added.
-The check reads the version only, not the hash: the setup file is not in this
-repository, so copy the whole hash from step 2.
+
+The check also fails when `InstallerSha256` is not 64 hexadecimal characters,
+so a cut-off hash stops the build. It cannot compare the hash with the file:
+the setup is not in this repository. Copy the whole hash from step 2 yourself.
 
 ## Why the fields look like this
 
