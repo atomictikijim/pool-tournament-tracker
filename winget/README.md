@@ -12,30 +12,46 @@ The folder layout copies the one in
 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs):
 `manifests/<first letter>/<publisher>/<package>/<version>/`.
 
-## Submit a new version
+## Refresh the hash after each release
 
-1. Bump the version in the app and in `installer/PoolTournamentManager.iss`, tag
-   the release, and wait for the workflow to publish the setup.
-2. Copy the three files to a new folder named after the version.
-3. Put the new `InstallerUrl` and the SHA-256 of the new setup in the installer
-   manifest. Get the hash with:
+A manifest folder names one setup file, so a new release needs a new folder with
+a new hash. Do this after the release workflow has attached the setup to the
+release:
+
+1. Download the setup file from the release page, for example
+   `PoolTournamentManager-Setup-v0.97.exe`.
+2. Get its hash:
 
    ```powershell
    Get-FileHash .\PoolTournamentManager-Setup-v0.97.exe -Algorithm SHA256
    ```
 
-4. Check the manifest before you send it:
+3. Copy the last version folder to a new folder named after the new version.
+4. Put the new version in the folder name and in `PackageVersion` in all three
+   files. Update `ReleaseDate` and `ReleaseNotesUrl` in the locale file too.
+5. Put the new `InstallerUrl` and the whole new `InstallerSha256` in the
+   installer file. Both go in one commit with the folder.
+6. Check the manifest, then commit and push it here:
 
    ```powershell
    winget validate --manifest .\winget\manifests\a\Atomictikijim\PoolTournamentManager\0.97
    ```
 
-5. Fork `microsoft/winget-pkgs`, copy the version folder into
+7. Fork `microsoft/winget-pkgs`, copy the version folder into
    `manifests/a/Atomictikijim/PoolTournamentManager/`, commit, and open one pull
    request for that one version.
 
 The first pull request asks for a new package. Later ones update it, and one
 version per pull request is the rule.
+
+## The version check
+
+`check-version-stamps.ps1` runs in CI on every push. It fails when the newest
+folder here is not the app's `<Version>`, when a file's `PackageVersion` does
+not match its folder, or when `InstallerUrl` does not name that version. So a
+release with no winget folder keeps the build red until the folder is added.
+The check reads the version only, not the hash: the setup file is not in this
+repository, so copy the whole hash from step 2.
 
 ## Why the fields look like this
 

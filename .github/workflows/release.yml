@@ -57,11 +57,15 @@ jobs:
 
       # The .iss and the .csproj versions are both hand-maintained; fail the release if either
       # drifted from the tag instead of publishing a build or a setup named for the wrong version.
-      # CI runs the same script (without -Tag) on every build, so a drift between the two files is
-      # normally caught long before a tag is pushed.
+      # CI runs the same script, with the winget manifest, on every build, so a drift is normally
+      # caught long before a tag is pushed.
+      #
+      # -SkipWinget: the winget manifest pins the setup by SHA-256, and this run has not built that
+      # file yet. The manifest gets its new folder and hash by hand after the release ships; see
+      # winget/README.md.
       - name: Check the version stamps match the tag
         shell: pwsh
-        run: ./check-version-stamps.ps1 -Tag "${{ github.ref_name }}"
+        run: ./check-version-stamps.ps1 -Tag "${{ github.ref_name }}" -SkipWinget
 
       - name: Publish self-contained single file
         run: >

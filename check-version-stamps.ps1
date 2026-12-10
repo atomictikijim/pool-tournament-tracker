@@ -1,17 +1,26 @@
-# The app's version lives in two hand-maintained places - PoolTournamentManager.App.csproj and the
-# Inno Setup script's MyAppVersion - and they must agree with each other, and with the release tag
-# when there is one. v0.64 was tagged with both still at 0.63 and published no setup at all, so this
-# runs on every CI build as well as in the Release workflow before it packages anything.
+# The app's version lives in three hand-maintained places - PoolTournamentManager.App.csproj, the
+# Inno Setup script's MyAppVersion, and the winget manifest folder under winget/manifests - and they
+# must agree with each other, and with the release tag when there is one. v0.64 was tagged with both
+# still at 0.63 and published no setup at all, so this runs on every CI build as well as in the
+# Release workflow before it packages anything.
 #
-#   ./check-version-stamps.ps1             # the two files agree
-#   ./check-version-stamps.ps1 -Tag v0.64  # ... and both match the release tag
+#   ./check-version-stamps.ps1              # the app, the installer and the winget manifest agree
+#   ./check-version-stamps.ps1 -Tag v0.64   # ... and all three match the release tag
+#   ./check-version-stamps.ps1 -SkipWinget  # the release build only; see below
+#
+# -SkipWinget is for the Release workflow: the winget manifest pins the setup by its SHA-256, and
+# that file does not exist until the same workflow has built it.
 
-param([string]$Tag = '')
+param(
+    [string]$Tag = '',
+    [switch]$SkipWinget
+)
 
 $ErrorActionPreference = 'Stop'
 
 $issPath = Join-Path $PSScriptRoot 'installer/PoolTournamentManager.iss'
 $csprojPath = Join-Path $PSScriptRoot 'src/PoolTournamentManager.App/PoolTournamentManager.App.csproj'
+$wingetRoot = Join-Path $PSScriptRoot 'winget/manifests/a/Atomictikijim/PoolTournamentManager'
 
 $iss = Get-Content $issPath -Raw
 if ($iss -notmatch '#define MyAppVersion "([^"]+)"') {
@@ -27,6 +36,38 @@ $appVersion = $Matches[1]
 
 if ($installerVersion -ne $appVersion) {
     throw "Version stamps disagree: .iss says $installerVersion, .csproj says $appVersion - update both before committing."
+}
+
+if (-not $SkipWinget) {
+    if (-not (Test-Path -LiteralPath $wingetRoot)) {
+        throw "winget manifest folder not found: $wingetRoot"
+    }
+
+    $versionFolders = @(Get-ChildItem -LiteralPath $wingetRoot -Directory |
+        Where-Object { $_.Name -match '^\d+\.\d+(\.\d+)?$' })
+    if ($versionFolders.Count -eq 0) {
+        throw "No version folder in $wingetRoot - copy the last release's manifests into one."
+    }
+
+    $wingetVersion = ($versionFolders | Sort-Object { [version]$_.Name } | Select-Object -Last 1).Name
+    if ($wingetVersion -ne $appVersion) {
+        throw "winget manifest is at $wingetVersion but the app is at $appVersion - copy winget/manifests/a/Atomictikijim/PoolTournamentManager/$wingetVersion to a $appVersion folder, put the new setup's URL and SHA-256 in it, and see winget/README.md."
+    }
+
+    foreach ($file in Get-ChildItem -LiteralPath (Join-Path $wingetRoot $appVersion) -Filter '*.yaml') {
+        $text = Get-Content -LiteralPath $file.FullName -Raw
+        if ($text -notmatch 'PackageVersion:\s*(\S+)') {
+            throw "$($file.Name) has no PackageVersion."
+        }
+        if ($Matches[1] -ne $appVersion) {
+            throw "$($file.Name) says PackageVersion $($Matches[1]) but sits in the $appVersion folder."
+        }
+        if ($text -match 'InstallerUrl:\s*(\S+)' -and $Matches[1] -notmatch "/download/v$([regex]::Escape($appVersion))/") {
+            throw "$($file.Name) points InstallerUrl at $($Matches[1]) - it must name the v$appVersion file."
+        }
+    }
+
+    Write-Host "winget manifest matches the app: $appVersion."
 }
 
 if ($Tag) {

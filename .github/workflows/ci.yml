@@ -26,10 +26,12 @@ jobs:
       - name: Check out
         uses: actions/checkout@v4
 
-      # The app's version is hand-maintained in the .csproj and the installer's .iss; catch a drift
-      # on every build instead of when a release tag fails. Comparing them to the tag is the Release
-      # workflow's job - this keeps the "before the tag" half honest.
-      - name: Check the version stamps agree
+      # The app's version is hand-maintained in the .csproj, the installer's .iss and the winget
+      # manifest; catch a drift on every build instead of when a release tag fails. A release left
+      # without its winget folder therefore keeps the build red until the folder is added.
+      # Comparing them to the tag is the Release workflow's job - this keeps the "before the tag"
+      # half honest.
+      - name: Check the version stamps and the winget manifest agree
         shell: pwsh
         run: ./check-version-stamps.ps1
 
