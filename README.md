@@ -281,9 +281,33 @@ The build signs the app exe before Inno Setup packs it and the setup after compi
 it, then checks both signatures with `signtool verify`. When `-Sign` is given and no
 certificate is set, the build stops before it publishes anything.
 
-The release workflow signs by itself when the repository has the secrets
-`PTM_SIGN_PFX_BASE64` (the .pfx file in base64) and `PTM_SIGN_PFX_PASSWORD`. Without
-them the release still publishes, and its log says the setup is unsigned.
+### Add the signing secrets to the repository
+
+The release workflow signs by itself when the repository holds two secrets. Make them
+once, in this order. The two names must match exactly, or the build will not find them.
+
+1. Open a PowerShell window on the machine that holds the `.pfx` file.
+2. Run this command to turn the `.pfx` file into base64 text. Change the path to your
+   file:
+
+   ```powershell
+   [Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\keys\pool-tournament.pfx")) |
+       Set-Clipboard
+   ```
+
+   `Set-Clipboard` puts the long text on the clipboard. To keep it in a file instead,
+   use `Set-Content .\pfx-base64.txt -NoNewline`.
+3. Open the repository page on GitHub, then select **Settings** > **Secrets and
+   variables** > **Actions**.
+4. Select **New repository secret**. Put the name `PTM_SIGN_PFX_BASE64` in the name
+   box, paste the base64 text in the secret box, then select **Add secret**.
+5. Select **New repository secret** again and add the password beside it: name
+   `PTM_SIGN_PFX_PASSWORD`, value = the password of the `.pfx` file.
+6. Delete the `.pfx` file and the base64 text when you are done. `.gitignore` stops
+   `*.pfx` and `*.p12` files from going into the repository.
+
+The next release tag then signs the app exe and the setup. Without the secrets the
+release still publishes, and its log says the setup is unsigned.
 
 How to get a certificate, in order of cost:
 
