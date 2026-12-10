@@ -315,6 +315,10 @@ public class TournamentMoneyTests : IDisposable
         Assert.Equal(paidAt, second.Entrant.PrizePaidAtUtc);
         Assert.NotNull(second.Entrant.PrizePaidClearedAtUtc);
         Assert.Contains("tick cleared", second.PaidDisplay);
+        // The note under the row carries the time as well as the day, in this machine's short time shape.
+        Assert.Contains(
+            second.Entrant.PrizePaidClearedAtUtc!.Value.ToLocalTime().ToString("t"),
+            second.PaidDisplay);
         Assert.Contains("marked as not paid", editor.PaymentStatus);
         Assert.Contains("is kept", editor.PaymentStatus);
         Assert.DoesNotContain("Recorded as paid", editor.WarningText);
@@ -327,6 +331,35 @@ public class TournamentMoneyTests : IDisposable
         Assert.NotNull(stored.PrizePaidAtUtc);
         Assert.NotNull(stored.PrizePaidClearedAtUtc);
         Assert.False(stored.IsPrizePaid);
+    }
+
+    [Fact]
+    public async Task APaidRow_ShowsTheTimeOfThePayment_SoTwoInOneEveningReadApart()
+    {
+        using var ctx = NewContext();
+        var tournament = NewRoundRobinTournament(ctx);
+        await ctx.SaveChangesAsync();
+        var viewModel = NewViewModel(ctx);
+        await viewModel.State.SelectTournamentAsync(tournament.Id);
+
+        var editor = await viewModel.BeginMoneyEditAsync();
+        Assert.NotNull(editor);
+        var first = editor!.Payments[0];
+        var second = editor.Payments[1];
+
+        // Two prizes handed over on the same evening, an hour apart.
+        var paidAt = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc);
+        first.Entrant.PrizePaid = first.Amount;
+        first.Entrant.PrizePaidAtUtc = paidAt;
+        second.Entrant.PrizePaid = second.Amount;
+        second.Entrant.PrizePaidAtUtc = paidAt.AddHours(1);
+
+        var localFirst = paidAt.ToLocalTime();
+        Assert.Contains(localFirst.ToString("d"), first.PaidOnDisplay);   // the day is still there
+        Assert.Contains(localFirst.ToString("t"), first.PaidOnDisplay);   // and the time with it
+        Assert.Contains(
+            paidAt.AddHours(1).ToLocalTime().ToString("t"), second.PaidOnDisplay);
+        Assert.NotEqual(first.PaidOnDisplay, second.PaidOnDisplay);
     }
 
     [Fact]

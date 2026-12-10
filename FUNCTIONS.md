@@ -392,8 +392,9 @@ only until the first tick - then it reads **Close**, and a line under the list s
 kept and only the fee, the host cut and the places wait for **Save money**. The Prize Payouts panel and the Display
 window then show that row as "(paid)".
 
-Untick a place to take the tick back. The record stays: the amount, the day it was paid and the day
-the tick was cleared are kept on the person, and the note under the row says "tick cleared". A
+Untick a place to take the tick back. The record stays: the amount, the day and time it was paid
+and when the tick was cleared are kept on the person, and the note under the row says "tick
+cleared". The row's note shows the time too, so two prizes paid in one evening read apart. A
 mis-click therefore cannot erase a hand-out. Ticking the place again records a fresh payment. When a
 fee or place change makes the place worth a different amount than the one on record, the row also
 shows both - "recorded $24, now $30" - so a shortfall is visible without reading the note. The
@@ -840,8 +841,8 @@ the reason:
   Final Results column shows. Only available once an elimination bracket has completed
   (Round Robin and Chip Tournament always have a finishing order).
 - **Payouts** — the pay table as a sheet: every place that pays a prize, what it pays,
-  what was recorded as paid and the day it was recorded (with "taken back" when the
-  tick was cleared). Reads the same payouts the money window lists, so the sheet and the
+  what was recorded as paid and the day and 24-hour time it was recorded (with "taken back"
+  when the tick was cleared). Reads the same payouts the money window lists, so the sheet and the
   screen agree. Available once a place has a prize to pay; print it and keep it for the
   night's records.
 - **Standings** — the live standings table: wins/losses and games for Round Robin,

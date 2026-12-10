@@ -5,6 +5,19 @@ the top of each section.
 
 ## Current status
 
+v0.95.1: **a payment shows its time, not only its day.**
+
+Two prizes handed over in one evening printed the same date, so the paid list and the payout sheet
+could not say which came first. The time was already stored on the entrant, so this is a display
+change only: no new field and no migration.
+
+- The note under a ticked place on the money window reads "paid 12/9/2026 8:30 PM", and a
+  taken-back record reads "tick cleared 12/9/2026 8:40 PM". The status line after an untick names
+  the same day and time.
+- The payout sheet's last column is now **Paid at** and reads "9 December 2026 20:30" - the local
+  day in invariant English, the time in 24-hour form, so a sheet filed with the league's records
+  reads the same on any PC.
+
 v0.95: **a backup can be written to a second place.**
 
 Every copy the app made lived beside the database on the same disk, so a disk failure took the

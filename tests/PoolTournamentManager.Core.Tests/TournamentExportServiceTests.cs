@@ -160,14 +160,18 @@ public class TournamentExportServiceTests
 
         Assert.NotNull(table);
         Assert.Equal("Payouts", table.Title);
-        Assert.Equal(new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid on" }, table.Headers);
+        Assert.Equal(new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid at" }, table.Headers);
 
         Assert.Equal(4, table.Rows.Count);
         Assert.Equal("1", table.Rows[0][0]);
         Assert.Equal("Seed1 P", table.Rows[0][1]);
         Assert.Equal("20", table.Rows[0][2]);
         Assert.Equal("20", table.Rows[0][3]);
-        Assert.NotEmpty(table.Rows[0][4]);
+        // The day and the time in local time: two prizes paid in one evening must read apart.
+        var paidAtLocal = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc).ToLocalTime();
+        Assert.Equal(
+            paidAtLocal.ToString("d MMMM yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            table.Rows[0][4]);
 
         // An unpaid place keeps the amount it pays and leaves the two hand-out cells empty.
         Assert.Equal("2", table.Rows[1][0]);
@@ -189,6 +193,10 @@ public class TournamentExportServiceTests
 
         Assert.Equal("20", table.Rows[0][3]);
         Assert.Contains("taken back", table.Rows[0][4]);
+        var paidAtLocal = new DateTime(2026, 12, 9, 20, 30, 0, DateTimeKind.Utc).ToLocalTime();
+        Assert.Contains(
+            paidAtLocal.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture),
+            table.Rows[0][4]);
     }
 
     [Fact]

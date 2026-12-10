@@ -82,8 +82,8 @@ live results on a second screen.
   every result stay where they are. A **Paid** tick on each place records that its prize has been
   handed over (saved at once), and the window's warning then names those places and the money already
   paid; a finished event with nothing recorded is warned about too, as are entry fees already taken.
-  Taking a tick back keeps the record - the amount, the day it was paid and the day the tick was
-  cleared - so a mis-click cannot erase a hand-out, and the warning names it as taken back. A tick is
+  Taking a tick back keeps the record - the amount, the day and time it was paid and when the tick
+  was cleared - so a mis-click cannot erase a hand-out, and the warning names it as taken back. A tick is
   saved at once, so the window's Cancel button reads **Close** after the first one, and a line under
   the list says the ticks are kept and only the fee and the places wait for the save. When a fee
   change makes a place worth more or less than the amount on record, the row shows both figures
@@ -94,8 +94,8 @@ live results on a second screen.
 - **Export and print.** **Export...** on the Tournament tab writes the final results, the payouts,
   the standings, the round table sheet and the per-table history out as one printable HTML page
   (open it and Ctrl+P) or as one CSV per section for a spreadsheet. The payouts sheet gives each
-  funded place, what it pays, what was recorded as paid and the day, so the pay table can print it
-  and keep it. Table history gives each
+  funded place, what it pays, what was recorded as paid and the day and time it was recorded, so the
+  pay table can print it and keep it. Table history gives each
   table's matches run, average match length and reopened (disputed) results, read from the
   table every finished match keeps. Each tournament can carry a real **event date**,
   which the exports print instead of the day it was set up; a tournament without one exports the

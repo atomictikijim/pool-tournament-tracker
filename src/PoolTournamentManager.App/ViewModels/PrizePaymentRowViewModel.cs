@@ -81,8 +81,9 @@ public class PrizePaymentRowViewModel : ObservableObject
     public bool HasRecord => Entrant.PrizePaid > 0m;
 
     /// <summary>
-    /// "1st place (Ann Lee, $100), paid 12/9/2026" while the record stands, the same line with
-    /// "- tick cleared 12/9/2026" once it was taken back, and empty while nothing was ever recorded.
+    /// "1st place (Ann Lee, $100), paid 12/9/2026 8:30 PM" while the record stands, the same line
+    /// with "- tick cleared 12/9/2026 8:40 PM" once it was taken back, and empty while nothing was
+    /// ever recorded. The time is shown because two prizes paid in one evening share a date.
     /// </summary>
     public string PaidDisplay
     {
@@ -113,14 +114,15 @@ public class PrizePaymentRowViewModel : ObservableObject
         ? $"recorded {Entrant.PrizePaid:C0}, now {AmountDisplay}"
         : string.Empty;
 
-    /// <summary>The day the money was recorded as handed over, in the local date format.</summary>
+    /// <summary>The day and time the money was recorded as handed over, in the local short date and
+    /// time format.</summary>
     public string PaidOnDisplay => Entrant.PrizePaidAtUtc is { } paidAt
-        ? paidAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)
+        ? paidAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
         : string.Empty;
 
-    /// <summary>The day the tick was taken back, in the local date format.</summary>
+    /// <summary>The day and time the tick was taken back, in the local short date and time format.</summary>
     public string ClearedOnDisplay => Entrant.PrizePaidClearedAtUtc is { } clearedAt
-        ? clearedAt.ToLocalTime().ToString("d", CultureInfo.CurrentCulture)
+        ? clearedAt.ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
         : string.Empty;
 
     /// <summary>Raised after a tick has been written onto the entrant, so the window can save it.</summary>

@@ -88,7 +88,7 @@ public static class TournamentExportService
 
     /// <summary>
     /// The pay table as a sheet: every place that pays a prize now, what it pays, what was recorded as
-    /// handed over and the day it was recorded. Same call the money window's paid list makes
+    /// handed over and when it was recorded - the local day and time. Same call the money window's paid list makes
     /// (<see cref="PrizePayoutService.ComputePayouts"/>), so the printed sheet and the screen can't
     /// disagree. Null when no place pays anything - an elimination bracket before its final, or a
     /// tournament with no fee or places set.
@@ -108,7 +108,7 @@ public static class TournamentExportService
 
         return new ExportTable(
             "Payouts",
-            new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid on" },
+            new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid at" },
             rows.Select(row => (IReadOnlyList<string>)new[]
             {
                 PlaceLabel(row.PlaceRangeStart, row.PlaceRangeEnd),
@@ -392,18 +392,21 @@ public static class TournamentExportService
 
     private static string Money(decimal amount) => amount.ToString("0.##", CultureInfo.InvariantCulture);
 
-    /// <summary>The day a place's prize was recorded as paid, and whether the tick was later taken
-    /// back - the amount and the date stay on the entrant, so the sheet keeps that hand-out on its
-    /// record. Empty while nothing was ever recorded.</summary>
+    /// <summary>When a place's prize was recorded as paid - the local day and the 24-hour time, so
+    /// two prizes paid in one evening read apart - and whether the tick was later taken back. The
+    /// amount and the time stay on the entrant, so the sheet keeps that hand-out on its record.
+    /// Empty while nothing was ever recorded.</summary>
     private static string PaidOn(TournamentEntrant entrant)
     {
-        if (entrant.PrizePaidAtUtc is not { } paidAt)
+        if (entrant.PrizePaidAtUtc is not { } paidAtUtc)
         {
             return string.Empty;
         }
 
-        var date = FormatDate(DateOnly.FromDateTime(paidAt.ToLocalTime()));
-        return entrant.PrizePaidClearedAtUtc is null ? date : $"{date} (taken back)";
+        var paidAt = paidAtUtc.ToLocalTime();
+        var stamp = $"{FormatDate(DateOnly.FromDateTime(paidAt))} "
+            + paidAt.ToString("HH:mm", CultureInfo.InvariantCulture);
+        return entrant.PrizePaidClearedAtUtc is null ? stamp : $"{stamp} (taken back)";
     }
 
     private static string Signed(int value) => value > 0 ? "+" + value.ToString(CultureInfo.InvariantCulture) : value.ToString(CultureInfo.InvariantCulture);

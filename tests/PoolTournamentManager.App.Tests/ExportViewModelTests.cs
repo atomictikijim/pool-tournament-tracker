@@ -238,7 +238,7 @@ public class ExportViewModelTests : IDisposable
         Assert.True(vm.ExportPayouts);
         Assert.Empty(vm.PayoutsHint);
         Assert.Equal("Payouts", vm.PayoutsTable!.Title);
-        Assert.Equal(new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid on" }, vm.PayoutsTable.Headers);
+        Assert.Equal(new[] { "Place", "Entrant", "Prize ($)", "Paid ($)", "Paid at" }, vm.PayoutsTable.Headers);
         Assert.Single(vm.PayoutsTable.Rows);
         Assert.Equal("1", vm.PayoutsTable.Rows[0][0]);
         Assert.Equal("20", vm.PayoutsTable.Rows[0][2]);
@@ -248,7 +248,7 @@ public class ExportViewModelTests : IDisposable
         var payouts = written.Single(file => file.EndsWith("-payouts.csv"));
 
         var csv = File.ReadAllText(payouts);
-        Assert.StartsWith("Place,Entrant,Prize ($),Paid ($),Paid on\r\n", csv);
+        Assert.StartsWith("Place,Entrant,Prize ($),Paid ($),Paid at\r\n", csv);
         Assert.Contains("1,Ann P,20,20,", csv);
     }
 

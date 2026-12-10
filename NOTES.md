@@ -3,6 +3,21 @@
 Running log of issues discovered during development and the fixes used.
 Newest entries at the top.
 
+## 2026-12-09 — a payment says when, not just which day
+
+**The gap:** `Paid on` printed a date, so three prizes handed over between eight and nine o'clock
+looked like one event. The time was stored in `PrizePaidAtUtc` all along, so nothing new is saved.
+
+**On screen:** the money window's note uses the local short date and time (`"g"`), so the director
+reads "paid 12/9/2026 8:30 PM" in the same shape as the rest of the window. The status line after an
+untick reuses the same property rather than formatting the time a second way.
+
+**On the sheet:** `Paid at` keeps the page's invariant `FormatDate` and adds `HH:mm` from the same
+local moment - "9 December 2026 20:30". 24-hour time is there because a spreadsheet column of
+"8:30 PM" sorts as text, and because a sheet filed with the league's records must read the same on
+a machine with another culture. The column was renamed from `Paid on` because it now holds more
+than a day.
+
 ## 2026-12-09 — a copy that leaves the disk
 
 **The gap:** every backup sat in `backups` beside the database, so a disk failure took the data and
