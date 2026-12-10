@@ -329,6 +329,23 @@ the warning stops once the file has enough download history.
 `installer/Sign-Build.ps1` does the work; run it with `-Check` to see whether this
 machine is set up to sign.
 
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by
+[SignPath Foundation](https://signpath.org/).
+
+| Role | Who | What it means |
+| --- | --- | --- |
+| Authors | [atomictikijim](https://github.com/atomictikijim) | May change the source code without another review. |
+| Reviewers | [atomictikijim](https://github.com/atomictikijim) | Must review each change from a person who cannot commit. |
+| Approvers | [atomictikijim](https://github.com/atomictikijim) | Decides if a release can be signed. |
+
+**Privacy:** the app sends one request to GitHub at startup, to
+`https://api.github.com/repos/atomictikijim/pool-tournament-tracker/releases/latest`,
+to see whether a newer version is published. That request holds no personal data and
+no tournament data, and the app sends nothing else unless the user asks for it.
+Tournament data stays on this computer, in `%LOCALAPPDATA%\PoolTournamentManager`.
+
 ## Tests
 
 ```powershell
