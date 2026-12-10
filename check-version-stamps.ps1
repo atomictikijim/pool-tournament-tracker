@@ -11,8 +11,9 @@
 # -SkipWinget is for the Release workflow: the winget manifest pins the setup by its SHA-256, and
 # that file does not exist until the same workflow has built it.
 #
-# The winget block checks the version, and that InstallerSha256 is 64 hexadecimal characters. It
-# does not compare the hash with the file, because the setup is not in this repository.
+# The winget block checks the version, and that the installer manifest has an InstallerSha256 of
+# 64 hexadecimal characters. It does not compare the hash with the file, because the setup is not
+# in this repository.
 
 param(
     [string]$Tag = '',
@@ -68,9 +69,14 @@ if (-not $SkipWinget) {
         if ($text -match 'InstallerUrl:\s*(\S+)' -and $Matches[1] -notmatch "/download/v$([regex]::Escape($appVersion))/") {
             throw "$($file.Name) points InstallerUrl at $($Matches[1]) - it must name the v$appVersion file."
         }
-        # A short hash still validates as text, so check the length and the alphabet here.
-        if ($text -match 'InstallerSha256:[ \t]*(\S*)') {
-            $sha = $Matches[1].Trim('"', "'")
+        # The hash proves the download, so the installer manifest must name one, and a short hash
+        # still reads as text - check that every hash is 64 hexadecimal characters.
+        $hashes = [regex]::Matches($text, 'InstallerSha256:[ \t]*(\S*)')
+        if ($hashes.Count -eq 0 -and $text -match '(?m)^ManifestType:[ \t]*installer[ \t]*$') {
+            throw "$($file.Name) has no InstallerSha256 - add the 64-character SHA-256 of the setup file."
+        }
+        foreach ($entry in $hashes) {
+            $sha = $entry.Groups[1].Value.Trim('"', "'")
             if ($sha -notmatch '^[0-9A-Fa-f]{64}$') {
                 throw "$($file.Name) has InstallerSha256 '$sha' ($($sha.Length) characters) - it must be 64 hexadecimal characters."
             }

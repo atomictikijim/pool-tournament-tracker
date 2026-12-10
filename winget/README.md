@@ -51,9 +51,10 @@ folder here is not the app's `<Version>`, when a file's `PackageVersion` does
 not match its folder, or when `InstallerUrl` does not name that version. So a
 release with no winget folder keeps the build red until the folder is added.
 
-The check also fails when `InstallerSha256` is not 64 hexadecimal characters,
-so a cut-off hash stops the build. It cannot compare the hash with the file:
-the setup is not in this repository. Copy the whole hash from step 2 yourself.
+The check also fails when the installer file has no `InstallerSha256`, or when
+the value is not 64 hexadecimal characters. So a cut-off hash or a deleted line
+stops the build. It cannot compare the hash with the file: the setup is not in
+this repository. Copy the whole hash from step 2 yourself.
 
 ## Why the fields look like this
 
