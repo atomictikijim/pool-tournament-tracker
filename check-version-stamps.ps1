@@ -11,9 +11,9 @@
 # -SkipWinget is for the Release workflow: the winget manifest pins the setup by its SHA-256, and
 # that file does not exist until the same workflow has built it.
 #
-# The winget block checks the version, and that the installer manifest has an InstallerSha256 of
-# 64 hexadecimal characters. It does not compare the hash with the file, because the setup is not
-# in this repository.
+# The winget block checks the version, the InstallerUrl, the ReleaseNotesUrl and the InstallerSha256
+# of 64 hexadecimal characters. It does not compare the hash with the file, because the setup is
+# not in this repository.
 
 param(
     [string]$Tag = '',
@@ -68,6 +68,14 @@ if (-not $SkipWinget) {
         }
         if ($text -match 'InstallerUrl:\s*(\S+)' -and $Matches[1] -notmatch "/download/v$([regex]::Escape($appVersion))/") {
             throw "$($file.Name) points InstallerUrl at $($Matches[1]) - it must name the v$appVersion file."
+        }
+        # An old release notes link sends the user to the last version's notes, so pin it too.
+        if ($text -match 'ReleaseNotesUrl:[ \t]*(\S+)') {
+            $notesUrl = $Matches[1].Trim('"', "'")
+            $notesTag = "/tag/v$appVersion"
+            if ($notesUrl -notmatch ([regex]::Escape($notesTag) + '$')) {
+                throw "$($file.Name) points ReleaseNotesUrl at $notesUrl - it must end with $notesTag."
+            }
         }
         # The hash proves the download, so the installer manifest must name one, and a short hash
         # still reads as text - check that every hash is 64 hexadecimal characters.

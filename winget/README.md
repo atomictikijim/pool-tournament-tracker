@@ -48,8 +48,9 @@ version per pull request is the rule.
 
 `check-version-stamps.ps1` runs in CI on every push. It fails when the newest
 folder here is not the app's `<Version>`, when a file's `PackageVersion` does
-not match its folder, or when `InstallerUrl` does not name that version. So a
-release with no winget folder keeps the build red until the folder is added.
+not match its folder, when `InstallerUrl` does not name that version, or when
+`ReleaseNotesUrl` does not end with that version's tag. So a release with no
+winget folder keeps the build red until the folder is added.
 
 The check also fails when the installer file has no `InstallerSha256`, or when
 the value is not 64 hexadecimal characters. So a cut-off hash or a deleted line
