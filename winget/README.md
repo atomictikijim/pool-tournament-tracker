@@ -58,6 +58,8 @@ the value is not 64 hexadecimal characters. So a cut-off hash or a deleted line
 stops the build. It cannot compare the hash with the file: the setup is not in
 this repository. Copy the whole hash from step 2 yourself.
 
+`VersioningTests` checks the same rules in the unit test suite.
+
 ## Why the fields look like this
 
 - `InstallerType: inno` and `Scope: machine` match
