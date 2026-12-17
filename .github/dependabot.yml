@@ -1,0 +1,27 @@
+version: 2
+
+# Weekly version updates. NuGet minor and patch bumps are grouped into one pull request; a major
+# bump gets its own pull request so it can be checked by hand. GitHub Actions updates are grouped
+# into one pull request as well. Security updates use the same pull requests and are switched on
+# in the repository settings (Dependabot alerts and Dependabot security updates).
+updates:
+  - package-ecosystem: nuget
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      nuget-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      github-actions:
+        patterns:
+          - "*"
