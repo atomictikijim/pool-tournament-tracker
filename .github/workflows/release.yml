@@ -162,3 +162,50 @@ jobs:
             }
           }
           Write-Host "Published $setup and $sums to release $tag."
+
+      # The winget manifest pins the setup by SHA-256, so it can only be written now that the release
+      # asset exists. Update-Manifest.ps1 copies the last version folder, writes the new version,
+      # URL, hash, date and release-notes link, and this step commits and pushes it to master so CI
+      # stays green after the tag.
+      - name: Update the winget manifest in this repository
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $setup = "installer/output/PoolTournamentManager-Setup-v$version.exe"
+          if (-not (Test-Path $setup)) { throw "Installer not found: $setup" }
+          $sha = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          ./winget/Update-Manifest.ps1 -Version $version -Sha256 $sha
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add winget/manifests/a/Atomictikijim/PoolTournamentManager
+          if (git diff --cached --quiet) {
+            Write-Host "The winget manifest already names v$version."
+            exit 0
+          }
+          git commit -m "chore: update the winget manifest to v$version"
+          git pull --rebase origin master
+          git push origin HEAD:master
+
+      # Also opens the update pull request on microsoft/winget-pkgs. It needs the repository secret
+      # WINGET_CREATE_TOKEN, a classic GitHub personal access token with the public_repo scope (see
+      # winget/README.md). Without the secret the step says so and stops; the manifest in this
+      # repository was already updated above. wingetcreate updates an existing package, so keep
+      # the secret unset until the first pull request is merged.
+      - name: Open the winget-pkgs update pull request
+        shell: pwsh
+        env:
+          WINGET_CREATE_GITHUB_TOKEN: ${{ secrets.WINGET_CREATE_TOKEN }}
+        run: |
+          if (-not $env:WINGET_CREATE_GITHUB_TOKEN) {
+            Write-Host "WINGET_CREATE_TOKEN is not set; skipping the winget-pkgs pull request. See winget/README.md."
+            exit 0
+          }
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart('v')
+          $url = "https://github.com/atomictikijim/pool-tournament-tracker/releases/download/$tag/PoolTournamentManager-Setup-$tag.exe"
+          $tool = Join-Path $env:RUNNER_TEMP 'wingetcreate.exe'
+          Invoke-WebRequest -Uri 'https://github.com/microsoft/winget-create/releases/latest/download/wingetcreate.exe' -OutFile $tool
+          & $tool update Atomictikijim.PoolTournamentManager --version $version --urls $url --submit --no-open
+          if ($LASTEXITCODE -ne 0) { throw "wingetcreate failed with exit code $LASTEXITCODE." }

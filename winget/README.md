@@ -12,11 +12,28 @@ The folder layout copies the one in
 [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs):
 `manifests/<first letter>/<publisher>/<package>/<version>/`.
 
-## Refresh the hash after each release
+## Automatic update on each release
 
-A manifest folder names one setup file, so a new release needs a new folder with
-a new hash. Do this after the release workflow has attached the setup to the
-release:
+The Release workflow updates this folder by itself. After it attaches the setup,
+`SHA256SUMS.txt` and the build attestation to the release, it runs
+`winget/Update-Manifest.ps1` with the tag's version and the setup's SHA-256. The
+script copies the newest version folder to a folder for the release, writes the
+new `PackageVersion` in all three files, the new `InstallerUrl`,
+`InstallerSha256` and `ReleaseDate` in the installer file, and the new
+`ReleaseNotesUrl` in the locale file. The workflow then commits the folder and
+pushes it to `master`, so the version check on CI stays green after the tag.
+
+To also open the update pull request on `microsoft/winget-pkgs`, add the
+repository secret `WINGET_CREATE_TOKEN`: a classic GitHub personal access token
+with the `public_repo` scope. The workflow then runs `wingetcreate update` with
+the release's setup URL and `--submit`. Without the secret, the workflow prints
+that it skipped the pull request. `wingetcreate update` needs the package to
+exist in `microsoft/winget-pkgs` already, so keep the secret unset until the
+first pull request is merged.
+
+## Refresh the hash by hand (fallback)
+
+Use this only if a release run stopped before the automatic update step.
 
 1. Download the setup file from the release page, for example
    `PoolTournamentManager-Setup-v0.97.exe`.
@@ -29,18 +46,21 @@ release:
    The `SHA256SUMS.txt` file on the release page lists the same hash, so you
    can also copy the hash from there.
 
-3. Copy the last version folder to a new folder named after the new version.
-4. Put the new version in the folder name and in `PackageVersion` in all three
-   files. Update `ReleaseDate` and `ReleaseNotesUrl` in the locale file too.
-5. Put the new `InstallerUrl` and the whole new `InstallerSha256` in the
-   installer file. Both go in one commit with the folder.
-6. Check the manifest, then commit and push it here:
+3. Run the update script with the version and the hash. It copies the newest
+   folder to a folder for the new version and fills in the version, the setup
+   URL, the hash, the date and the release notes link:
+
+   ```powershell
+   ./winget/Update-Manifest.ps1 -Version 0.97 -Sha256 <64-character-hash>
+   ```
+
+4. Check the manifest, then commit and push it here:
 
    ```powershell
    winget validate --manifest .\winget\manifests\a\Atomictikijim\PoolTournamentManager\0.97
    ```
 
-7. Fork `microsoft/winget-pkgs`, copy the version folder into
+5. Copy the version folder into your fork of `microsoft/winget-pkgs` at
    `manifests/a/Atomictikijim/PoolTournamentManager/`, commit, and open one pull
    request for that one version.
 
