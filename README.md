@@ -262,6 +262,21 @@ Uninstalling the app removes the installed program files only — it never touch
 `%LOCALAPPDATA%\PoolTournamentManager`, so a reinstall picks up existing tournament
 data untouched.
 
+## Checking a release download
+
+Each release attaches the setup file, `SHA256SUMS.txt` and a GitHub build
+provenance attestation. To check a setup you downloaded, run these in the
+download folder with the real file name in place of the example:
+
+```powershell
+# Compare the hash with the line for this file in SHA256SUMS.txt on the release page.
+(Get-FileHash .\PoolTournamentManager-Setup-v0.96.exe -Algorithm SHA256).Hash.ToLower()
+
+# Check that GitHub recorded this repository's release workflow as the build.
+# (Needs the GitHub command line tool: winget install --id GitHub.cli)
+gh attestation verify .\PoolTournamentManager-Setup-v0.96.exe --repo atomictikijim/pool-tournament-tracker
+```
+
 ## Signing the installer
 
 A setup file with no signature makes Windows SmartScreen warn on every download. The

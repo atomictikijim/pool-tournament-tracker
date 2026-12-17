@@ -13,6 +13,10 @@ on:
 
 permissions:
   contents: write
+  # The build attestation needs both: an OIDC token to sign its statement, and the
+  # attestations permission to store it on the repository.
+  id-token: write
+  attestations: write
 
 concurrency:
   group: release-${{ github.ref }}
@@ -102,6 +106,30 @@ jobs:
           $version = "${{ github.ref_name }}".TrimStart('v')
           ./installer/Sign-Build.ps1 -File "installer/output/PoolTournamentManager-Setup-v$version.exe" -AllowUnsigned
 
+      # GitHub keeps proof that this setup came from this workflow, this repository and this tag.
+      # It works before a certificate exists and stays useful after signing starts. A user checks a
+      # download with: gh attestation verify <setup> --repo atomictikijim/pool-tournament-tracker
+      - name: Attest the installer build
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: "installer/output/PoolTournamentManager-Setup-${{ github.ref_name }}.exe"
+
+      # Signing changes the bytes, so the hash is taken after the sign step. The file uses the
+      # sha256sum layout - lowercase hash, two spaces, the setup's file name - so it works with
+      # sha256sum -c on Linux and with Get-FileHash on Windows.
+      - name: Write the SHA-256 checksum file
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $name = "PoolTournamentManager-Setup-$tag.exe"
+          $setup = "installer/output/$name"
+          if (-not (Test-Path $setup)) { throw "Installer not found: $setup" }
+          $hash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash.ToLowerInvariant()
+          [System.IO.File]::WriteAllText(
+            (Join-Path $PWD "installer/output/SHA256SUMS.txt"),
+            "$hash  $name`n")
+          Write-Host "$hash  $name"
+
       - name: Attach the installer to a GitHub Release
         shell: pwsh
         env:
@@ -110,13 +138,15 @@ jobs:
           $tag = "${{ github.ref_name }}"
           $version = $tag.TrimStart('v')
           $setup = "installer/output/PoolTournamentManager-Setup-v$version.exe"
+          $sums = "installer/output/SHA256SUMS.txt"
           if (-not (Test-Path $setup)) { throw "Installer not found: $setup" }
+          if (-not (Test-Path $sums)) { throw "Checksum file not found: $sums" }
 
           gh release view $tag 2>$null | Out-Null
           if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $setup --clobber
+            gh release upload $tag $setup $sums --clobber
           } else {
-            gh release create $tag $setup --title "$tag" --generate-notes
+            gh release create $tag $setup $sums --title "$tag" --generate-notes
             if ($LASTEXITCODE -ne 0) { throw "Could not create release $tag." }
 
             # SignPath's terms require the download page to name the code signing service, and the
@@ -131,4 +161,4 @@ jobs:
               if ($LASTEXITCODE -ne 0) { throw "Could not add the signing line to the notes of $tag." }
             }
           }
-          Write-Host "Published $setup to release $tag."
+          Write-Host "Published $setup and $sums to release $tag."

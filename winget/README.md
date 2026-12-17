@@ -26,6 +26,9 @@ release:
    Get-FileHash .\PoolTournamentManager-Setup-v0.97.exe -Algorithm SHA256
    ```
 
+   The `SHA256SUMS.txt` file on the release page lists the same hash, so you
+   can also copy the hash from there.
+
 3. Copy the last version folder to a new folder named after the new version.
 4. Put the new version in the folder name and in `PackageVersion` in all three
    files. Update `ReleaseDate` and `ReleaseNotesUrl` in the locale file too.
