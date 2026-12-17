@@ -56,7 +56,8 @@ function Get-AppInstallEntry {
         if (-not (Test-Path $root)) { continue }
         foreach ($key in Get-ChildItem -LiteralPath $root -ErrorAction SilentlyContinue) {
             $props = Get-ItemProperty -LiteralPath $key.PSPath -ErrorAction SilentlyContinue
-            if ($props -and $props.DisplayName -eq $appName -and $props.DisplayVersion) {
+            # Inno Setup writes DisplayName as "<AppName> version <AppVersion>".
+            if ($props -and $props.DisplayName -like "$appName*" -and $props.DisplayVersion) {
                 return $props
             }
         }
@@ -88,7 +89,7 @@ if (-not $entry) {
 if ($entry.DisplayVersion -ne $appVersion) {
     throw "The uninstall entry says version '$($entry.DisplayVersion)' but the installer script says $appVersion."
 }
-Write-Host "Installed $appName $appVersion; exe, shortcut and uninstall entry are present."
+Write-Host "Installed $appName $appVersion; exe, shortcut and uninstall entry ('$($entry.DisplayName)') are present."
 
 Write-Host "Starting the installed app ..."
 $app = Start-Process -FilePath $installedExe -PassThru
