@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
+
+PackageIdentifier: Atomictikijim.PoolTournamentManager
+PackageVersion: 0.97
+InstallerLocale: en-US
+MinimumOSVersion: 10.0.0.0
+InstallerType: inno
+Scope: machine
+InstallModes:
+  - interactive
+  - silent
+  - silentWithProgress
+UpgradeBehavior: install
+ReleaseDate: 2026-12-17
+Installers:
+  - Architecture: x64
+    InstallerUrl: https://github.com/atomictikijim/pool-tournament-tracker/releases/download/v0.97/PoolTournamentManager-Setup-v0.97.exe
+    InstallerSha256: 0b5e7ac5bddd3f301b7e6e820d5cac5fad3ec2eebbeee1ef580e667fa625b490
+    ProductCode: '{94323793-6D72-4045-AA0B-4D1B90B00CB8}'
+ManifestType: installer
+ManifestVersion: 1.28.0
