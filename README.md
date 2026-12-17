@@ -4,6 +4,28 @@ A Windows desktop application for running pool tournaments at a bar, club, or le
 night — from building a player/team roster through running the event and displaying
 live results on a second screen.
 
+## Install
+
+Run Windows 10 or 11 on a 64-bit computer. Install with winget:
+
+```powershell
+winget install Atomictikijim.PoolTournamentManager
+```
+
+Or download `PoolTournamentManager-Setup-v<version>.exe` from the
+[latest release](https://github.com/atomictikijim/pool-tournament-tracker/releases/latest).
+To check the download, see [Checking a release download](#checking-a-release-download).
+
+## Screenshots
+
+These show the app at a finished eight-player single-elimination tournament. The main window
+has the bracket and the prize payouts; the Display window shows the same event on a second
+screen.
+
+![Pool Tournament Manager main window](images/screenshots/main.png)
+
+![Pool Tournament Manager Display window](images/screenshots/display.png)
+
 ## What it does
 
 - **Player and Team rosters.** Keep a persistent roster of players (name, contact
