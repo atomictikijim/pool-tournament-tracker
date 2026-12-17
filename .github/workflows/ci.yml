@@ -20,7 +20,7 @@ jobs:
   build-and-test:
     name: Build and test (Windows)
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     steps:
       - name: Check out
@@ -63,3 +63,17 @@ jobs:
           name: test-results
           path: TestResults
           if-no-files-found: ignore
+
+      # Build the real setup and install it silently on the runner. This catches a bad file list,
+      # a missing Start Menu shortcut, a broken uninstall entry, an exe that will not start or an
+      # uninstall that leaves files behind, before a release tag ships the setup to users.
+      - name: Install Inno Setup
+        run: choco install innosetup --no-progress -y
+
+      - name: Build the installer
+        shell: pwsh
+        run: ./build-installer.ps1
+
+      - name: Install, start and uninstall the setup
+        shell: pwsh
+        run: ./installer/Test-Setup.ps1

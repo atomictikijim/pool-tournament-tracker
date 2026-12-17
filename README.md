@@ -399,6 +399,10 @@ opens the real window off screen on its own STA thread, reads the access keys an
 screen-reader names, ticks a place and types a fee, so a binding that undoes a tick
 fails the build.
 
+CI also builds the installer, installs it silently on the Windows runner, checks
+the installed exe, Start Menu shortcut and uninstall entry, starts the app once,
+and uninstalls it again (`installer/Test-Setup.ps1`).
+
 ## License
 
 Copyright © 2026 James Milne.
