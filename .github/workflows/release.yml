@@ -43,11 +43,14 @@ jobs:
         run: dotnet restore PoolTournamentManager.sln
 
       # A tag must never ship a build whose tests fail; this also produces the Release binaries
-      # the publish step reuses.
+      # the publish step reuses. The winget manifest tests are left out: the manifest for the new
+      # version is written from the built setup's hash after this job publishes the release, and CI
+      # runs the full suite on that commit. The version-stamp step above still checks the tag.
       - name: Test
         run: >
           dotnet test PoolTournamentManager.sln
           --configuration Release
+          --filter "FullyQualifiedName!~TheWingetManifest"
           --logger "trx;LogFileName=results.trx"
           --results-directory TestResults
 

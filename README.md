@@ -215,7 +215,10 @@ screen.
   who's next without reading the bracket.
 - **Automatic backups and restore.** A timestamped copy of the database is saved before
   every startup and every ten minutes while the app is open (plus one on exit; the last
-  twelve are kept), and a **Backups** button in the header takes an extra copy on demand,
+  twelve are kept). The first start on a new version marks its copy with that version
+  (`...-before-0.97.db`) and keeps it outside that twelve-copy rotation, so the data from
+  before the upgrade stays restorable after a full night of play. A **Backups** button in
+  the header takes an extra copy on demand,
   restores an earlier one (the replaced data is kept as a safety copy), or opens the
   folder. **Test this copy** opens the chosen file and counts its rows, so a copy that cannot be
   read is found now, not when it is needed. **Save a copy elsewhere…** writes the chosen copy to

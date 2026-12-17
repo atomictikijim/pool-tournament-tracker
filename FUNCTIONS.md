@@ -1242,7 +1242,11 @@ beside it each time the app starts, *before* any upgrade step runs, so a bad upg
 never take the season's data. While the app is open it keeps taking copies too - every ten
 minutes, and one when you close it - so a crash, a power cut or a Windows restart costs the
 last few minutes of results rather than the whole day. The twelve most recent copies are
-kept and older ones are deleted automatically, so the folder can't grow without limit.
+kept and older ones are deleted automatically, so the folder can't grow without limit. The
+first start on a new version is different: its copy is named after the version that is
+opening the data, for example `tournaments-20261217-093000-before-0.97.db`, and that rotation
+never deletes it. It stays until you delete it yourself, so the state from before the
+upgrade can be restored after any amount of later play.
 Every copy is taken with SQLite's online backup, which includes results still sitting in the
 write-ahead log — a plain file copy can miss those.
 

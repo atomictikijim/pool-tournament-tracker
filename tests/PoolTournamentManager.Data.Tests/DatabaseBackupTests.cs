@@ -396,6 +396,74 @@ public class DatabaseBackupTests : IDisposable
             () => service.CopyBackupTo(Path.Combine(_directory, "gone.db"), _directory));
     }
 
+    [Fact]
+    public void CreatePreUpgradeBackup_NamesTheCopyForTheVersion_AndPruningNeverDeletesIt()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Probe (Id INTEGER PRIMARY KEY);");
+            Execute(live, "INSERT INTO Probe (Id) VALUES (1);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath, keepCount: 3);
+        var upgrade = service.CreatePreUpgradeBackup(
+            "0.97", new DateTime(2026, 12, 17, 9, 30, 0, DateTimeKind.Utc));
+
+        Assert.NotNull(upgrade);
+        Assert.Equal("tournaments-20261217-093000-before-0.97.db", upgrade!.FileName);
+        Assert.Equal(1, Scalar(upgrade.Path, "SELECT COUNT(*) FROM Probe;"));
+        Assert.Equal(new DateTime(2026, 12, 17, 9, 30, 0, DateTimeKind.Utc), service.ListBackups()[0].CreatedUtc);
+
+        // Four newer ordinary copies than the limit: pruning would have deleted the oldest by now.
+        for (var minute = 1; minute <= 4; minute++)
+        {
+            service.CreateBackup(new DateTime(2026, 12, 17, 9, 30 + minute, 0, DateTimeKind.Utc));
+        }
+
+        var backups = service.ListBackups();
+        Assert.True(File.Exists(upgrade.Path));
+        Assert.Contains(backups, b => b.FileName == upgrade.FileName);
+        Assert.Equal(3, backups.Count(b => !b.FileName.Contains("-before-")));
+    }
+
+    [Fact]
+    public void CreatePreUpgradeBackup_WhenTheSameStampAndVersionExist_AddsASuffix()
+    {
+        using (var live = new SqliteConnection($"Data Source={DatabasePath}"))
+        {
+            live.Open();
+            Execute(live, "CREATE TABLE Probe (Id INTEGER PRIMARY KEY);");
+        }
+
+        var service = new DatabaseBackupService(DatabasePath);
+        var time = new DateTime(2026, 12, 17, 9, 30, 0, DateTimeKind.Utc);
+        var first = service.CreatePreUpgradeBackup("0.97", time);
+        var second = service.CreatePreUpgradeBackup("0.97", time);
+
+        Assert.Equal("tournaments-20261217-093000-before-0.97.db", first!.FileName);
+        Assert.Equal("tournaments-20261217-093000-before-0.97-2.db", second!.FileName);
+    }
+
+    [Fact]
+    public void CreatePreUpgradeBackup_WhenNoDatabaseExists_ReturnsNullAndWritesNothing()
+    {
+        var service = new DatabaseBackupService(DatabasePath);
+
+        var backup = service.CreatePreUpgradeBackup("0.97");
+
+        Assert.Null(backup);
+        Assert.False(Directory.Exists(service.BackupDirectory));
+    }
+
+    [Fact]
+    public void CreatePreUpgradeBackup_RejectsAVersionWithPathCharacters()
+    {
+        var service = new DatabaseBackupService(DatabasePath);
+
+        Assert.Throws<ArgumentException>(() => service.CreatePreUpgradeBackup("../0.97"));
+    }
+
     public void Dispose()
     {
         SqliteConnection.ClearAllPools();

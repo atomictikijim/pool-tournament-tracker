@@ -43,16 +43,33 @@ public partial class App : Application
         _serviceProvider = services.BuildServiceProvider();
         _appScope = _serviceProvider.CreateScope();
 
+        var versionMarker = new Services.AppVersionMarker();
+        var currentVersion = AppVersion.Label;
+        var versionChanged = !string.Equals(
+            versionMarker.Read(), currentVersion, StringComparison.Ordinal);
+
         // Copy the database before migrations touch it: a bad migration is the one failure that
         // would take the season's data with it. A backup problem must never block startup, so the
-        // copy logs and continues.
-        if (TryTakeBackup())
+        // copy logs and continues. When the recorded version differs, the copy is marked with the
+        // version that is about to open it and ordinary pruning never deletes it; other starts take
+        // the ordinary startup copy.
+        var backedUp = versionChanged
+            ? TryTakePreUpgradeBackup(currentVersion)
+            : TryTakeBackup();
+        if (backedUp)
         {
             _backupSchedule.MarkTaken(DateTime.UtcNow);
         }
 
         var dbContext = _appScope.ServiceProvider.GetRequiredService<PoolTournamentDbContext>();
         dbContext.Database.Migrate();
+
+        // Record the version only after the migration worked, so a failed upgrade tries the
+        // protected backup again on the next start.
+        if (versionChanged)
+        {
+            versionMarker.Write(currentVersion);
+        }
 
         base.OnStartup(e);
 
@@ -173,6 +190,22 @@ public partial class App : Application
             current = current.InnerException;
         }
         return current.Message;
+    }
+
+    /// <summary>Protected "before this version" copy in %LOCALAPPDATA%\PoolTournamentManager\backups
+    /// (never throws). Returns true when a copy was written.</summary>
+    private static bool TryTakePreUpgradeBackup(string version)
+    {
+        try
+        {
+            var databasePath = PoolTournamentDbContextFactory.GetDefaultDatabasePath();
+            return new DatabaseBackupService(databasePath).CreatePreUpgradeBackup(version) is not null;
+        }
+        catch (Exception ex)
+        {
+            LogException(ex);
+            return false;
+        }
     }
 
     /// <summary>Timestamped copy in %LOCALAPPDATA%\PoolTournamentManager\backups (never throws).

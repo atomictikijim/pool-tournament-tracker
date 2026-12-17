@@ -1,6 +1,6 @@
 # Privacy policy — Pool Tournament Manager
 
-Last updated: 10 December 2026. This policy covers version 0.96 and later.
+Last updated: 17 December 2026. This policy covers version 0.97 and later.
 
 Pool Tournament Manager runs on your own computer. It has no account and no
 server. Your tournament data stays on your computer. The app sends one short
@@ -24,6 +24,8 @@ The app stores what you type in, so that the next tournament can reuse it:
 - **Tournaments:** the format, the date, the entrants, the matches, the scores,
   the tables, the round times, entry fees, who has paid, and the prize payouts.
 - **Appearance:** the colour scheme you picked.
+- **App version:** a small text file that records which version last opened your data, so
+  the first start after an upgrade can keep a protected backup.
 - **Error log:** if the app hits an unexpected error, it writes the error text
   to a log file on your computer.
 - **Backups:** timestamped copies of the database.

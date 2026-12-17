@@ -36,6 +36,7 @@ public sealed class DatabaseBackupService
 
     private const string FilePrefix = "tournaments-";
     private const string FileSearchPattern = FilePrefix + "*.db";
+    private const string PreUpgradeMarker = "-before-";
 
     /// <summary>
     /// Copies that the clean-up must leave alone for the rest of this run. A repair takes one because
@@ -87,15 +88,7 @@ public sealed class DatabaseBackupService
         var createdUtc = nowUtc ?? DateTime.UtcNow;
         var path = NextFreePath(createdUtc);
 
-        // Pooling is off for these two connections: a pooled destination handle would keep the new
-        // backup file locked after Dispose, so pruning (and a later restore) couldn't touch it.
-        using (var source = new SqliteConnection(ConnectionString(DatabasePath)))
-        using (var destination = new SqliteConnection(ConnectionString(path)))
-        {
-            source.Open();
-            destination.Open();
-            source.BackupDatabase(destination);
-        }
+        CopyDatabaseTo(path);
 
         if (keepUntilAppCloses)
         {
@@ -103,6 +96,39 @@ public sealed class DatabaseBackupService
         }
 
         Prune();
+        return new DatabaseBackupFile(path, createdUtc, new FileInfo(path).Length);
+    }
+
+    /// <summary>
+    /// Copies the database into the backups folder under a name that says which version is about to
+    /// open it: <c>tournaments-&lt;stamp&gt;-before-&lt;version&gt;.db</c>. The app calls this before
+    /// migrations when the recorded version differs from the running version (an upgrade or a
+    /// downgrade), so the state from before the schema change stays restorable after any amount of
+    /// later play: clean-up never deletes a copy whose name carries that marker. Returns null when
+    /// there is no database yet.
+    /// </summary>
+    public DatabaseBackupFile? CreatePreUpgradeBackup(string version, DateTime? nowUtc = null)
+    {
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            throw new ArgumentException("A version is required.", nameof(version));
+        }
+
+        var label = version.Trim();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(label, @"^[0-9A-Za-z][0-9A-Za-z._-]*$"))
+        {
+            throw new ArgumentException($"Version '{version}' is not a plain version label.", nameof(version));
+        }
+
+        if (!File.Exists(DatabasePath))
+        {
+            return null;
+        }
+
+        Directory.CreateDirectory(BackupDirectory);
+        var createdUtc = nowUtc ?? DateTime.UtcNow;
+        var path = NextFreePreUpgradePath(createdUtc, label);
+        CopyDatabaseTo(path);
         return new DatabaseBackupFile(path, createdUtc, new FileInfo(path).Length);
     }
 
@@ -326,6 +352,17 @@ public sealed class DatabaseBackupService
         }
     }
 
+    // Pooling is off for these two connections: a pooled destination handle would keep the new
+    // backup file locked after Dispose, so pruning (and a later restore) couldn't touch it.
+    private void CopyDatabaseTo(string path)
+    {
+        using var source = new SqliteConnection(ConnectionString(DatabasePath));
+        using var destination = new SqliteConnection(ConnectionString(path));
+        source.Open();
+        destination.Open();
+        source.BackupDatabase(destination);
+    }
+
     private string NextFreePath(DateTime createdUtc)
     {
         // UTC in the file name: it sorts correctly and doesn't shift with the machine's time zone.
@@ -334,6 +371,18 @@ public sealed class DatabaseBackupService
         for (var n = 2; File.Exists(candidate); n++)
         {
             candidate = Path.Combine(BackupDirectory, $"{FilePrefix}{stamp}-{n}.db");
+        }
+
+        return candidate;
+    }
+
+    private string NextFreePreUpgradePath(DateTime createdUtc, string version)
+    {
+        var stamp = createdUtc.ToString("yyyyMMdd-HHmmss");
+        var candidate = Path.Combine(BackupDirectory, $"{FilePrefix}{stamp}{PreUpgradeMarker}{version}.db");
+        for (var n = 2; File.Exists(candidate); n++)
+        {
+            candidate = Path.Combine(BackupDirectory, $"{FilePrefix}{stamp}{PreUpgradeMarker}{version}-{n}.db");
         }
 
         return candidate;
@@ -375,6 +424,13 @@ public sealed class DatabaseBackupService
             // A repair's copy is only useful as an undo, so the clean-up must not take it while the
             // director can still notice the mistake and restore it.
             if (IsKeptForSession(stale.Path))
+            {
+                continue;
+            }
+
+            // A copy taken before an upgrade stays until the user removes it: it is the one copy
+            // from before the schema change and has to survive the later play of the night.
+            if (stale.FileName.Contains(PreUpgradeMarker, StringComparison.Ordinal))
             {
                 continue;
             }

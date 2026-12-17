@@ -5,6 +5,30 @@ the top of each section.
 
 ## Current status
 
+v0.97: **the first start on a new version keeps a protected backup.**
+
+An update can run a database migration. The startup copy that guards it was an ordinary backup,
+so twelve newer copies (about two hours of play) could delete it before anyone noticed the
+upgrade had damaged something. The first start on a different version now takes a copy that the
+ordinary clean-up never deletes.
+
+- The app records the version that last opened the data in `last-version.txt` beside the
+database. When the running version differs (an upgrade or a downgrade), it takes a copy named
+  `tournaments-<stamp>-before-<version>.db`, for example
+  `tournaments-20261217-093000-before-0.97.db`, before migrations run.
+- Pruning skips any copy whose name carries `-before-`, so the pre-upgrade copy stays in the
+  Backups list and can be restored with the usual **Restore selected…** button after any amount of
+  later play. A fresh install with no database still writes no backup.
+- The version is recorded only after the migration succeeds, so a failed upgrade tries the
+  protected backup again on the next start. A backup or marker failure is logged and never blocks
+  startup.
+- Tests cover the file name and stamp, the suffix when the same second and version repeat, the
+  never-pruned copy across four newer backups with a three-copy limit, a missing database and a
+  version with path characters, plus the marker file's read, write and failure cases.
+- The release workflow's test step now leaves out the two winget manifest tests: the manifest for
+  a new version is written from the built setup's hash after the release is published, and CI
+  runs the full suite on that commit.
+
 v0.96: **the installer can be signed.**
 
 Windows SmartScreen warns on every download of a setup file with no signature, and the release
