@@ -21,7 +21,9 @@ script copies the newest version folder to a folder for the release, writes the
 new `PackageVersion` in all three files, the new `InstallerUrl`,
 `InstallerSha256` and `ReleaseDate` in the installer file, and the new
 `ReleaseNotesUrl` in the locale file. The workflow then commits the folder and
-pushes it to `master`, so the version check on CI stays green after the tag.
+pushes it to `master`, so the version check on CI stays green after the tag. A
+push made with the workflow token does not start other workflows, so the release
+workflow then starts CI and CodeQL on `master` with `workflow_dispatch`.
 
 To also open the update pull request on `microsoft/winget-pkgs`, add the
 repository secret `WINGET_CREATE_TOKEN`: a classic GitHub personal access token

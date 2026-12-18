@@ -13,6 +13,9 @@ on:
 
 permissions:
   contents: write
+  # workflow_dispatch is the one event a push made with the workflow token still starts, and
+  # starting CI and CodeQL for the winget manifest commit below needs this permission.
+  actions: write
   # The build attestation needs both: an OIDC token to sign its statement, and the
   # attestations permission to store it on the repository.
   id-token: write
@@ -171,6 +174,7 @@ jobs:
       # URL, hash, date and release-notes link, and this step commits and pushes it to master so CI
       # stays green after the tag.
       - name: Update the winget manifest in this repository
+        id: manifest
         shell: pwsh
         run: |
           $tag = "${{ github.ref_name }}"
@@ -185,11 +189,28 @@ jobs:
           git add winget/manifests/a/Atomictikijim/PoolTournamentManager
           if (git diff --cached --quiet) {
             Write-Host "The winget manifest already names v$version."
+            "changed=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
             exit 0
           }
           git commit -m "chore: update the winget manifest to v$version"
           git pull --rebase origin master
           git push origin HEAD:master
+          "changed=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
+      # A push made with the workflow token does not start another workflow. workflow_dispatch
+      # is the exception, so ask for both workflows by hand on master, where the manifest commit
+      # is now the head. CI runs the full suite (including the winget manifest tests) and CodeQL
+      # scans the new commit.
+      - name: Start CI and CodeQL for the winget manifest commit
+        if: steps.manifest.outputs.changed == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run ci.yml --ref master
+          if ($LASTEXITCODE -ne 0) { throw "Could not start CI for the winget manifest commit." }
+          gh workflow run codeql.yml --ref master
+          if ($LASTEXITCODE -ne 0) { throw "Could not start CodeQL for the winget manifest commit." }
 
       # Also opens the update pull request on microsoft/winget-pkgs. It needs the repository secret
       # WINGET_CREATE_TOKEN, a classic GitHub personal access token with the public_repo scope (see
